@@ -80,5 +80,5 @@ export function cardArt(pack, rank, suit, letter) {
   else if (rank === "A") field = `<circle cx="58" cy="70" r="33" fill="none" stroke="${EDGE}" stroke-width="1.2" opacity=".6"/><circle cx="58" cy="70" r="29" fill="${o.tint}" stroke="${EDGE}" stroke-width=".8" opacity=".9"/>${emblem(kind, 58, 70, 1.5)}`;
   else field = figure(rank, o, kind);
   return `<svg class="tr-art" viewBox="0 0 100 140" aria-hidden="true"><rect x="21" y="7" width="75" height="126" rx="5" fill="${o.tint}" stroke="${EDGE}" stroke-width="1.2"/><rect x="24" y="10" width="69" height="120" rx="3" fill="none" stroke="${EDGE}" stroke-width=".6" opacity=".6"/>${field}
-    <text x="11" y="21" text-anchor="middle" font-size="${letter.length > 1 ? 15 : 18}" font-weight="800" fill="${o.ink}" font-family="inherit">${letter}</text>${emblem(kind, 11, 35, 0.34)}</svg>`;
+    <text x="11" y="23" text-anchor="middle" font-size="${letter.length > 1 ? 17 : 22}" font-weight="900" fill="${o.ink}" stroke="${o.ink}" stroke-width=".5" paint-order="stroke" font-family="inherit"${letter.length > 1 ? ` letter-spacing="-1"` : ""}>${letter}</text>${emblem(kind, 11, 37, 0.34)}</svg>`;   // (corners bigger and bold, as the Bavarian pictures', 29 Nov 2026)
 }

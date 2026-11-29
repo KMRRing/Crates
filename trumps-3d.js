@@ -7,15 +7,16 @@ import { slide, mayMove } from "./cardslide.js";
 
 /**
  * One seat's plate (pure): `count` the cards it holds (`showCount` false: not said, where every seat holds the same), `word` what it last said (a bid, a Weis), `role` the part it plays
- * this hand ("trump", "plays", "took"), `dealer`, `mate` your partner in a game with sides.
+ * this hand ("trump", "plays", "took"), `dealer` (its backs another colour), `mate` your partner in a game with sides, `now` its
+ * turn in words ("leads"), `flag` markup over its backs (the game a Schafkopf declarer plays).
  */
-export function plateOf({ name, seat, mine = false, turn = false, count = 0, word = "", role = "", dealer = false, mate = false, think = false, showCount = true }) {
-  const meta = `${role ? `<i class="tr3-role">${role}</i>` : ""}${dealer ? `<i class="tr3-deal" title="Dealer">dealer</i>` : ""}`;
+export function plateOf({ name, seat, mine = false, turn = false, count = 0, word = "", role = "", dealer = false, mate = false, think = false, showCount = true, now = "", flag = "" }) {
+  const meta = `${role ? `<i class="tr3-role">${role}</i>` : ""}${dealer ? `<i class="tr3-deal" title="Dealer">dealer</i>` : ""}${now ? `<i class="tr3-now">${now}</i>` : ""}`;
   return {
-    seat, name, meta, tally: mine || !showCount ? "" : `<b class="tk-count" title="Cards left">${count}</b>`,
+    seat, name, meta, tally: `${mine || !showCount ? "" : `<b class="tk-count" title="Cards left">${count}</b>`}${flag}`,
     fan: mine ? 0 : Math.min(count, 5), crown: false, act: word, pass: false,
-    state: [turn ? "on" : "", think ? "thinking" : "", mate ? "mate" : ""].filter(Boolean).join(" "),
-    label: `${name}${mine || !showCount ? "" : `, ${count} cards left`}${role ? `, ${role}` : ""}${word ? `, ${word}` : ""}`,
+    state: [turn ? "on" : "", think ? "thinking" : "", mate ? "mate" : "", dealer ? "dealer" : ""].filter(Boolean).join(" "),
+    label: `${name}${mine || !showCount ? "" : `, ${count} cards left`}${role ? `, ${role}` : ""}${dealer ? ", dealer" : ""}${now ? `, ${now}` : ""}${word ? `, ${word}` : ""}`,
   };
 }
 

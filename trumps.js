@@ -258,7 +258,9 @@ function fitTable() {
 // stands 5% wider on the screen than the hand's cards did (cardroom.js's `big` 2.1; 1.15 on a short screen held sideways), smaller
 // only where a card would come within a hair of a player's medallion, name, badges or backs, or leave the table. Worked out again
 // only when the table changes size (the bidding's buttons take the table's room, the play gives it back), so the cards never change
-// size while they lie there.
+// size while they lie there. Korbi, 29 Nov 2026: held sideways (a phone, an iPad) the trick was "tiny", its middle pinned at 60%
+// of the table where your own medallion stood under it: the middle is now set at whichever height lets the cards be largest,
+// between the player across and you (trumps-3d.css also stands the player across as a row there, and you lower).
 const skTrick = rem => 1.05 * 2.25 * rem * (matchMedia("(max-height: 520px)").matches ? 1.15 : 2.1 * (tall() ? 1.3 : 1));
 let trickFit = "";
 function fitTrick3d() {
@@ -273,10 +275,16 @@ function fitTrick3d() {
   const gap = 0.35 * rem;                                                              // (a little air round each player's things)
   const apart = (r, q) => r.right <= q.left - gap || q.right <= r.left - gap || r.bottom <= q.top - gap || q.bottom <= r.top - gap;
   const at = px => { centre.style.setProperty("--sk-line", `${px}px`); return lanes.map(l => l.getBoundingClientRect()); };
-  const fits = rs => (rs[0].width + rs[2].width) / 2 <= wide && rs.every(r => r.left >= mat.left && r.right <= mat.right && parts.every(q => apart(r, q)));
-  let lo = 8, hi = 160;
-  while (hi - lo > 0.5) { const mid = (lo + hi) / 2; if (fits(at(mid))) lo = mid; else hi = mid; }
-  at(Math.floor(lo * 4) / 4);
+  const fits = rs => (rs[0].width + rs[2].width) / 2 <= wide && rs.every(r => r.left >= mat.left && r.right <= mat.right && r.top >= mat.top && r.bottom <= mat.bottom && parts.every(q => apart(r, q)));
+  const largest = () => { let lo = 8, hi = 160; while (hi - lo > 0.5) { const mid = (lo + hi) / 2; if (fits(at(mid))) lo = mid; else hi = mid; } return lo; };
+  let best = { px: 0, top: 60 };
+  for (let top = 44; top <= 76; top += 4) {                                           // the middle's height, as a share of the table
+    centre.style.top = `${top}%`;
+    const px = largest();
+    if (px > best.px + 0.5 || (Math.abs(px - best.px) <= 0.5 && Math.abs(top - 60) < Math.abs(best.top - 60))) best = { px, top };
+  }
+  centre.style.top = `${best.top}%`;
+  at(Math.floor(best.px * 4) / 4);
 }
 /** How tall the controls are in the play (your status, or the coach's line): drawn once, unseen, beside the real ones. */
 function playProbe(s) {
@@ -349,6 +357,21 @@ function bidWords(s, b) {
   if (s.game === "belote") return b.t === "pass" ? "Passe" : b.suit != null ? `À ${suitMark(s, b.suit).name}` : "Je prends";
   return b.t === "pass" ? "Weiter" : b.type === "sau" ? "I spui" : b.type === "wenz" ? "Wenz" : "Solo";
 }
+/**
+ * Korbi's father, 29 Nov 2026: when one of the others plays, the game "dick mit Farbe" (big, in its colour) on his cards,
+ * not only in the small line across the top where you have to read the name: Sauspiel and the called Sau's suit, a Solo and
+ * its trumps, a Wenz. Over the declarer's backs, on either table; not on yours, which the line across the top already names.
+ */
+function gameTag(s, seat) {
+  const c = s.game === "schafkopf" && s.contract;
+  if (!c || seat !== c.declarer || isMe(seat)) return "";
+  if (c.type === "wenz") return `<b class="tr-game"><span>Wenz</span></b>`;
+  const suit = c.type === "sau" ? c.ace : c.trump, { mark, name } = suitMark(s, suit);
+  return `<b class="tr-game su${suit}"><small>${c.type === "sau" ? "Sauspiel" : "Solo"}</small><span>${mark}${esc(name)}</span></b>`;
+}
+/** Whose turn it is, said on their place (Korbi's father, 29 Nov 2026: just after the deal you guessed who led, as only
+ *  your own turn showed plainly): who speaks while the game is bid, who leads a trick, who plays to one. */
+const turnWord = (s, seat) => (rules.toMove(s) !== seat || s.step === "scored" || s.step === "over" ? "" : s.step === "bid" ? "to speak" : s.trick.length ? "to play" : "leads");
 /** The part a seat plays this hand, once the contract is made. */
 const roleOf = (s, seat) => (!s.contract ? "" : s.game === "schafkopf" && seat === s.contract.declarer ? "plays" : s.game === "jass" && seat === s.contract.chooser ? "trump" : s.game === "belote" && seat === s.contract.taker ? "took" : "");
 function drawSeat(box, s, seat) {
@@ -358,10 +381,11 @@ function drawSeat(box, s, seat) {
   const team = GAMES[s.game].teams === "fixed" ? (teamOf(seat) === teamOf(me()) ? " partner" : "") : "";
   const role = roleOf(s, seat) ? `<span class="tr-role">${roleOf(s, seat)}</span>` : "";
   const dealer = seat === s.dealer ? `<span class="tr-dealer" title="dealer">D</span>` : "";
-  box.className = `tr-seat ${box.classList[1]}${turn ? " turn" : ""}${team}`;
+  box.className = `tr-seat ${box.classList[1]}${turn ? " turn" : ""}${team}${seat === s.dealer ? " dealer" : ""}`;
   const back = LOOK.german && s.game === "schafkopf" ? `<span class="cd tr-cd pic tr-back"><img src="${LOOK.german.back}" alt="" draggable="false"></span>` : backHtml();
   // the name, the dealer's mark and the role on one line; the backs; what's said in a bubble over the table below
-  box.innerHTML = `<span class="tr-who"><span class="tr-name">${esc(nameOf(seat))}</span>${dealer}${role}</span><span class="tr-backs">${Array.from({ length: Math.min(n, 9) }, () => back).join("")}</span>${bubble}${weisLine(s, seat)}`;
+  const now = turnWord(s, seat) ? `<span class="tr-turn">${turnWord(s, seat)}</span>` : "";
+  box.innerHTML = `<span class="tr-who"><span class="tr-name">${esc(nameOf(seat))}</span>${dealer}${role}${now}</span><span class="tr-backs">${Array.from({ length: Math.min(n, 9) }, () => back).join("")}${gameTag(s, seat)}</span>${bubble}${weisLine(s, seat)}`;
 }
 /** A Jass player's Weis, said during the first trick (the side with the best one scores all of its own). */
 function weisTotal(s, seat) {
@@ -380,6 +404,7 @@ function drawCloth(s) {
   const plates = [0, 1, 2, 3].map(seat => {
     const last = [...s.bidlog].reverse().find(b => b.seat === seat), weis = weisTotal(s, seat), turn = rules.toMove(s) === seat;
     return plate3({ name: nameOf(seat), seat, mine: seat === mine, turn, count: s.hands[seat].length, role: roleOf(s, seat), dealer: seat === s.dealer, showCount: s.game !== "schafkopf",   // (Korbi, 8 Nov 2026: Schafkopf, everyone holds the same)
+      now: turnWord(s, seat), flag: gameTag(s, seat),
       word: s.step === "bid" && last ? bidWords(s, last) : weis ? `Weis ${weis}` : "", mate: sides && seat !== mine && teamOf(seat) === teamOf(mine), think: turn && seat !== mine && !over });
   });
   const trick = s.step === "bid" || over ? [] : s.trick, win = s.step === "trick" ? s.tricks.at(-1)?.winner : null;

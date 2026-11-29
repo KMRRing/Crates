@@ -42,7 +42,7 @@ check(!ends.length, `both ends alike, the upper half shown again turned${ends.le
 const LETTER = { J: "U", Q: "O", K: "K", A: "A", T: "10" };
 const marks = t => [...t.matchAll(/<g transform="translate\(([\d.]+) ([\d.]+)\)(?: rotate\([^)]*\))?(?: scale\(([\d.]+)\))?" stroke="#221E1B" stroke-width="1.2"/g)].map(m => ({ x: +m[1], y: +m[2], s: m[3] ? +m[3] : 1 }));
 const corners = DECK_IDS.filter(id => {
-  const t = svgs.get(id), idx = t.slice(t.indexOf('<g id="i">')), small = marks(idx).filter(m => m.s === 0.25);
+  const t = svgs.get(id), idx = t.slice(t.indexOf('<g id="i">')), small = marks(idx).filter(m => m.s === 0.3);   // (0.3 since the corners grew, 29 Nov 2026)
   return !idx.includes(`>${LETTER[rankOf(id)] || rankOf(id)}</text>`) || small.length !== 2 || !small.some(m => m.x === 14) || !small.some(m => m.x === 236);
 });
 check(!corners.length, `the rank and the Farbe's mark in the corners${corners.length ? `: not on ${names(corners)}` : ""}`);

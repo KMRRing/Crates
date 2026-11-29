@@ -70,3 +70,19 @@
 #app.trumps.tr-sk .tr3c .tk-centre:not(.res) .tr3-lane.s0 { left: 50%; bottom: 0; translate: -50% 0 2px; }
 #app.trumps.tr-sk .tr3c .tk-centre:not(.res) .tr3-lane.s1 { left: 0; top: 2em; }
 #app.trumps.tr-sk .tr3c .tk-centre:not(.res) .tr3-lane.s3 { right: 0; top: 2em; }
+/* Korbi's father, 29 Nov 2026 (trumps.js gameTag, turnWord): the game a declarer plays big and in its colour over his backs; the
+   dealer's backs in another colour, red where the others' are blue; whose turn it is in words on their plate */
+.tr3c .tk-tally { position: relative; }
+.tr3c .tr-game { position: absolute; left: 50%; top: 50%; translate: -50% -30%; z-index: 3; }   /* (a little low: clear of the role above) */
+.tr3c .tk-plate.dealer .tk-fb { --cd-back: #8E2A22; --cd-back-line: #F0C75E; }
+.tr3-now { margin-right: .25rem; padding: 0 .3rem; border-radius: .2rem; font-style: normal; font-size: .72rem; font-weight: 800; letter-spacing: .04em;
+  background: var(--tk-gilt); color: #1E2730; box-shadow: 0 0 .5rem .05rem color-mix(in srgb, var(--tk-gilt) 70%, transparent); animation: tr3-now 1.6s ease-in-out infinite; }
+@keyframes tr3-now { 50% { box-shadow: 0 0 .9rem .2rem color-mix(in srgb, var(--tk-gilt) 80%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .tr3-now { animation: none; } }
+/* Korbi, 29 Nov 2026: held sideways the trick was tiny (trumps.js fitTrick3d). The player across stands as a row, medallion, name
+   and backs side by side, and you nearer the table's front edge, so the trick has the height between you */
+@media (orientation: landscape) and (min-width: 700px) {
+  #app.trumps.tr-sk .tr3c .tk-plate.at-t { flex-direction: row; align-items: center; gap: .45rem; }
+  #app.trumps.tr-sk .tr3c .tk-plate.at-t .tk-tally { flex-direction: row; align-items: center; }
+  #app.trumps.tr-sk .tr3c .tk-plate.at-b { top: calc(var(--y) + 6%); }
+}

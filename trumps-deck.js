@@ -101,8 +101,11 @@ export const mark = (suit, x, y, s = 1, r = 0) => `<g transform="translate(${n1(
 // ---------- the card: paper, the frame's lines, the indices in the corners, the halves ----------
 const FRAME = `<path d="M26 25Q26 13 38 13H212Q224 13 224 25M26 325Q26 337 38 337H212Q224 337 224 325M26 64V286M224 64V286M26 175H224" fill="none" stroke="${INK}" stroke-width=".9"/>`;
 const FONT = `font-family="Didot,'Bodoni 72',Georgia,'Times New Roman',serif" font-weight="700" text-anchor="middle" fill="${INK}"`;
-/** The rank's letter or number over a small mark, in the top corners (the bottom ones are these turned). */
-const corner = (txt, suit) => [14, 236].map(x => `<text x="${x}" y="39" ${FONT} font-size="${txt.length > 1 ? 17 : 21}"${txt.length > 1 ? ` letter-spacing="-1"` : ""}>${txt}</text>${mark(suit, x, 52, 0.25)}`).join("");
+/** The rank's letter or number over a small mark, in the top corners (the bottom ones are these turned). Korbi's father,
+ *  29 Nov 2026: the numbers in the corners "größer und fett" (bigger and bold), as they're what a fanned hand shows: half as
+ *  large again, in a sturdier face than the Didot, thickened with a stroke of their own ink. */
+const CORNER = `font-family="Georgia,'Times New Roman',serif" font-weight="900" text-anchor="middle" fill="${INK}" stroke="${INK}" stroke-width="1.1" paint-order="stroke"`;
+const corner = (txt, suit) => [14, 236].map(x => `<text x="${x}" y="46" ${CORNER} font-size="${txt.length > 1 ? 24 : 32}"${txt.length > 1 ? ` letter-spacing="-2.5"` : ""}>${txt}</text>${mark(suit, x, 62, 0.3)}`).join("");
 const svg = (body, defs = "") => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${PATS}${MARK_DEFS}${defs}</defs><rect width="${W}" height="${H}" fill="${PAPER}"/>${body}</svg>`;
 /** A card of two ends: the upper half drawn once, shown again turned about the centre; the corners likewise. */
 function twin(half, txt, suit) {
@@ -550,21 +553,6 @@ function ribbon(spine, w, c, n = 18, inner = "") {
   });
   return F(c, [...l, ...r.slice().reverse()], [[...pts, ...r.slice().reverse()]], inner ? [] : [pts]) + (inner ? cord(pts.slice(2, -2), w * 0.5, inner) : "");
 }
-/** A C-scroll as on a baroque cartouche: an arc about a centre swelling in its middle, ending in a volute, its outer
- *  edge leafed, lined in another colour. Angles in degrees; dir 1 turns clockwise. */
-function scrollC(cx, cy, r, a0, a1, w, c, line) {
-  const D = Math.PI / 180, spine = [], n = 16, m = 12, dir = Math.sign(a1 - a0);
-  for (let i = 0; i <= n; i++) { const a = (a0 + (a1 - a0) * i / n) * D; spine.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
-  const [ex, ey] = spine[n], a1r = a1 * D, vc = [ex - 0.38 * r * Math.cos(a1r), ey - 0.38 * r * Math.sin(a1r)];
-  for (let i = 1; i <= m; i++) { const t = i / m, a = a1r + dir * t * 5.2, k = 0.38 * r * (1 - 0.7 * t); spine.push([vc[0] + k * Math.cos(a), vc[1] + k * Math.sin(a)]); }
-  const N = spine.length - 1, l = [], rr = [];
-  spine.forEach((p, i) => {
-    const q = spine[Math.min(N, i + 1)], o = spine[Math.max(0, i - 1)], d = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1;
-    const nx = -(q[1] - o[1]) / d * dir, ny = (q[0] - o[0]) / d * dir, t = i / N, k = w * (0.2 + 0.8 * Math.sin(Math.PI * Math.min(1, t * 1.25)));
-    l.push([p[0] + nx * k * (i % 2 || i > n ? 1 : 1.25), p[1] + ny * k * (i % 2 || i > n ? 1 : 1.25)]); rr.push([p[0] - nx * k * 0.6, p[1] - ny * k * 0.6]);
-  });
-  return F(c, [...l, ...rr.slice().reverse()], [[...spine, ...rr.slice().reverse()]]) + cord(spine.slice(2, n + 4), w * 0.3, line);
-}
 /** A rose, open, seen from above: scalloped petals turning in to its heart. */
 const rose = (x, y, s = 1) => T(x, y, s, F(RED, Array.from({ length: 10 }, (_, i) => { const a = i / 10 * 6.283, k = i % 2 ? 9 : 11; return [k * Math.cos(a), k * Math.sin(a)]; }), [[[2, -12], [12, -4], [10, 8], [2, 12], [6, 0]]],
   [[[-6, -2], [-2, -6], [4, -4], [5, 2], [0, 6], [-5, 4], [-6, -2]], [[-2, -1], [1, -2], [2, 1], [-1, 2]], [[-9, 2], [-4, 8]], [[7, -7], [9, -1]]]));
@@ -580,13 +568,9 @@ const SAU = {
     + F(RED, [[130, 108], [170, 108], [168, 122], [160, 132], [140, 132], [132, 122]], [[[152, 108], [172, 108], [166, 130], [152, 132]]], [[[136, 116], [164, 116]]])
     + F(YEL, [[128, 104], [172, 104], [172, 111], [128, 111]], [], [[[134, 107.5], [166, 107.5]]]) + F(YEL, [[144, 132], [156, 132], [158, 140], [164, 145], [136, 145], [142, 140]], [[[150, 132], [160, 132], [166, 146], [152, 146]]])
     + mark(1, 70, 64, 1.4, -10),
-  // Gras-Sau: a great leaf; a stalk of roses crowned with a red lily; Bavaria's arms in a cartouche of gold scrolls
-  2: () => ribbon([[176, 150], [174, 118], [180, 84], [186, 52]], 2.2, GREEN, 10)
-    + roseLeaf(178, 112, -70) + roseLeaf(176, 92, 70) + roseLeaf(184, 70, -60, 0.8) + rose(166, 104, 0.9) + rose(192, 84, 0.85)
-    + F(RED, [[186, 50], [180, 44], [178, 34], [182, 38], [184, 28], [186, 18], [188, 28], [190, 38], [194, 34], [192, 44]], [[[186, 18], [194, 34], [192, 46], [187, 50]]]) + F(YEL, [[180, 50], [192, 50], [191, 54], [181, 54]])
-    + scrollC(128, 132, 30, 292, 74, 7, YEL, BLUE) + scrollC(136, 132, 30, -112, 106, 7, YEL, BLUE)
-    + F(WHITE, [[114, 108, 1], [150, 108, 1], [150, 134], [132, 154], [114, 134]], [[[114, 108], [150, 108], [150, 134], [132, 154], [114, 134]]], [], "r") + T(132, 104, 0.62, crown(0))
-    + mark(2, 74, 66, 1.45, -8),
+  // Gras-Sau: one great leaf in the middle of each half. Korbi's father, 29 Nov 2026: its picture (a stalk of roses, a lily and
+  // Bavaria's arms in a cartouche) didn't read as Gras: "ein dickes Blatt in die Mitte" (a thick leaf in the middle)
+  2: () => mark(2, 125, 90, 2.55),
   // Schellen-Sau: two bells; a wild boar on the turf, a hound on his back with its teeth in his neck
   0: () => {
     const all = p => [p];
