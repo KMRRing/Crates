@@ -123,9 +123,16 @@ export function water({ x0, x1, z0, z1, near, fine = 0.34, far = 14, shore = () 
         // the sun's glints: one facet in nine or so, turned just so, throws back a spark. Only sparks: a broad glare where the sun's
         // reflection lies blinded the board when looked down on (Korbi, 24 Nov 2026: "the light is off putting on the water puzzles
         // it blinds when looking down straight")
+        // Each spark is a small round point at its own place in a patch of water, one patch in nine having one, lit when the facet
+        // under it turns to the sun. They were chosen by hashing the facet's normal, which flat shading works out pixel by pixel:
+        // its last digits shift, so it picked single pixels at random, a snow that crawled as the water moved (Korbi, 30 Nov 2026:
+        // "the water is fuzzy when viewed from above")
         vec3 hv = normalize(uSun + normalize(vViewPosition));
-        float pick = step(0.89, fract(sin(dot(normal.xy, vec2(12.9898, 78.233)) * 43758.5453)));
-        totalEmissiveRadiance += uGlint * pick * pow(max(dot(normal, hv), 0.0), 240.0) * (1.0 - smoothstep(0.0, 0.08, -d));`);
+        vec2 patchAt = vSpot * 3.0;
+        float which = fract(sin(dot(floor(patchAt), vec2(12.9898, 78.233))) * 43758.5453);
+        vec2 sparkAt = 0.2 + 0.6 * vec2(fract(which * 7.31), fract(which * 3.97));
+        float spark = step(0.89, which) * (1.0 - smoothstep(0.05, 0.14, length(fract(patchAt) - sparkAt)));
+        totalEmissiveRadiance += uGlint * spark * pow(max(dot(normal, hv), 0.0), 240.0) * (1.0 - smoothstep(0.0, 0.08, -d));`);
   };
   mat.customProgramCacheKey = () => "sea-3d water";
   const mesh = new THREE.Mesh(g, mat);
