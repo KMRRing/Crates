@@ -1,5 +1,6 @@
-// Crossing: from one country to another across land borders, as few as you can. On a map with no borders: Easy lists the countries you may cross into and lights your way,
-// Medium lights where you stand and has you type the next, Hard lights nothing; one that doesn't touch where you stand is a mistake. Five routes a run; each scores 100 at the fewest borders, less for each border
+// Crossing: from one country to another across land borders, as few as you can. On a map with no borders, where the start and the goal are
+// marked: Easy lists the countries you may cross into (or tap one on the map) and lights your way, Medium lights where you stand and has
+// you type the next, Hard lights nothing; one that doesn't touch where you stand is a mistake. Five routes a run; each scores 100 at the fewest borders, less for each border
 // beyond and each mistake. The rules are crossing-engine.js's; this file keeps the run, draws the map (Chart's projection,
 // pan and pinch) and the page. Sea mode (ports, straits, canals, rivers) is crossing-sea-engine.js's, and its map and
 // buttons crossing-sea-ui.js's; here it only joins the run, the menu and the canvas.
@@ -88,7 +89,7 @@ function refit() {
   const [w, h] = size, r = route();
   shown = isSea() ? SE.stageOf(S.now) : null;
   view = isSea() ? viewFitting(SU.viewPoints(S.now), w, h, { minSpan: 10, pad: 1.5 })
-    : viewFitting([centre(r.from), centre(r.to)], w, h, { minSpan: 24, pad: 1.6 });
+    : viewFitting([centre(r.from), centre(r.to)], w, h, { minSpan: 34, pad: 2 });   // room round the two ends: the way may bend (UAE to Pakistan goes by Iraq)
 }
 function resize() {
   const box = canvas.parentElement.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
@@ -111,6 +112,7 @@ function draw() {
   const trace = (t, ring) => { ring.forEach(([lon, lat], i) => { const [x, y] = p.toXY(lon, lat); if (i === 0) t.moveTo(x, y); else t.lineTo(x, y); }); t.closePath(); };
   ctx.lineJoin = "round";
   ctx.font = `${Math.round(10 * scale())}px system-ui, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const ends = [];
   for (const c of COUNTRIES) {
     if (!c.rings.some(ring => ring.some(([lon, lat]) => lon >= win.lon0 - 8 && lon <= win.lon1 + 8 && lat >= win.lat0 - 8 && lat <= win.lat1 + 8))) continue;
     const shape = new Path2D();
@@ -120,10 +122,37 @@ function draw() {
     if (over && best.has(c.name) && !path.has(c.name)) { ctx.globalAlpha = 0.35; ctx.fillStyle = css("--cx-goal"); ctx.fill(shape, "evenodd"); ctx.globalAlpha = 1; }
     // Easy lights the way you've come and where you stand, Medium only where you stand, Hard nothing
     if (!sea && (over || level === "easy" ? path.has(c.name) : level === "medium" && c.name === at)) { ctx.globalAlpha = c.name === at && !over ? 0.8 : 0.5; ctx.fillStyle = css("--cx-trail"); ctx.fill(shape, "evenodd"); ctx.globalAlpha = 1; }
-    // no borders (9 Nov 2026): the land is one colour, so which countries touch is what you know, not what you see
-    if (over && !sea && (c.name === r.from || c.name === r.to)) { ctx.strokeStyle = c.name === r.to ? css("--cx-goal") : css("--cx-trail"); ctx.lineWidth = 2.4; ctx.stroke(shape); }
+    // no borders (9 Nov 2026): the land is one colour, so which countries touch is what you know, not what you see. The start and the
+    // goal are marked all along (6 Dec 2026, Korbi: "crossing kinda sucks"; the goal showed only once you got there, so the map was no
+    // help in finding the way to it)
+    if (!sea && (c.name === r.from || c.name === r.to)) {
+      if (c.name === r.to && !over) { ctx.globalAlpha = 0.3; ctx.fillStyle = css("--cx-goal"); ctx.fill(shape, "evenodd"); ctx.globalAlpha = 1; }
+      ctx.strokeStyle = c.name === r.to ? css("--cx-goal") : css("--cx-trail"); ctx.lineWidth = 2.4; ctx.stroke(shape);
+      ends.push(c);
+    }
+  }
+  // an end too small to see on this map gets a ring round it
+  for (const c of ends) {
+    const pts = c.rings.flat().map(([lon, lat]) => p.toXY(lon, lat)), xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+    if (Math.max(...xs) - Math.min(...xs) > 14 || Math.max(...ys) - Math.min(...ys) > 14) continue;
+    const [x, y] = p.toXY(c.lon, c.lat);
+    ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.strokeStyle = c.name === r.to ? css("--cx-goal") : css("--cx-trail"); ctx.lineWidth = 2; ctx.stroke();
   }
   if (sea) SU.draw(ctx, p, win, r, level, css, scale());
+}
+/** The country under a point of the map, by name (null in the sea). */
+function countryAt(x, y) {
+  const { p, win } = proj(), ctx = canvas.getContext("2d");
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  try {
+    for (const c of COUNTRIES) {
+      if (!c.rings.some(ring => ring.some(([lon, lat]) => lon >= win.lon0 - 8 && lon <= win.lon1 + 8 && lat >= win.lat0 - 8 && lat <= win.lat1 + 8))) continue;
+      const shape = new Path2D();
+      for (const ring of c.rings) ring.forEach(([lon, lat], i) => { const [px, py] = p.toXY(lon, lat); if (i === 0) shape.moveTo(px, py); else shape.lineTo(px, py); });
+      if (ctx.isPointInPath(shape, x, y, "evenodd")) return c.name;
+    }
+    return null;
+  } finally { ctx.restore(); }
 }
 // ---------- gestures: drag to pan, pinch to zoom, tap to cross ----------
 function gestures() {
@@ -149,7 +178,10 @@ function gestures() {
   });
   const up = e => {
     const tap = touch.up(e.pointerId, e.type !== "pointerup")?.tap;
-    if (tap && S && !S.over && !S.now.over && isSea() && S.level === "easy") { const act = SU.tapTarget(S.now, S.level, proj().p, ...tap); if (act) sea(act); }
+    if (!tap || !S || S.over || S.now.over || S.level !== "easy") return;
+    if (isSea()) { const act = SU.tapTarget(S.now, S.level, proj().p, ...tap); if (act) sea(act); return; }
+    const name = countryAt(...tap);                // (6 Dec 2026: on Easy a country on the map can be tapped, as the buttons below)
+    if (name) step(name);
   };
   canvas.addEventListener("pointerup", up);
   canvas.addEventListener("pointercancel", up);
@@ -200,7 +232,8 @@ function render() {
   $("score").textContent = `Score ${S.scores.reduce((a, b) => a + (b || 0), 0)}`;
   $("route").replaceChildren(r.from, el("span", "cx-arrow", "→"), r.to);
   const trail = $("trail"), opts = $("opts");
-  trail.replaceChildren(); opts.replaceChildren(); opts.hidden = done && !sea;
+  trail.replaceChildren(); opts.hidden = done && !sea;
+  if (!(typed && opts.contains(typed.form) && S.level !== "easy" && !done)) opts.replaceChildren();
   if (sea) renderSea(trail, opts);
   else if (!done) {
     asking(opts, r, [...neighbours(here(r))].sort((a, b) => a.localeCompare(b)).map(n => ({ label: n, sub: "", disabled: r.path.includes(n), act: n })), step);
@@ -225,32 +258,54 @@ function renderSea(trail, opts) {
 }
 /** The way to answer: Easy shows every move you may make as a button; Medium and Hard ask you to type where (a name from the same list). */
 function asking(opts, r, list, act) {
-  if (S.level === "easy") {
-    for (const o of list) {
-      const b = el("button", "cx-opt"); b.type = "button"; b.disabled = !!o.disabled;
-      b.append(el("b", "", o.label)); if (o.sub) b.append(el("span", "", o.sub));
-      b.addEventListener("click", () => act(o.act));
-      opts.append(b);
-    }
-    return;
+  if (S.level !== "easy") { typedIn(opts, r, list, act); return; }
+  for (const o of list) {
+    const b = el("button", "cx-opt"); b.type = "button"; b.disabled = !!o.disabled;
+    b.append(el("b", "", o.label)); if (o.sub) b.append(el("span", "", o.sub));
+    b.addEventListener("click", () => act(o.act));
+    opts.append(b);
   }
-  const form = el("form", "cx-type"), input = el("input"), go = el("button", "btn", "Go");
-  input.autocomplete = "off"; input.autocapitalize = "words"; input.spellcheck = false; input.enterKeyHint = "go";
-  input.placeholder = isSea() ? (SE.stageOf(r) === "sail" ? "The next water" : "A port") : "The next country"; input.setAttribute("aria-label", input.placeholder);
-  go.type = "submit";
-  form.addEventListener("submit", e => {
-    e.preventDefault();
-    const text = input.value.trim();
-    if (!text) return;
-    const hit = pickNamed(text, list);
-    input.value = "";
-    if (hit) { act(hit.act); return; }
-    if (isSea()) { toast(`${text}: no lane there from here`, true); return; }
-    const country = pickNamed(text, COUNTRIES.map(c => ({ label: c.name, act: c.name })));
-    if (country) step(country.act); else toast(`No country called ${text}`, true);   // (one that exists but doesn't border is the usual mistake)
-  });
-  form.append(input, go);
-  opts.append(form);
+}
+/**
+ * The typed answer (Medium and Hard): one form kept from step to step, so the keyboard stays up (6 Dec 2026: it was made again after
+ * every step, and on a phone the keyboard went down each time), and under it the names that start with what is typed, from every
+ * country (or every port or water at sea), so a name need not be typed out whole and nothing gives away which ones border.
+ */
+let typed = null;
+function typedIn(opts, r, list, act) {
+  if (!typed) {
+    const form = el("form", "cx-type"), input = el("input"), go = el("button", "btn", "Go"), chips = el("div", "cx-chips");
+    input.autocomplete = "off"; input.autocapitalize = "words"; input.spellcheck = false; input.enterKeyHint = "go";
+    go.type = "submit";
+    form.append(input, go);
+    typed = { form, input, chips };
+    form.addEventListener("submit", e => { e.preventDefault(); answer(input.value); });
+    input.addEventListener("input", suggest);
+    chips.addEventListener("pointerdown", e => e.preventDefault());              // a chip tapped leaves the keyboard up
+    chips.addEventListener("click", e => { const b = e.target.closest("button"); if (b) answer(b.dataset.name); });
+  }
+  Object.assign(typed, { list, act, sea: isSea() });
+  typed.input.placeholder = isSea() ? (SE.stageOf(r) === "sail" ? "The next water" : "A port") : "The next country";
+  typed.input.setAttribute("aria-label", typed.input.placeholder);
+  if (!opts.contains(typed.form)) { opts.replaceChildren(typed.form, typed.chips); typed.input.value = ""; }
+  suggest();
+}
+function answer(raw) {
+  const text = (raw || "").trim();
+  if (!text || !typed) return;
+  const hit = pickNamed(text, typed.list);
+  typed.input.value = ""; suggest();
+  if (hit) { typed.act(hit.act); return; }
+  if (typed.sea) { toast(`${text}: no lane there from here`, true); return; }
+  const country = pickNamed(text, COUNTRIES.map(c => ({ label: c.name, act: c.name })));
+  if (country) step(country.act); else toast(`No country called ${text}`, true);   // (one that exists but doesn't border is the usual mistake)
+}
+function suggest() {
+  if (!typed) return;
+  const t = norm(typed.input.value), r = S?.now;
+  const names = !t || t.length < 2 || !r ? [] : typed.sea ? (SE.stageOf(r) === "sail" ? SE.waters : SE.ports).map(o => o.name) : COUNTRIES.map(c => c.name).filter(n => n !== here(r));
+  const found = [...new Set(names)].filter(n => norm(n).startsWith(t)).sort((a, b) => a.length - b.length || a.localeCompare(b)).slice(0, 4);
+  typed.chips.replaceChildren(...found.map(n => { const b = el("button", "cx-chip", n); b.type = "button"; b.dataset.name = n; return b; }));
 }
 const norm = t => t.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/^the\s+/, "").replace(/[^a-z0-9]+/g, "");
 /** The option a typed name means: its name as typed (case, accents and a leading "the" aside), or the one name it starts (four letters at least). */
@@ -323,4 +378,4 @@ if (S && S.over) showDone();
 resize();
 
 // for tests and debugging
-window.__crossing = { get state() { return S; }, step, sea, newRun, undo };
+window.__crossing = { get state() { return S; }, step, sea, newRun, undo, countryAt: (x, y) => { const r = canvas.getBoundingClientRect(); return countryAt(x - r.left, y - r.top); } };

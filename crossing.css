@@ -27,6 +27,10 @@ html[data-mode="night"] { --cx-sea: #060E15; --cx-land: #4A5A50; --cx-border: #9
 .cx-type { grid-column: 1 / -1; display: flex; gap: .5rem; }
 .cx-type input { flex: 1 1 auto; min-width: 0; font: inherit; padding: .55rem .7rem; border: 1px solid var(--tile-edge); border-radius: 4px; background: var(--sheet); color: var(--ink); }
 .cx-type .btn { flex: none; }
+/* the names that start with what is typed, to tap rather than type out whole */
+.cx-chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .4rem; }
+.cx-chip { font: inherit; font-size: .86rem; padding: .45rem .7rem; border: 1px solid var(--tile-edge); border-radius: 4px; background: var(--sheet); color: var(--ink); }
+.cx-chip:active { border-color: var(--cx-trail); }
 .cx-sum { grid-column: 1 / -1; margin: 0; font-size: .86rem; line-height: 1.4; }
 .cx-bar { flex: none; display: flex; gap: .6rem; margin-top: .6rem; }
 .cx-bar .btn { flex: 1 1 0; }

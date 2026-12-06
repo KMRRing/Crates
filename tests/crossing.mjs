@@ -10,7 +10,8 @@ const check = (ok, what) => { if (!ok) { bad++; console.log(`FAIL ${what}`); } }
 
 // ---------- the graph ----------
 check(COUNTRIES.every(c => E.neighbours(c.name).every(n => E.touches(n, c.name))), "borders run both ways");
-check(E.LAND.length >= 140, `a big piece of land (${E.LAND.length} countries)`);
+check(E.LAND.length >= 140, `the big pieces of land (${E.LAND.length} countries)`);
+check(!E.touches("France", "Brazil") && !E.touches("France", "Suriname") && E.parOf("Panama", "Switzerland") === null, "French Guiana is no bridge from Europe to the Americas");
 for (const [a, b] of [["France", "Spain"], ["Germany", "Poland"], ["Egypt", "Israel"], ["Panama", "Colombia"], ["Canada", "United States of America"]]) {
   if (E.countryOf(a) && E.countryOf(b)) check(E.touches(a, b), `${a} borders ${b}`);
 }
@@ -24,6 +25,7 @@ check(E.parOf("Portugal", "France") === 2, `Portugal to France crosses two borde
 check(E.parOf("France", "France") === 0, "no border from a country to itself");
 let walked = 0;
 for (const a of E.LAND.filter((_, i) => i % 7 === 0)) for (const b of E.LAND.filter((_, i) => i % 11 === 0)) {
+  if (E.parOf(a, b) === null) continue;                     // another continent
   const path = E.shortest(a, b);
   check(path && path[0] === a && path.at(-1) === b && path.length - 1 === E.parOf(a, b) && path.every((c, i) => !i || E.touches(path[i - 1], c)), `the shortest crossing ${a} to ${b} is a chain of borders as long as par`);
   check(E.parOf(a, b) === E.parOf(b, a), `par is the same each way (${a}, ${b})`);

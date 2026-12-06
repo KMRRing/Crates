@@ -8,15 +8,21 @@ import { COUNTRIES } from "./chart-countries.js";
 
 export const ROUTES = 5;                          // routes a run
 export const LEVELS = ["easy", "medium", "hard"];
-export const PAR_RANGE = { easy: [3, 4], medium: [5, 7], hard: [8, 12] };   // borders in the shortest crossing, by level
+// borders in the shortest crossing, by level (6 Dec 2026, Korbi: "crossing kinda sucks"; Hard's 8 to 12 was the same few corridors,
+// Sinai and Russia, typed out name by name)
+export const PAR_RANGE = { easy: [3, 4], medium: [5, 6], hard: [7, 9] };
 export const EXTRA = 15, MISTAKE = 8, FULL = 100;
 const rng = seed => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const shuffle = (r, xs) => { const a = [...xs]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 // ---------- the graph ----------
 const BY_NAME = new Map(COUNTRIES.map(c => [c.name, c]));
+/** Borders across an ocean (6 Dec 2026): France meets Brazil and Suriname only in French Guiana, so Panama to Switzerland was four
+ *  borders on Easy and every crossing between Europe and the Americas went that one way. Left out, each continent is its own land. */
+const OVERSEAS = new Set(["France|Brazil", "France|Suriname"]);
+const overseas = (a, b) => OVERSEAS.has(`${a}|${b}`) || OVERSEAS.has(`${b}|${a}`);
 /** Who shares a border with whom: names known to the map only (the source's Western Sahara is inside Morocco's outline here). */
-const ADJ = new Map(COUNTRIES.map(c => [c.name, c.neighbours.filter(n => BY_NAME.has(n))]));
+const ADJ = new Map(COUNTRIES.map(c => [c.name, c.neighbours.filter(n => BY_NAME.has(n) && !overseas(c.name, n))]));
 export const countryOf = name => BY_NAME.get(name) || null;
 export const neighbours = name => ADJ.get(name) || [];
 export const touches = (a, b) => neighbours(a).includes(b);
@@ -27,18 +33,17 @@ export function distances(from) {
   for (let i = 0; i < queue.length; i++) for (const n of neighbours(queue[i])) if (!d.has(n)) { d.set(n, d.get(queue[i]) + 1); queue.push(n); }
   return d;
 }
-const MAIN = (() => {                              // the one big piece of land: Eurasia, Africa and the Americas, joined at Sinai and Darién
-  let best = [];
-  const seen = new Set();
+const MAIN = (() => {                              // the big pieces of land: Eurasia with Africa (joined at Sinai), and the Americas (at Darién)
+  const seen = new Set(), keep = new Set();
   for (const name of ADJ.keys()) {
     if (seen.has(name)) continue;
     const part = [...distances(name).keys()];
     part.forEach(n => seen.add(n));
-    if (part.length > best.length) best = part;
+    if (part.length >= 10) part.forEach(n => keep.add(n));
   }
-  return new Set(best);
+  return keep;
 })();
-/** The countries the land game uses: those on the big piece of land. */
+/** The countries the land game uses: those on a big piece of land (a route stays on one). */
 export const LAND = [...MAIN].sort();
 export const onLand = name => MAIN.has(name);
 
