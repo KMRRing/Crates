@@ -45,7 +45,7 @@ const ALL = ["chisel", "saw", "bore"], GLUED = ["chisel", "saw", "bore", "glue"]
 export const PLAN = [
   // 1 Planks: one cube thick, cut only by the saw (whole planes), every piece numbered. The shapes get wider, then bend, then stand up.
   { ch: 1, name: "Batten", shape: slab(4, 1), cut: "saw", planes: 1, tools: ["saw"], clues: "rich", seed: 1,
-    rule: "The block is cubes glued together. Tap a seam, a line between two faces: the saw cuts straight through the block along it." },
+    rule: "The block is cubes glued together. Tap a seam, a line between two faces: the saw cuts straight through the block along it. Drag in from the seam to stop it part of the way." },
   { ch: 1, name: "Board", shape: slab(3, 2), cut: "saw", planes: 1, tools: ["saw"], clues: "rich", seed: 2 },
   { ch: 1, name: "Thirds", shape: slab(5, 2), cut: "saw", planes: 2, tools: ["saw"], clues: "rich", seed: 3 },
   { ch: 1, name: "Cross-cut", shape: slab(4, 3), cut: "saw", planes: 2, tools: ["saw"], clues: "rich", seed: 4 },
@@ -94,7 +94,7 @@ export const PLAN = [
   { ch: 5, name: "Two flights", shape: [["#####", "#####"], ["##.##", "##.##"], ["#...#", "#...#"]], pieces: 4, tools: ALL, clues: "lean", seed: 48 },
   // 6 Glue: sawn through, and mended where a piece crosses the cut
   { ch: 6, name: "Mend", shape: slab(4, 2), cut: "sawglue", planes: 2, glue: 1, tools: GLUED, clues: "rich", seed: 51,
-    rule: "Glue mends one cut: the first it meets, going in from the face you tap." },
+    rule: "Glue goes on a cut seam and mends the joint under it, or the first cut joint straight in behind it." },
   { ch: 6, name: "Patch", shape: slab(4, 3), cut: "sawglue", planes: 3, glue: 1, tools: GLUED, clues: "rich", seed: 52 },
   { ch: 6, name: "Splice", shape: slab(5, 2), cut: "sawglue", planes: 3, glue: 2, tools: GLUED, clues: "rich", seed: 53 },
   { ch: 6, name: "Rebate", shape: slab(3, 3, 2), cut: "sawglue", planes: 2, glue: 1, tools: GLUED, clues: "rich", seed: 54 },

@@ -76,10 +76,10 @@ function apply(op) {
 }
 /** The chisel strokes still to spend on this block (Infinity where only the chisel is offered). */
 const chiselLeft = () => chiselAllowance(level) - (S.chisel || 0);
-function use(axis, dir, k, side) {
+function use(axis, dir, k, side, depth = Infinity) {
   if (!S || S.done) return;
   if (tool === "chisel" && chiselLeft() <= 0) { sound("refuse"); toast("The chisel is spent: saw, bore, or undo a stroke"); return; }
-  const op = useTool(level, tool, axis, dir, k, cuts(), side);
+  const op = useTool(level, tool, axis, dir, k, cuts(), side, depth);
   if (!op) { sound("refuse"); toast(tool === "glue" ? "No cut there to mend" : tool === "chisel" ? "That seam is cut already, or is no joint" : "Nothing left to cut there"); return; }
   sound(tool === "glue" ? "undo" : "fit");
   apply(op);
@@ -241,15 +241,41 @@ function aim(e) {
   if (!S || S.done) return null;
   const r = cube.getBoundingClientRect(), h = faceAt(hits, e.clientX - r.left, e.clientY - r.top);
   if (!h) return null;
-  const k = at(N(), h.cube.x, h.cube.y, h.cube.z), side = tool === "chisel" || tool === "saw" ? seamAt(h, e.clientX - r.left, e.clientY - r.top) : null;
-  return { face: { k, axis: h.axis, dir: h.dir, side }, op: tool === "chisel" && chiselLeft() <= 0 ? null : useTool(level, tool, h.axis, h.dir, k, cuts(), side) };
+  const k = at(N(), h.cube.x, h.cube.y, h.cube.z), seam = tool === "bore" ? null : seamAt(h, e.clientX - r.left, e.clientY - r.top), side = seam?.side ?? null;
+  return { face: { k, axis: h.axis, dir: h.dir, side }, seam, edge: edgeOf(h), op: tool === "chisel" && chiselLeft() <= 0 ? null : useTool(level, tool, h.axis, h.dir, k, cuts(), side) };
+}
+const edgeOf = h => h.poly.reduce((a, p, i) => a + Math.hypot(p[0] - h.poly[(i + 1) % 4][0], p[1] - h.poly[(i + 1) % 4][1]), 0) / 4;
+/** The step on the screen one cube along each axis, read off the faces drawn (the view has no perspective), null for an axis no
+ *  face drawn shows. */
+function axisSteps() {
+  const out = [null, null, null];
+  for (const h of hits) for (let i = 0; i < 4; i++) {
+    const a = h.corners[i], b = h.corners[(i + 1) % 4], ax = [0, 1, 2].find(j => a[j] !== b[j]);
+    if (ax == null || out[ax]) continue;
+    const s = b[ax] - a[ax], [px, py] = h.poly[i], [qx, qy] = h.poly[(i + 1) % 4];
+    out[ax] = [(qx - px) * s, (qy - py) * s];
+  }
+  return out;
+}
+/**
+ * How deep a saw dragged in from a seam cuts, in cubes (6 Dec 2026, Korbi: "drag a plane through the block … has to start on one
+ * face, but doesn't have to go all the way through"): the drag measured along the way into the block from the face, as the screen
+ * shows that way; looking straight at the face, where it doesn't show, by the drag's length. As deep as the block or more is the
+ * whole plane, as a tap.
+ */
+function sawDepth(s, x, y) {
+  const v = axisSteps()[s.face.axis], dx = x - s.x, dy = y - s.y;
+  const inward = v && Math.hypot(...v) > s.edge * 0.25 ? [-v[0] * s.face.dir, -v[1] * s.face.dir] : null;
+  const cubes = inward ? (dx * inward[0] + dy * inward[1]) / (inward[0] ** 2 + inward[1] ** 2) : Math.hypot(dx, dy) / s.edge;
+  const depth = Math.max(1, Math.round(cubes + 0.35));
+  return depth >= N() ? Infinity : depth;
 }
 /**
  * The seam a chisel or saw tap means: of the tapped face's edges that have a joint under them, the one nearest the point, as the step
  * across it to the next cube (22 Nov 2026, Korbi: the chisel goes on the borders, so it can split the joint between two faces side
  * by side). The block's own outer edges have none, so a tap near one goes to the nearest seam that has.
  */
-function seamAt(h, x, y) {
+function seamAt(h, x, y) {   // → { side, d: how far the point is from it }
   const n = N(), timber = solidOf(level), c = [h.cube.x, h.cube.y, h.cube.z];
   const sides = [0, 1, 2, 3].map(i => {
     const [ax, ay] = h.poly[i], [bx, by] = h.poly[(i + 1) % 4], dx = bx - ax, dy = by - ay;
@@ -258,13 +284,16 @@ function seamAt(h, x, y) {
     const q = c.map((v, j) => v + side[j]);
     return { side, d: Math.hypot(x - ax - t * dx, y - ay - t * dy), joint: q.every(v => v >= 0 && v < n) && timber[at(n, ...q)] };
   }).filter(o => o.joint).sort((p, q) => p.d - q.d);
-  return sides[0]?.side ?? null;
+  return sides[0] ?? null;
 }
 const sameAim = (a, b) => (!a && !b) || (a && b && a.face.k === b.face.k && a.face.axis === b.face.axis && a.face.dir === b.face.dir && String(a.face.side) === String(b.face.side));
 cube.addEventListener("pointerdown", e => {
   cube.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]);
   drag = fingers.size > 1 ? null : { x: e.clientX, y: e.clientY, moved: 0 };
-  peek = drag ? aim(e) : null; drawAll();            // pressing shows what letting go will do; dragging away turns the block instead
+  peek = drag ? aim(e) : null;                       // pressing shows what letting go will do; dragging away turns the block instead
+  // the saw pressed on a seam (within a third of a cube of it) is dragged in to cut part of the way; pressed elsewhere it turns the block
+  if (drag && tool === "saw" && peek?.seam && peek.seam.d <= Math.max(12, peek.edge / 3)) drag.saw = { x: e.clientX, y: e.clientY, face: peek.face, edge: peek.edge, depth: Infinity };
+  drawAll();
 });
 cube.addEventListener("pointermove", e => {
   if (fingers.has(e.pointerId) && fingers.size === 2) {
@@ -282,6 +311,13 @@ cube.addEventListener("pointermove", e => {
     return;
   }
   drag.moved += Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y);
+  if (drag.saw) {
+    drag.x = e.clientX; drag.y = e.clientY;
+    if (drag.moved <= 6) return;
+    const s = drag.saw, f = s.face, depth = sawDepth(s, e.clientX, e.clientY);
+    if (depth !== s.depth || !peek) { s.depth = depth; peek = { face: f, op: useTool(level, "saw", f.axis, f.dir, f.k, cuts(), f.side, depth) }; drawAll(); }
+    return;
+  }
   if (drag.moved > 6) peek = null;
   pose.yaw += (e.clientX - drag.x) * 0.012;
   pose.pitch = Math.max(-PITCH, Math.min(PITCH, pose.pitch + (e.clientY - drag.y) * 0.012));
@@ -290,6 +326,7 @@ cube.addEventListener("pointermove", e => {
 });
 cube.addEventListener("pointerup", e => {
   const d = drag; drag = null; fingers.delete(e.pointerId); peek = null;
+  if (d?.saw && d.moved > 6 && S && !S.done) { const f = d.saw.face; use(f.axis, f.dir, f.k, f.side, d.saw.depth); return; }
   if (!d || d.moved > 6 || !S || S.done) { drawAll(); return; }
   const a = aim(e);
   if (a) use(a.face.axis, a.face.dir, a.face.k, a.face.side); else drawAll();

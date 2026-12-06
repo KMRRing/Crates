@@ -46,8 +46,17 @@ for (const lv of R.LEVELS) {
   const bore = R.useTool(n, "bore", 2, 1, c, none);
   check(bore.add.length === 12, `tools: a bore through the middle of a 3-block breaks the 12 joints beside its rod (${bore.add.length})`);
   check(R.pieces(n, new Set(bore.add)).length === 2 && R.pieces(n, new Set(bore.add)).some(p => p.length === 3), "tools: after a bore the rod is a piece of its own");
-  const below = new Set([R.joint(top, c)]), glue = R.useTool(n, "glue", 2, 1, top, below);
-  check(glue.remove[0] === R.joint(top, c) && R.useTool(n, "glue", 2, 1, top, none) === null, "tools: glue mends the first broken joint going in, and does nothing where none is broken");
+  // glue goes on a seam too (6 Dec 2026): the joint under it if cut, else the first cut one straight in behind it
+  const edge = R.at(n, 2, 1, 2), below = new Set([R.joint(top, c)]), glue = R.useTool(n, "glue", 0, 1, edge, below, [0, 0, -1]);
+  check(glue?.remove[0] === R.joint(top, c) && R.useTool(n, "glue", 0, 1, edge, none, [0, 0, -1]) === null && R.useTool(n, "glue", 0, 1, edge, below) === null,
+    "tools: glue on a seam mends the first cut joint from it straight in, nothing where none is cut, and needs a seam");
+  const under = new Set([R.joint(edge, R.at(n, 2, 1, 1)), R.joint(top, c)]);
+  check(R.useTool(n, "glue", 0, 1, edge, under, [0, 0, -1]).remove[0] === R.joint(edge, R.at(n, 2, 1, 1)), "tools: glue mends the seam's own joint before any behind it");
+  // the saw stopped part of the way (6 Dec 2026): the plane's joints from the tapped face in, that many layers deep and no deeper
+  const shallow = R.useTool(n, "saw", 2, 1, top, none, [1, 0, 0], 1), two = R.useTool(n, "saw", 2, 1, top, none, [1, 0, 0], 2);
+  const layer = k => Math.min(...k.split("-").map(Number).map(q => R.xyz(n, q)[2]));
+  check(shallow.add.length === 3 && shallow.add.every(k => layer(k) === 2) && two.add.length === 6 && two.add.every(k => layer(k) >= 1), "tools: a saw dragged one cube in cuts the top layer of its plane, two cubes in the top two");
+  check(R.useTool(n, "saw", 2, 1, top, none, [1, 0, 0], 3).add.length === 9 && R.useTool(n, "saw", 0, -1, R.at(n, 0, 1, 1), none, [0, 0, 1], 1).add.length === 3, "tools: as deep as the block is the whole plane; from a side face it goes in from that side");
 }
 // the tools come one at a time (11 Nov 2026, Korbi): each level has the tools met so far and at most one more (or, as a first
 // lesson, only the new one), and a level that brings one in says what it does in its rule
@@ -71,11 +80,12 @@ for (const lv of R.LEVELS) {
   check(R.judge(corner, c).done, `${corner.id}: three chisels on the 1's three inner seams cut it`);
 }
 // every level can be cut with the tools it offers (22 Nov 2026, Korbi: "some levels are actually impossible to solve"; Steps was one),
-// and where a saw or a bore is to hand the chisel has strokes enough for the plan and SPARE more
+// and where a saw or a bore is to hand the chisel has strokes enough for the plan and SPARE more; that plan saws whole planes only
+// (6 Dec 2026: a saw stopped part of the way is a cleverer way through, not a cut in every level's strokes)
 for (const lv of R.LEVELS) {
-  const p = R.plan(lv), allow = R.chiselAllowance(lv), big = R.toolsOf(lv).some(t => t === "saw" || t === "bore");
-  check(p.ok, `${lv.id} ${lv.name}: its tools can cut the answer`);
-  check(allow === (R.toolsOf(lv).includes("chisel") && big ? p.chisel + R.SPARE : Infinity), `${lv.id}: the chisel has ${allow} strokes`);
+  const p = R.plan(lv), whole = R.plan(lv, R.toolsOf(lv), { partial: false }), allow = R.chiselAllowance(lv), big = R.toolsOf(lv).some(t => t === "saw" || t === "bore");
+  check(p.ok && whole.ok, `${lv.id} ${lv.name}: its tools can cut the answer, and so can they sawing whole planes only`);
+  check(allow === (R.toolsOf(lv).includes("chisel") && big ? whole.chisel + R.SPARE : Infinity), `${lv.id}: the chisel has ${allow} strokes`);
 }
 // hints: doing what they say cuts the block; a cut through a piece is glued back first
 for (const lv of R.LEVELS) {

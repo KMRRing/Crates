@@ -23,7 +23,7 @@ const letters = text => [...text].map(c => c.charCodeAt(0) - 65);
 export const TOOLS = ["chisel", "saw", "bore", "glue"];
 const CUBES = [
   { id: "s7", name: "Top cut", n: 3, maxSize: 18, gauge: { 19: 9, 10: 18 }, census: { plank: 1, block: 1 }, tools: ["saw"],
-    rule: "The block is cubes glued together. Tap a seam, a line between two faces: the saw cuts straight through the block along it.",
+    rule: "The block is cubes glued together. Tap a seam, a line between two faces: the saw cuts straight through the block along it. Drag in from the seam to stop it part of the way.",
     sol: rows("BBB BBB BBB", "BBB BBB BBB", "AAA AAA AAA") },
   { id: "s8", name: "Corner", n: 2, maxSize: 7, gauge: { 4: 7, 5: 1 }, census: { cube: 1, knot: 1 }, tools: ["chisel"],
     rule: "The chisel splits one joint: the first glued one it meets, going in from the face you tap.",
@@ -34,7 +34,7 @@ const CUBES = [
   { id: "s4", name: "Core", n: 3, maxSize: 24, gauge: { 0: 24, 1: 24, 3: 24, 4: 3, 14: 24, 26: 24 }, census: { bar: 1, knot: 1 }, tools: ["chisel", "saw", "bore"], sol: letters("BBBBABBBBBBBBABBBBBBBBABBBB") },
   { id: "s6", name: "Rail", n: 3, maxSize: 15, gauge: { 0: 15, 1: 15, 3: 15, 7: 15, 12: 3, 13: 3, 16: 15, 17: 15, 18: 9, 22: 9, 25: 9, 26: 9 }, census: { plank: 1, bar: 1, knot: 1 }, tools: ["chisel", "saw", "bore"], sol: letters("CCCCCCCCCCCCBBBCCCAAAAAAAAA") },
   { id: "s5", name: "Post", n: 3, maxSize: 16, gauge: { 0: 9, 1: 9, 3: 9, 4: 9, 8: 9, 9: 2, 10: 16, 18: 2, 19: 16, 25: 16, 26: 16 }, census: { plank: 1, bar: 1, knot: 1 },
-    rule: "Glue mends one cut: the first it meets, going in from the face you tap.", sol: letters("AAAAAAAAABCCCCCCCCBCCCCCCCC") },
+    rule: "Glue goes on a cut seam and mends the joint under it, or the first cut joint straight in behind it.", sol: letters("AAAAAAAAABCCCCCCCCBCCCCCCCC") },
   // (11 Nov 2026, Korbi: Offcuts straight after Post was far too steep, census and numbers at once. Now a ramp leads to it: more
   // pieces and fewer numbers a step at a time, two by two first, the census mattering more as it goes; Offcuts comes last.)
   { id: "s9", name: "Quarters", n: 2, maxSize: 3, gauge: { 0: 3, 3: 2, 4: 3, 6: 2, 7: 1 }, census: { cube: 1, bar: 2, bend: 1 },
@@ -161,33 +161,35 @@ export function judge(level, cuts) {
  * Korbi: on a face the chisel went straight in and could not reach the joint between the two bends of Steps; "if chisel was placed
  * on the borders instead it would work"). The chisel splits that one joint; the saw the whole plane of joints it lies in, straight
  * through the block (23 Nov 2026, Korbi: "make it so saw of slipway is also applied to seams not faces"; it cut the plane just
- * behind a face, so a deep plane needed every shallower one cut first). A bore breaks the sides of the whole line of cubes through
- * k; glue mends the first broken joint going in.
+ * behind a face, so a deep plane needed every shallower one cut first). `depth`, in cubes, stops the saw that far in from the face
+ * (6 Dec 2026, Korbi: "drag a plane through the block … has to start on one face, but doesn't have to go all the way through"):
+ * the plane's joints in the layers from the tapped face's own inward, none beyond, none standing above it. A bore breaks the sides
+ * of the whole line of cubes through k. Glue goes on a seam too (6 Dec 2026, Korbi: it "is applied kind of funny", on a face, to a
+ * joint somewhere behind it): it mends the joint under the seam if that is cut, else the first cut one straight in behind it.
  */
-export function useTool(g, tool, axis, dir, k, cuts, side = null) {
+export function useTool(g, tool, axis, dir, k, cuts, side = null, depth = Infinity) {
   const { n, solid } = geo(g), there = p => p.every(v => v >= 0 && v < n) && (!solid || solid[at(n, ...p)]), c = xyz(n, k), nb = neighbours(g);
-  if (tool === "chisel" || tool === "saw") {
+  if (tool === "chisel" || tool === "saw" || tool === "glue") {
     if (!side || side[axis]) return null;
     const q = c.map((v, i) => v + side[i]);
     if (!there(q)) return null;
     if (tool === "chisel") { const key = joint(k, at(n, ...q)); return cuts.has(key) ? null : { add: [key], remove: [] }; }
-    const across = side.findIndex(Boolean), add = [];
+    if (tool === "glue") {
+      for (let p = c.slice(); ; p[axis] -= dir) {                     // the seam's joint, then the ones straight in behind it
+        const o = p.map((v, i) => v + side[i]);
+        if (!there(p) || !there(o)) return null;
+        const key = joint(at(n, ...p), at(n, ...o));
+        if (cuts.has(key)) return { add: [], remove: [key] };
+      }
+    }
+    const across = side.findIndex(Boolean), add = [], deep = l => Number.isFinite(depth) ? (c[axis] - l) * dir >= 0 && (c[axis] - l) * dir < depth : true;
     for (let cell = 0; cell < n ** 3; cell++) {
       const p = xyz(n, cell);
-      if (p[across] !== c[across] || !there(p)) continue;
+      if (p[across] !== c[across] || !there(p) || !deep(p[axis])) continue;
       p[across] += side[across];
       if (there(p)) { const key = joint(cell, at(n, ...p)); if (!cuts.has(key)) add.push(key); }
     }
     return add.length ? { add, remove: [] } : null;
-  }
-  if (tool === "glue") {
-    const step = [0, 0, 0]; step[axis] = -dir;
-    for (let p = c.slice(); ; p = p.map((v, i) => v + step[i])) {   // the cubes from k going in, as far as the timber goes
-      const q = p.map((v, i) => v + step[i]);
-      if (!there(p) || !there(q)) return null;
-      const key = joint(at(n, ...p), at(n, ...q));
-      if (cuts.has(key)) return { add: [], remove: [key] };
-    }
   }
   // bore: the line through k along the axis, cut loose from everything beside it
   const add = [];
@@ -205,9 +207,10 @@ export function useTool(g, tool, axis, dir, k, cuts, side = null) {
  * answer was all the proof checked): { ok, chisel (the joints left for the chisel, one stroke each) }. The saw and the bore first,
  * every use from every outer face or seam that breaks only joints the answer needs broken, over and over; then, with glue, a use that
  * breaks more, if glue can mend each extra joint straight after (in fewer strokes than the chisel would take, unless the chisel cannot reach); what is left goes to the chisel, if it reaches each joint (a seam
- * on the surface lies over it). Greedy, so `chisel` is enough, perhaps one or two more than the fewest.
+ * on the surface lies over it). Greedy, so `chisel` is enough, perhaps one or two more than the fewest. `partial` false leaves out the
+ * saw stopped part of the way.
  */
-export function plan(level, tools = toolsOf(level)) {
+export function plan(level, tools = toolsOf(level), { partial = true } = {}) {
   const { n } = level, nb = neighbours(level), cubes = cubesOf(level), timber = solidOf(level), inside = q => q.every(v => v >= 0 && v < n) && timber[at(n, ...q)];
   const need = new Set();
   for (const c of cubes) for (const o of nb[c]) if (c < o && level.sol[c] !== level.sol[o]) need.add(joint(c, o));
@@ -217,18 +220,26 @@ export function plan(level, tools = toolsOf(level)) {
     for (const [axis, dir] of [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1], [2, -1]]) {
       const q = c.slice(); q[axis] += dir;
       if (inside(q)) continue;                                   // a face against another cube is no outer face
-      for (const t of tools) if (t === "bore" || t === "glue") uses.push({ t, axis, dir, k });
+      if (tools.includes("bore")) uses.push({ t: "bore", axis, dir, k });
       for (const u of [0, 1, 2].filter(i => i !== axis)) for (const s of [1, -1]) {
         const p = c.slice(); p[u] += s;
         if (!inside(p)) continue;
         seams.add(joint(k, at(n, ...p)));
-        const plane = `${u}:${c[u] + Math.min(0, s)}`;            // a saw cuts the same plane from every seam on it
-        if (tools.includes("saw") && !planes.has(plane)) { planes.add(plane); const side = [0, 0, 0]; side[u] = s; uses.push({ t: "saw", axis, dir, k, side }); }
+        const side = [0, 0, 0]; side[u] = s;
+        if (tools.includes("glue")) uses.push({ t: "glue", axis, dir, k, side });
+        if (!tools.includes("saw")) continue;
+        // a saw cuts the same plane from every seam on it; stopped short, the same layers from every seam at that face's height
+        const plane = `${u}:${c[u] + Math.min(0, s)}`;
+        if (!planes.has(plane)) { planes.add(plane); uses.push({ t: "saw", axis, dir, k, side }); }
+        for (let depth = 1; partial && depth < n; depth++) {
+          const stop = `${plane}|${axis}:${dir}:${c[axis]}|${depth}`;
+          if (!planes.has(stop)) { planes.add(stop); uses.push({ t: "saw", axis, dir, k, side, depth }); }
+        }
       }
     }
   }
   let cuts = new Set();
-  const opOf = (u, set) => useTool(level, u.t, u.axis, u.dir, u.k, set, u.side);
+  const opOf = (u, set) => useTool(level, u.t, u.axis, u.dir, u.k, set, u.side, u.depth);
   for (let moved = true; moved;) {
     moved = false;
     for (const u of uses) {
@@ -264,14 +275,15 @@ export const reachable = (level, tools) => plan(level, tools).ok;
  * The chisel strokes a level allows, or Infinity (22 Nov 2026, Korbi: "maybe there should be some cost to using chisel which is
  * obviously best tool"): where a saw or a bore is offered too, what the plan leaves for the chisel and SPARE more, so the big tools
  * do the big cuts and a stroke or two can still go astray. Undo gives a stroke back; glue does not. A level with only the chisel
- * has no limit.
+ * has no limit. The plan behind it saws whole planes only (6 Dec 2026): stopping the saw part of the way came after the book was
+ * made, and is there to find a cleverer way through with strokes to spare, not to take strokes away from every level.
  */
 export const SPARE = 2;
 const ALLOW = new WeakMap();
 export function chiselAllowance(level) {
   const tools = toolsOf(level);
   if (!tools.includes("chisel") || !tools.some(t => t === "saw" || t === "bore")) return Infinity;
-  if (!ALLOW.has(level)) ALLOW.set(level, plan(level, tools).chisel + SPARE);
+  if (!ALLOW.has(level)) ALLOW.set(level, plan(level, tools, { partial: false }).chisel + SPARE);
   return ALLOW.get(level);
 }
 
