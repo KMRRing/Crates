@@ -89,12 +89,21 @@ for (const level of E.LEVELS) {
   check(mixed.items.length === 5 && kinds === "building,flag,flag,outline,painting", `a run of every kind at ${level}: ${kinds}`);
   for (const only of ["painting", "building", "flag", "outline"]) check(E.dealRun(9, level, allPools, only).items.every(i => i.kind === only) && E.dealRun(9, level, allPools, only).items.length === 5, `Pictures: only ${only} at ${level}`);
 }
-// museum objects (Korbi, 20 Nov 2026): the Cleveland Museum of Art's CC0 images, each culture with enough objects to deal from, its
-// other names typed; a run of all six kinds is five of them, never the same culture twice
+// museum objects (Korbi, 20 Nov 2026; 6 Dec 2026: most of them gone, the famous pieces named directly, the rest by culture, all under Art):
+// pictures from sources that waive every right, each with a caption; a famous piece typed by its other names; its options other famous
+// pieces, a culture's other cultures; a run of all six kinds is five of them, never the same answer twice
 const { OBJECTS, ALSO } = await import("../spyglass-objects.js");
-const obj = E.objects(OBJECTS, ALSO), cultures = new Set(obj.map(o => o.answer));
-check(obj.length >= 150 && obj.every(o => /^https:\/\/openaccess-cdn\.clevelandart\.org\//.test(o.pic) && o.caption && o.region && [1, 2, 3].includes(o.d)), `${obj.length} objects, each a Cleveland image with a caption`);
-check(cultures.size >= 15 && [...cultures].every(c => obj.filter(o => o.answer === c).length >= 6) && new Set(obj.map(o => o.id)).size === obj.length, `${cultures.size} cultures of six objects or more, no object twice`);
+const obj = E.objects(OBJECTS, ALSO), named = obj.filter(o => o.named), cultures = new Set(obj.filter(o => !o.named).map(o => o.answer));
+const FREE = /^https:\/\/(openaccess-cdn\.clevelandart\.org\/|upload\.wikimedia\.org\/wikipedia\/commons\/|quod\.lib\.umich\.edu\/cgi\/i\/image\/api\/image\/aict:|www\.livius\.org\/storage\/)/;
+check(obj.every(o => FREE.test(o.pic) && o.caption && o.region && [1, 2, 3].includes(o.d)) && new Set(obj.map(o => o.id)).size === obj.length, `${obj.length} objects, each a free picture with a caption, none twice`);
+check(named.length >= 12 && ["Bust of Nefertiti", "Rosetta Stone", "Ishtar Gate"].every(n => named.some(o => o.answer === n)) && cultures.size >= 8, `${named.length} famous pieces (Nefertiti, the Rosetta Stone, the Ishtar Gate among them) and ${cultures.size} cultures`);
+const gate = named.find(o => o.answer === "Ishtar Gate");
+check(E.matches(gate, "gate of Babylon") && E.matches(gate, "the Ishtar Gate") && !E.matches(gate, "Babylonian"), "a famous piece is named, by its other names too, not by its culture");
+for (const level of ["easy", "medium"]) for (const seed of [1, 2, 3]) {
+  const run = E.dealRun(seed, level, { object: obj }, "object").items;
+  check(run.every(i => i.options.every(o => obj.some(p => p.answer === o && !!p.named === !!i.named))), `${level} ${seed}: a famous piece's options are famous pieces, a culture's cultures`);
+}
+check(E.dealRun(5, "medium", { painting: paint, object: obj }, ["painting", "object"]).items.map(i => i.kind).sort().join() === "object,object,painting,painting,painting", "Art deals paintings and objects in turn");
 const egypt = obj.find(o => o.answer === "Ancient Egypt");
 check(E.matches(egypt, "egyptian") && E.matches(egypt, "Ancient Egypt") && !E.matches(egypt, "Greek"), "an object's culture typed by its other names, and not another's");
 for (const level of E.LEVELS) {

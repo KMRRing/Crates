@@ -55,8 +55,9 @@ export function flags(bank) {
 /** The museum's paintings (spyglass-art.js): paintings whose picture is its own address (`direct`), the other painters of the same school
  *  first among the options (`region`). */
 export const museumPaintings = list => list.map(p => ({ kind: "painting", ...p, direct: true, region: p.school }));
-/** The museum objects (spyglass-objects.js): { kind, id, pic (the image's own address), answer (the culture), region, d, caption, also }. */
-export const objects = (list, also = {}) => list.map(o => ({ kind: "object", ...o, also: also[o.answer] || [] }));
+/** The museum objects (spyglass-objects.js): { kind, id, pic (the image's own address), answer (a famous piece's own name when `named`, else
+ *  the culture), region, d, caption, also }. */
+export const objects = (list, also = {}) => list.map(o => ({ kind: "object", ...o, also: [...(o.also || []), ...(also[o.answer] || [])] }));
 /** A country's size on the map: the widest of its rings, in square degrees (to rank how well known an outline is). */
 const area = c => Math.max(...c.rings.map(ring => { const xs = ring.map(p => p[0]), ys = ring.map(p => p[1]); return (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)); }));
 /** The countries whose outline is worth showing (the larger ones; a speck has no outline to know): { kind, name, answer, region, caption, size }. */
@@ -80,7 +81,7 @@ export const MIX = ["painting", "building", "flag", "flag", "outline", "object"]
 export function choicesFor(item, n, pool, r) {
   if (!n) return [];
   const others = [...new Set((item.options || []).filter(o => o !== item.answer))], have = new Set([item.answer, ...others]);
-  const same = pool.filter(p => p.kind === item.kind && !have.has(p.answer));
+  const same = pool.filter(p => p.kind === item.kind && !!p.named === !!item.named && !have.has(p.answer));   // a famous piece among famous pieces, a culture among cultures
   const near = same.filter(p => item.region && p.region === item.region), far = same.filter(p => !(item.region && p.region === item.region));
   for (const p of [...shuffle(r, near), ...shuffle(r, far)]) { if (others.length >= n - 1) break; if (have.has(p.answer)) continue; have.add(p.answer); others.push(p.answer); }   // (one culture or painter has many pictures)
   return shuffle(r, [item.answer, ...others.slice(0, n - 1)]);
@@ -88,8 +89,9 @@ export function choicesFor(item, n, pool, r) {
 /** A run: five pictures, five of the mix's six (a painting, a building, two flags, an outline, an object) in an order that varies, or all of
  *  one kind (`only`); no painter, building, country or culture twice. A kind with nothing in `pools` (a region without paintings) leaves the mix. */
 export function dealRun(seed, level, pools, only = null) {
-  const r = rng(seed), have = k => (pools[k] || []).length > 0;
-  const mix = only && have(only) ? [only, only, only, only, only] : MIX.filter(have);
+  const r = rng(seed), have = k => (pools[k] || []).length > 0, few = only && [only].flat().filter(have);
+  // `only` a kind, or kinds dealt in turn (Art: paintings and objects, 6 Dec 2026)
+  const mix = few?.length ? Array.from({ length: ROUNDS }, (_, i) => few[i % few.length]) : MIX.filter(have);
   const kinds = mix.length >= ROUNDS ? shuffle(r, mix).slice(0, ROUNDS) : shuffle(r, Array.from({ length: ROUNDS }, (_, i) => mix[i % mix.length])), used = new Set(), out = [];
   const all = Object.values(pools).flat();
   for (const kind of kinds) {

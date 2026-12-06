@@ -36,7 +36,9 @@ const POOLS = { painting: [...paintings(ART), ...museumPaintings(MUSEUM)], build
 // building have none (Worldwide only). Topics: paintings and buildings are Art & architecture, flags and outlines Geography; with no
 // topic on every one is. Pictures (this game's own row) is a kind, or all. A daily is the same for everyone, so it uses none of them.
 const regionsOfCountry = new Map(COUNTRIES.map(c => [c.about || c.id, c.regions]));
-const PICTURES = [["all", "All"], ["painting", "Paintings"], ["building", "Buildings"], ["flag", "Flags"], ["outline", "Outlines"], ["object", "Objects"]];
+// (6 Dec 2026: the museum objects are under Art with the paintings, Korbi: "just have them under art")
+const PICTURES = [["all", "All"], ["art", "Art"], ["building", "Buildings"], ["flag", "Flags"], ["outline", "Outlines"]];
+const ONLY = { art: ["painting", "object"], building: "building", flag: "flag", outline: "outline" };
 const KIND = "spyglass:pictures";
 const poolsFor = daily => {
   if (daily) return POOLS;
@@ -48,8 +50,9 @@ const poolsFor = daily => {
   const some = pools => Object.values(pools).some(l => l.length);
   return [pick(true, true), pick(false, true), POOLS].find(some);
 };
-const picturesNow = () => { const k = read(KIND, "all"); return PICTURES.some(([v]) => v === k) ? k : "all"; };
+const picturesNow = () => { const k = { painting: "art", object: "art" }[read(KIND, "all")] ?? read(KIND, "all"); return PICTURES.some(([v]) => v === k) ? k : "all"; };
 const ASK = { painting: "Who painted this?", building: "Which building is this?", flag: "Whose flag is this?", outline: "Which country is this?", object: "Which culture made this?" };
+const askOf = it => (it.named ? "What is this?" : ASK[it.kind]);
 
 // ---------- the run ----------
 // S: { seed, level, daily, day, items, index, scores: [points per picture, null while it's open], elapsed (seconds on the open one),
@@ -61,7 +64,7 @@ const save = () => write(RUN, S);
 const startLevel = () => ramp("spyglass", LEVELS, { start: "easy" });
 function newRun(daily = false) {
   const seed = daily ? today() * 6151 + 7 : Math.floor(Math.random() * 2 ** 31), level = daily ? "medium" : startLevel();
-  S = { ...dealRun(seed, level, poolsFor(daily), daily ? null : picturesNow() === "all" ? null : picturesNow()), daily, day: daily ? today() : null, index: 0, scores: [], elapsed: 0, push: 0, tried: [], over: false, total: 0 };
+  S = { ...dealRun(seed, level, poolsFor(daily), daily ? null : ONLY[picturesNow()] ?? null), daily, day: daily ? today() : null, index: 0, scores: [], elapsed: 0, push: 0, tried: [], over: false, total: 0 };
   save(); begin();
 }
 const item = () => S.items[S.index];
@@ -422,7 +425,7 @@ function render() {
   if (!S) return;
   $("where").textContent = S.over ? `Run over · ${S.level}` : `Picture ${Math.min(S.index + 1, S.items.length)} of ${S.items.length}${S.daily ? " · today's" : ""} · ${S.level}`;
   $("score").textContent = `Score ${S.scores.reduce((a, b) => a + (b || 0), 0)}`;
-  $("ask").textContent = ASK[item().kind];
+  $("ask").textContent = askOf(item());
   if (["loading", "dawn", "look"].includes(phase)) $("worth").replaceChildren("Worth ", Object.assign(el("b"), { textContent: phase === "loading" ? "–" : worth(owed()) }));
   const dial = $("focus"); dial.disabled = phase !== "look"; dial.value = Math.round(u() * 1000);
   $("passBtn").hidden = phase === "shown";
@@ -443,13 +446,13 @@ function render() {
   } else {
     const row = el("form", "sg-type"), input = el("input"), go = el("button", "btn", "Guess");
     input.autocomplete = "off"; input.autocapitalize = "off"; input.spellcheck = false; input.enterKeyHint = "go";
-    input.placeholder = { painting: "The painter", building: "The building", object: "The culture" }[it.kind] || "The country"; input.disabled = over || phase === "loading" || phase === "dawn";
+    input.placeholder = it.named ? "Its name" : { painting: "The painter", building: "The building", object: "The culture" }[it.kind] || "The country"; input.disabled = over || phase === "loading" || phase === "dawn";
     go.type = "submit"; go.disabled = input.disabled;
     if (slip) input.value = slip;
     row.addEventListener("submit", e => { e.preventDefault(); const text = input.value; if (!text.trim()) return; if (guess(text) === false && slip) { const f = $("opts").querySelector("input"); f?.focus(); f?.classList.add("wrong"); setTimeout(() => f?.classList.remove("wrong"), 500); } });
     row.append(input, go); opts.append(row);
     if (over) opts.append(el("p", "sg-hint", S.tried.length ? `Not ${S.tried[0]}: it was ${it.answer}.` : `It was ${it.answer}.`));
-    else if (slip) opts.append(el("p", "sg-hint", `No ${{ painting: "painter", building: "building", object: "culture" }[it.kind] || "country"} by that name: check the spelling. That costs nothing.`));
+    else if (slip) opts.append(el("p", "sg-hint", `No ${it.named ? "piece" : { painting: "painter", building: "building", object: "culture" }[it.kind] || "country"} by that name: check the spelling. That costs nothing.`));
   }
 }
 function showDone() {
