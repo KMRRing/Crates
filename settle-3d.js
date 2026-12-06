@@ -11,7 +11,7 @@
 // sinks through what is lighter. A cast flares white-gold, throws sparks and drains away. The same scene as the 2D view
 // (settle-draw.js), handed over each frame by the page. Throws where there is no WebGL (the page then keeps the 2D foundry).
 // Frame cost: a few dozen meshes, three lights and one shadow map, one instanced mesh each for the coals and for sparks, drops and
-// embers, pixel ratio at most 2; the flames are three quads whose shader samples one noise texture four times. Nothing is made per
+// embers, pixel ratio at most 2; the flames are three quads whose shader samples one noise texture five times. Nothing is made per
 // frame (the stream's rings are moved; the fire's shaders read a clock).
 import * as THREE from "./vendor/three.js";
 import { CanvasTexture } from "./vendor/three-tex.js";
@@ -236,27 +236,41 @@ export function createFoundry(host) {
     };
     return mat;
   }
-  /** A sheet of flame: tongues rising off the coals, bent by slow noise and torn by fast, white-gold at the root through orange to a
-   *  dull red, gone before its top. Sheets further back are dimmer (`gain`); `seed` keeps them from moving as one. */
-  function flameSheet(seed, gain) {
+  /**
+   * A sheet of flame (6 Dec 2026, Korbi: "crucible fire still looks bad"; it was fine noise cut at a threshold, so every sheet was a
+   * mat of thin wisps, even from end to end): a few broad tongues, heaped in the middle of the bed. How high each reaches is ridged
+   * noise along the bed, so the tongues come to points; they lean and sway more the higher they get; detail rising fast eats them
+   * from the top, so their tips tear off as they lick. White-gold at the root, through orange to a dull red at the edges and tips.
+   * Sheets further back are dimmer (`gain`) and reach higher (`tall`); `seed` keeps them from moving as one.
+   */
+  function flameSheet(seed, gain, tall) {
     const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: ADD });
-    const u = { uSeed: { value: seed }, uGain: { value: gain }, uSize: { value: new THREE.Vector2(1, 1) } };
+    const u = { uSeed: { value: seed }, uGain: { value: gain }, uTall: { value: tall }, uSize: { value: new THREE.Vector2(1, 1) } };
     mat.customProgramCacheKey = () => "stflame";
     mat.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, FIRE, u);
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vStUv;").replace("#include <uv_vertex>", "#include <uv_vertex>\nvStUv = uv;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uTime, uFlick, uSeed, uGain;\nuniform vec2 uSize;\nuniform sampler2D uNoise;\nvarying vec2 vStUv;")
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uTime, uFlick, uSeed, uGain, uTall;\nuniform vec2 uSize;\nuniform sampler2D uNoise;\nvarying vec2 vStUv;")
         .replace("vec4 diffuseColor = vec4( diffuse, opacity );", `
-          vec2 uv = vStUv, p = uv * uSize;
+          vec2 uv = vStUv, p = uv * uSize;                  // across and up, in the room's units
           float t = uTime;
-          vec2 bend = vec2(texture2D(uNoise, p * vec2(0.45, 0.28) + vec2(uSeed, -t * 0.14)).r, texture2D(uNoise, p * vec2(0.45, 0.28) + vec2(uSeed + 0.43, -t * 0.14)).g) - 0.5;
-          vec2 q = p + bend * vec2(0.55, 0.3) * (0.2 + uv.y);
-          float n = texture2D(uNoise, q * vec2(0.8, 0.38) + vec2(uSeed * 1.7, -t * 0.45)).b * 0.65 + texture2D(uNoise, q * vec2(1.9, 0.9) + vec2(uSeed * 2.3, -t * 0.8)).r * 0.45;
-          float f = n * 1.35 - uv.y * 1.15 + 0.1 * (1.0 - smoothstep(0.0, 0.3, uv.y)) - 0.12;
-          float i = smoothstep(0.0, 0.55, f) * smoothstep(0.0, 0.1, uv.x) * smoothstep(1.0, 0.9, uv.x) * smoothstep(0.0, 0.07, uv.y) * (0.85 + 0.15 * uFlick);
-          vec3 fire = mix(vec3(0.5, 0.04, 0.0), vec3(1.0, 0.3, 0.03), smoothstep(0.05, 0.35, i));
-          fire = mix(fire, vec3(1.0, 0.66, 0.2), smoothstep(0.35, 0.7, i));
-          fire = mix(fire, vec3(1.0, 0.93, 0.72), smoothstep(0.7, 1.0, i));
+          float sway = texture2D(uNoise, vec2(p.x * 0.1 + uSeed, p.y * 0.12 - t * 0.19)).r - 0.5;
+          float x = p.x + sway * (0.15 + 1.3 * uv.y);
+          float ridge = 1.0 - abs(texture2D(uNoise, vec2(x * 0.15 + uSeed * 0.31, t * 0.07 + uSeed)).b * 2.0 - 1.0);
+          float heap = 1.0 - pow(abs(uv.x * 2.0 - 1.0), 2.4);
+          float top = uTall * (0.18 + 0.82 * ridge * ridge) * (0.4 + 0.6 * heap) * (0.92 + 0.08 * uFlick);
+          float lick = texture2D(uNoise, vec2(x * 0.38, p.y * 0.3 - t * 0.8) + uSeed).g * 0.62
+                     + texture2D(uNoise, vec2(x * 0.9, p.y * 0.62 - t * 1.5) + uSeed * 1.9).r * 0.38;
+          float h = uv.y / max(top, 0.04);                 // 0 on the coals, 1 at this tongue's tip
+          float f = 1.0 - h + (lick - 0.5) * 1.5 * smoothstep(0.1, 1.0, h) - 0.06 * (1.0 - smoothstep(0.0, 0.25, h));
+          // streaks rising through the body, so it is not one even glow
+          float streak = texture2D(uNoise, vec2(x * 0.75, p.y * 0.22 - t * 1.1) + uSeed * 0.7).b;
+          float i = smoothstep(0.0, 0.22, f) * (0.72 + 0.4 * streak) * smoothstep(0.0, 0.07, uv.x) * smoothstep(1.0, 0.93, uv.x) * smoothstep(0.0, 0.05, uv.y);
+          float heat = clamp(f * (0.75 + 0.45 * streak), 0.0, 1.0);
+          // dim is never brown: a flame's edge is a clear red, and then there is no flame
+          vec3 fire = mix(vec3(0.85, 0.1, 0.0), vec3(1.0, 0.3, 0.03), smoothstep(0.0, 0.3, heat));
+          fire = mix(fire, vec3(1.0, 0.55, 0.12), smoothstep(0.25, 0.6, heat));
+          fire = mix(fire, vec3(1.0, 0.85, 0.48), smoothstep(0.55, 0.9, heat));
           vec4 diffuseColor = vec4(fire * i * uGain, 1.0);`);
     };
     return { mat, u };
@@ -344,8 +358,8 @@ export function createFoundry(host) {
   coalBed.frustumCulled = false;
   // a flat sheet (a thin box would show its top edge as a line of fire), its uv 0..1
   const sheetGeo = new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(1, 0), new THREE.Vector2(1, 1), new THREE.Vector2(0, 1)])).translate(-0.5, -0.5, 0);
-  const sheets = [[0.85, 0.84, 0.32, 0.0], [0.5, 0.92, 0.48, 3.7], [0.12, 0.98, 0.66, 7.3]].map(([back, wide, gain, seed]) => {
-    const { mat, u } = flameSheet(seed, gain), m = new THREE.Mesh(sheetGeo, mat);
+  const sheets = [[0.85, 0.84, 0.34, 0.0, 1.0], [0.5, 0.9, 0.38, 3.7, 0.8], [0.12, 0.96, 0.4, 7.3, 0.55]].map(([back, wide, gain, seed, tall]) => {
+    const { mat, u } = flameSheet(seed, gain, tall), m = new THREE.Mesh(sheetGeo, mat);
     m.userData = { back, wide, u };
     return m;
   });
