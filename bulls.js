@@ -21,7 +21,7 @@ import { busy, waitMark } from "./loading.js";
 import { scale, sideways } from "./wide.js";
 import { leaderboard } from "./standings.js";
 import { BODIES, bodySheet, skyMarkup } from "./bulls-bodies.js";
-import { bakeBodies } from "./bulls-lit.js";
+import { spinBodies } from "./bulls-lit.js";
 import { defaultIs3D } from "./mode3d.js";
 
 const $ = id => document.getElementById(id);
@@ -70,7 +70,9 @@ const lockNow = () => ramp("bulls", Object.keys(LOCK_LEVELS), { id: "lock", star
 const keepPrefs = () => write(PREFS, prefs);
 document.body.insertAdjacentHTML("afterbegin", bodySheet());   // the bodies, drawn once; every peg re-uses them
 $("board").insertAdjacentHTML("afterbegin", skyMarkup(matchMedia("(prefers-reduced-motion: reduce)").matches));
-if (defaultIs3D()) bakeBodies();   // the lit bodies, painted between frames; the flat ones show until each is ready (and stay under Settings' 2D mode, battery saver)
+// the lit bodies, turning (6 Dec 2026, Korbi: they should be "actually 3d renderings when in 3D mode"); the flat ones show until each
+// is ready, and stay under Settings' 2D mode (battery saver)
+const spin = defaultIs3D() ? spinBodies({ paused: isPaused }) : null;
 
 // ---------- the solo game ----------
 // run: a game of Break (bulls-engine's, with the day for today's), a duel, or a lock { kind: "lock", level, seed, tries,
@@ -149,7 +151,7 @@ function cpuSoon() {
     render();
   }, THINK[run.level] || 1200);
 }
-onPause(() => { clockStop(); clearTimeout(cpuTimer); $("app").classList.add("still"); document.querySelector(".bu-sky")?.pauseAnimations?.(); }, () => { clockRun(); cpuSoon(); $("app").classList.remove("still"); document.querySelector(".bu-sky")?.unpauseAnimations?.(); });   // still: the sky and the glows stand too
+onPause(() => { clockStop(); clearTimeout(cpuTimer); $("app").classList.add("still"); document.querySelector(".bu-sky")?.pauseAnimations?.(); }, () => { clockRun(); cpuSoon(); $("app").classList.remove("still"); spin?.resume(); document.querySelector(".bu-sky")?.unpauseAnimations?.(); });   // still: the sky and the glows stand too
 
 // ---------- the work in hand: the row being entered and the notes, solo or at the table ----------
 let tableWork = null;                          // { key (the table's game), input, sel, notes, view }
@@ -300,7 +302,10 @@ function pegEl(sym, digits, cls = "") {
   const s = el("span", `bu-peg${digits ? " digit" : ""}${cls ? ` ${cls}` : ""}`);
   if (sym == null || sym < 0) { s.classList.add("empty"); return s; }
   if (digits) s.textContent = String(sym);
-  else if (planets()) { s.dataset.c = String(sym); s.classList.add("body"); s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#bu-b${sym}"/></svg>`; }
+  else if (planets()) {
+    s.dataset.c = String(sym); s.classList.add("body"); s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#bu-b${sym}"/></svg>`;
+    if (spin) s.append(spin.canvasFor(sym));
+  }
   else { s.dataset.c = String(sym); s.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><use href="#bu-m${sym}"/></svg>`; }
   return s;
 }

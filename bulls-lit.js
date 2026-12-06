@@ -2,10 +2,8 @@
 // cloud-wrapped world, as unlike as a silhouette, a colour and a surface can make them) are each shaded pixel by pixel as a real sphere (its surface a procedural map on the
 // sphere, one key light from the upper left, a specular glint, a soft night side, a gilt rim light from behind), and the
 // rings are planes that cast a shadow on the globe and take one from it. Pure maths: the pixels come back as RGBA, so Node
-// tests them; `bakeBodies` (browser only) turns them into pictures the pegs use as backgrounds, once per page load (~8
-// small canvases, no WebGL: nothing to lose a context, nothing to redraw, and the same on every phone). If a canvas is
-// missing the pegs keep bulls-bodies.js's flat drawings.
-import { BODIES } from "./bulls-bodies.js";
+// tests them; `spinBodies` (browser only, 3D mode) turns them on the pegs, on small 2D canvases (no WebGL: nothing to lose a
+// context, and the same on every phone). Without a canvas, or in 2D mode, the pegs keep bulls-bodies.js's flat drawings.
 
 const norm = v => { const l = Math.hypot(...v); return v.map(x => x / l); };
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -110,30 +108,60 @@ function ringAt(i, rho, r1, r2, p) {
   return [...col, clamp(dens * (t < 0.32 ? 0.55 : 1) * 1.15)];
 }
 
-/** Body i drawn into an n by n RGBA picture, its surface turned `rot` radians about its axis. */
-export function renderBody(i, n, rot = 0.5) {
-  const sp = SPECS[i], S = sp.S, px = new Uint8ClampedArray(n * n * 4), cr = Math.cos(rot), sr = Math.sin(rot), [cx, cy] = sp.c || [0, 0];
-  let nr = null, e1, ew;
+// ---------- turning ----------
+// (6 Dec 2026, Korbi: "the celestial bodies are actually 3d renderings when in 3D mode": they were, but each was painted once and
+// stood still, so they read as pictures.) A body turns about its axis, and only its surface moves: the light on the globe, the
+// rim, the ring and its shadow, the corona and the tail stay where they are. So a body is prepared once, its surface sampled on a
+// grid of longitude and latitude (TW by TH) and, for each pixel of its picture, everything that does not turn; a frame is then a
+// lookup and a few sums a pixel, cheap enough for every body on the board to turn at once.
+const TW = 384, TH = 192, TAU = Math.PI * 2;
+/** Body i's surface on the grid: albedo r,g,b, shininess scale, glow r,g,b (seven numbers a point), or for the Sun its granulation. */
+function surfaceGrid(i) {
+  const sun = !!SPECS[i].sun, ch = sun ? 1 : 7, t = new Float32Array(TW * TH * ch);
+  for (let y = 0; y < TH; y++) {
+    const lat = (y / (TH - 1) - 0.5) * Math.PI, cl = Math.cos(lat), sl = Math.sin(lat);
+    for (let x = 0; x < TW; x++) {
+      const lon = (x / TW) * TAU, p = [cl * Math.sin(lon), sl, cl * Math.cos(lon)], o = (y * TW + x) * ch;
+      if (sun) { t[o] = fbm(p, 6, 3); continue; }
+      const [r, g, b, sk, , em] = surface(i, p);
+      t[o] = r; t[o + 1] = g; t[o + 2] = b; t[o + 3] = sk ?? 1;
+      if (em) { t[o + 4] = em[0]; t[o + 5] = em[1]; t[o + 6] = em[2]; }
+    }
+  }
+  return { t, ch };
+}
+/** The grid at longitude `lon` and latitude `lat` (radians), bilinear, into `out`. */
+function sample({ t, ch }, lon, lat, out) {
+  const fx = (((lon / TAU) % 1) + 1) % 1 * TW, fy = clamp((lat / Math.PI + 0.5) * (TH - 1), 0, TH - 1);
+  const x0 = Math.floor(fx) % TW, x1 = (x0 + 1) % TW, y0 = Math.floor(fy), y1 = Math.min(TH - 1, y0 + 1), ax = fx - Math.floor(fx), ay = fy - y0;
+  const a = (y0 * TW + x0) * ch, b = (y0 * TW + x1) * ch, c = (y1 * TW + x0) * ch, d = (y1 * TW + x1) * ch;
+  for (let k = 0; k < ch; k++) out[k] = (t[a + k] * (1 - ax) + t[b + k] * ax) * (1 - ay) + (t[c + k] * (1 - ax) + t[d + k] * ax) * ay;
+  return out;
+}
+
+/** What body i keeps to be drawn turning in an n by n picture: plain arrays, so a worker can make them (bulls-lit-worker.js). */
+export function prepareData(i, n) {
+  const sp = SPECS[i], S = sp.S, [cx, cy] = sp.c || [0, 0], grid = surfaceGrid(i), N2 = n * n;
+  // what each pixel keeps: the globe's edge (its alpha), where on the globe it looks, the light on it (lit), the shine before the
+  // surface scales it, what the air and the rim add; the Sun's limb and highlight; what is behind (corona, tail) and in front (ring)
+  const edgeA = new Float32Array(N2), lon0 = new Float32Array(N2), lat = new Float32Array(N2), lit = new Float32Array(N2 * 3), shine = new Float32Array(N2);
+  const add = new Float32Array(N2 * 3), behind = new Float32Array(N2 * 4), front = new Float32Array(N2 * 4);
+  let nr = null;
   if (sp.ring) {                                                 // the ring's plane: its major axis e1 in the picture, tilted by `tilt` from face-on
     const { tilt, rot: phi } = sp.ring, c = Math.cos(phi), s = Math.sin(phi);
-    e1 = [c, s, 0]; const e2 = [-s, c, 0];
-    ew = [e2[0] * Math.cos(tilt), e2[1] * Math.cos(tilt), Math.sin(tilt)];
+    const e1 = [c, s, 0], e2 = [-s, c, 0], ew = [e2[0] * Math.cos(tilt), e2[1] * Math.cos(tilt), Math.sin(tilt)];
     nr = [e1[1] * ew[2] - e1[2] * ew[1], e1[2] * ew[0] - e1[0] * ew[2], e1[0] * ew[1] - e1[1] * ew[0]];
     if (nr[2] < 0) nr = nr.map(x => -x);
   }
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    const u0 = ((x + 0.5) / n) * 2 - 1, v0 = ((y + 0.5) / n) * 2 - 1, u = u0 - cx, v = v0 - cy;
-    const d = Math.hypot(u, v) / S, inside = d <= 1;
-    let col = [0, 0, 0], a = 0;
-    // the sphere
-    const edge = clamp((1 - d) * S * n * 0.5 + 0.5);
+    const k = y * n + x, u0 = ((x + 0.5) / n) * 2 - 1, v0 = ((y + 0.5) / n) * 2 - 1, u = u0 - cx, v = v0 - cy;
+    const d = Math.hypot(u, v) / S, inside = d <= 1, edge = clamp((1 - d) * S * n * 0.5 + 0.5);
+    let a = 0;                                                   // the globe's own alpha, for what is composed behind it
     if (edge > 0 && !sp.sun) {
       const nx = u / S / Math.max(d, 1), ny = v / S / Math.max(d, 1), nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)), N = [nx, ny, nz];
-      const p = [N[0] * cr + N[2] * sr, N[1], -N[0] * sr + N[2] * cr];
-      const [ar, ag, ab, sk, cloud, em] = surface(i, p);
+      lon0[k] = Math.atan2(nx, nz); lat[k] = Math.asin(clamp(ny, -1, 1));
       let lam = dot(N, LIGHT);
-      // a ring across the light shades the globe
-      if (nr) {
+      if (nr) {                                                  // a ring across the light shades the globe
         const ql = [N[0] * S, N[1] * S, nz * S], den = dot(nr, LIGHT);
         if (Math.abs(den) > 1e-3) {
           const s = -dot(nr, ql) / den;
@@ -142,82 +170,157 @@ export function renderBody(i, n, rot = 0.5) {
         }
       }
       const diff = Math.pow(smooth(-0.14, 1, lam), 0.9), light = clamp(diff);
-      let c = [ar * (NIGHT[0] + diff * WARM[0]), ag * (NIGHT[1] + diff * WARM[1]), ab * (NIGHT[2] + diff * WARM[2])];
-      const spec = Math.pow(Math.max(0, dot(N, HALF)), sp.sh) * sp.ks * (sk ?? 1) * light;
-      c = [c[0] + spec, c[1] + spec * 0.98, c[2] + spec * 0.94];
-      if (em) c = [c[0] + em[0], c[1] + em[1], c[2] + em[2]];
+      lit[k * 3] = NIGHT[0] + diff * WARM[0]; lit[k * 3 + 1] = NIGHT[1] + diff * WARM[1]; lit[k * 3 + 2] = NIGHT[2] + diff * WARM[2];
+      shine[k] = Math.pow(Math.max(0, dot(N, HALF)), sp.sh) * sp.ks * light;
       const fres = Math.pow(1 - nz, 2.6);
-      if (sp.atmo) { const k = fres * sp.atmo[3] * (0.25 + 0.75 * clamp(lam + 0.35)); c = [c[0] + sp.atmo[0] * k, c[1] + sp.atmo[1] * k, c[2] + sp.atmo[2] * k]; }
+      let ad = [0, 0, 0];
+      if (sp.atmo) { const q = fres * sp.atmo[3] * (0.25 + 0.75 * clamp(lam + 0.35)); ad = [sp.atmo[0] * q, sp.atmo[1] * q, sp.atmo[2] * q]; }
       const rim = Math.pow(1 - nz, 3) * clamp(dot(N, RIM) + 0.45) * (sp.gilt ? 2.4 : 1.05) + (sp.gilt ? Math.pow(1 - nz, 5) * 1.2 : 0);
-      c = [c[0] + GILT[0] * rim, c[1] + GILT[1] * rim, c[2] + GILT[2] * rim];
-      col = c; a = edge;
+      add[k * 3] = ad[0] + GILT[0] * rim; add[k * 3 + 1] = ad[1] + GILT[1] * rim; add[k * 3 + 2] = ad[2] + GILT[2] * rim;
+      edgeA[k] = edge; a = edge;
     }
     if (sp.sun) {
       const dd = Math.hypot(u, v), ang = Math.atan2(v, u);
       if (inside) {
-        const nz = Math.sqrt(Math.max(0, 1 - d * d)), p = [u / S * cr + nz * sr, v / S, -u / S * sr + nz * cr];
-        const gran = fbm(p, 6, 3), limb = 0.55 + 0.45 * Math.pow(nz, 0.6), core = Math.pow(nz, 3);
-        let c = mixc([1, 0.62, 0.14], [1, 0.86, 0.34], gran * 0.8 + 0.2);
-        c = mixc(c, [1, 0.97, 0.78], core * 0.65);
-        c = [c[0] * limb * 1.08, c[1] * limb * 1.04, c[2] * limb];
-        const hl = Math.pow(Math.max(0, dot([u / S, v / S, nz], HALF)), 24) * 0.35;
-        col = [c[0] + hl, c[1] + hl, c[2] + hl]; a = edge;
+        const nz = Math.sqrt(Math.max(0, 1 - d * d));
+        lon0[k] = Math.atan2(u / S, nz); lat[k] = Math.asin(clamp(v / S, -1, 1));
+        lit[k * 3] = 0.55 + 0.45 * Math.pow(nz, 0.6); lit[k * 3 + 1] = Math.pow(nz, 3);                 // the limb, the core
+        shine[k] = Math.pow(Math.max(0, dot([u / S, v / S, nz], HALF)), 24) * 0.35;
+        edgeA[k] = edge; a = edge;
       }
       // the corona and sixteen rays, long and short, drawn over the dark: a gilt glow that fades out
       const o = dd - S, glow = o > -0.02 ? Math.exp(-Math.max(0, o) * 7.5) * 0.62 : 0;
       const long = Math.pow(Math.abs(Math.cos(ang * 4)), 46), short = Math.pow(Math.abs(Math.sin(ang * 4)), 54) * 0.62;
       const reach = (dd > S * 0.9) ? Math.max(long * smooth(S + 0.42, S + 0.02, dd), short * smooth(S + 0.27, S + 0.02, dd)) : 0;
       const ga = clamp(glow + reach * 0.95) * smooth(1, 0.78, dd);
-      if (ga > 0) {
-        const gc = [1, 0.74 + reach * 0.1, 0.26 + reach * 0.1];
-        if (a >= 1) { /* the disc is opaque */ } else { col = a > 0 ? mixc(gc, col, a) : gc; a = Math.max(a, ga); }
-      }
+      if (ga > 0 && a < 1) behind.set([1, 0.74 + reach * 0.1, 0.26 + reach * 0.1, ga], k * 4);
     }
     if (sp.comet) {                                              // the tail: dust, curved and cream; ions, straight and blue; both away from the light
-      const along = (u + v) * Math.SQRT1_2, across = (u - v) * Math.SQRT1_2, L = 2.1;
+      // (the tail and the glow fade out before the picture's edge, which cut them off square)
+      const along = (u + v) * Math.SQRT1_2, across = (u - v) * Math.SQRT1_2, L = 2.1, fade = smooth(1, 0.8, Math.max(Math.abs(u0), Math.abs(v0)));
+      const coma = Math.exp(-Math.max(0, Math.hypot(u, v) - S) * 9) * 0.5 * fade;
       if (along > 0) {
         const f = clamp(1 - along / L), dust = Math.exp(-(((across - along * 0.14) / (0.36 * f + 0.05)) ** 2)) * Math.pow(f, 0.9) * 0.8 * smooth(0, 0.3, along);
         const ion = Math.exp(-(((across + along * 0.08) / (0.12 * f + 0.03)) ** 2)) * Math.pow(f, 0.7) * smooth(0, 0.3, along);
-        const coma = Math.exp(-Math.max(0, Math.hypot(u, v) - S) * 9) * 0.5;
-        const ta = clamp(dust + ion + coma), tc = mixc(mixc([1, 0.92, 0.74], [0.45, 0.78, 1], ion / (ion + dust + 1e-6)), [0.9, 0.97, 1], coma / (ta + 1e-6) * 0.6);
-        if (ta > 0.01) { col = a > 0 ? mixc(tc, col, a) : tc; a = a + (1 - a) * ta; }
-      } else {
-        const coma = Math.exp(-Math.max(0, Math.hypot(u, v) - S) * 9) * 0.5;
-        if (coma > 0.01) { const tc = [0.85, 0.95, 1]; col = a > 0 ? mixc(tc, col, a) : tc; a = a + (1 - a) * coma; }
-      }
+        const ta = clamp((dust + ion) * fade + coma), tc = mixc(mixc([1, 0.92, 0.74], [0.45, 0.78, 1], ion / (ion + dust + 1e-6)), [0.9, 0.97, 1], coma / (ta + 1e-6) * 0.6);
+        if (ta > 0.01) behind.set([...tc, ta], k * 4);
+      } else if (coma > 0.01) behind.set([0.85, 0.95, 1, coma], k * 4);
     }
-    // the ring, in front of the globe or past it
-    if (nr) {
+    if (nr) {                                                    // the ring, in front of the globe or past it
       const z = -(nr[0] * u + nr[1] * v) / nr[2], rho = Math.hypot(u, v, z) / S;
       if (rho > sp.ring.r1 && rho < sp.ring.r2 && (d > 1 || z > Math.sqrt(Math.max(0, 1 - d * d)) * S)) {
         const [rr, rg, rb, ra] = ringAt(i, rho, sp.ring.r1, sp.ring.r2, null);
         // the globe's shadow, and the ring's own side to the light
         const P = [u, v, z], b = dot(P, LIGHT), cc = dot(P, P) - S * S, disc = b * b - cc;
-        const shade = (disc > 0 && b < 0 && cc > 0) ? 0.22 : 1;
-        const side = 0.55 + 0.45 * Math.abs(dot(nr, LIGHT)) ** 0.5;
-        const rc = [rr * side * shade + 0.04, rg * side * shade + 0.05, rb * side * shade + 0.08];
-        const k = ra * smooth(0, 0.03, Math.min(rho - sp.ring.r1, sp.ring.r2 - rho) / (sp.ring.r2 - sp.ring.r1));
-        col = a > 0 ? mixc(col, rc, k) : rc; a = a + (1 - a) * k;
+        const shade = (disc > 0 && b < 0 && cc > 0) ? 0.22 : 1, side = 0.55 + 0.45 * Math.abs(dot(nr, LIGHT)) ** 0.5;
+        const kk = ra * smooth(0, 0.03, Math.min(rho - sp.ring.r1, sp.ring.r2 - rho) / (sp.ring.r2 - sp.ring.r1));
+        front.set([rr * side * shade + 0.04, rg * side * shade + 0.05, rb * side * shade + 0.08, kk], k * 4);
       }
     }
-    const o = (y * n + x) * 4;
-    px[o] = clamp(col[0]) * 255; px[o + 1] = clamp(col[1]) * 255; px[o + 2] = clamp(col[2]) * 255; px[o + 3] = clamp(a) * 255;
   }
-  return px;
+  return { i, n, t: grid.t, ch: grid.ch, edgeA, lon0, lat, lit, shine, add, behind, front };
+}
+/** The arrays' buffers, to hand over from a worker rather than copy. */
+export const buffersOf = d => [d.t, d.edgeA, d.lon0, d.lat, d.lit, d.shine, d.add, d.behind, d.front].map(a => a.buffer);
+/** Body i's painter from its arrays: `paint(rot, px?)` gives the RGBA picture with its surface turned `rot` radians. */
+export function painterOf({ i, n, t, ch, edgeA, lon0, lat, lit, shine, add, behind, front }) {
+  const sp = SPECS[i], grid = { t, ch }, N2 = n * n, tex = new Float32Array(7);
+  function paint(rot = 0.5, px = new Uint8ClampedArray(N2 * 4)) {
+    for (let k = 0; k < N2; k++) {
+      let r = 0, g = 0, b = 0, a = edgeA[k];
+      if (a > 0) {
+        sample(grid, lon0[k] + rot, lat[k], tex);
+        if (sp.sun) {
+          const gran = tex[0], limb = lit[k * 3], core = lit[k * 3 + 1], hl = shine[k];
+          let c = mixc([1, 0.62, 0.14], [1, 0.86, 0.34], gran * 0.8 + 0.2);
+          c = mixc(c, [1, 0.97, 0.78], core * 0.65);
+          r = c[0] * limb * 1.08 + hl; g = c[1] * limb * 1.04 + hl; b = c[2] * limb + hl;
+        } else {
+          const sh = shine[k] * tex[3];
+          r = tex[0] * lit[k * 3] + sh + tex[4] + add[k * 3];
+          g = tex[1] * lit[k * 3 + 1] + sh * 0.98 + tex[5] + add[k * 3 + 1];
+          b = tex[2] * lit[k * 3 + 2] + sh * 0.94 + tex[6] + add[k * 3 + 2];
+        }
+      }
+      const ba = behind[k * 4 + 3];
+      if (ba > 0) {                                              // the corona or the tail, behind the globe
+        const br = behind[k * 4], bg = behind[k * 4 + 1], bb = behind[k * 4 + 2];
+        if (a > 0) { r = br + (r - br) * a; g = bg + (g - bg) * a; b = bb + (b - bb) * a; } else { r = br; g = bg; b = bb; }
+        a = sp.sun ? Math.max(a, ba) : a + (1 - a) * ba;
+      }
+      const fa = front[k * 4 + 3];
+      if (fa > 0) {                                              // the ring in front
+        const fr = front[k * 4], fg = front[k * 4 + 1], fb = front[k * 4 + 2];
+        if (a > 0) { r += (fr - r) * fa; g += (fg - g) * fa; b += (fb - b) * fa; } else { r = fr; g = fg; b = fb; }
+        a = a + (1 - a) * fa;
+      }
+      const o = k * 4;
+      px[o] = clamp(r) * 255; px[o + 1] = clamp(g) * 255; px[o + 2] = clamp(b) * 255; px[o + 3] = clamp(a) * 255;
+    }
+    return px;
+  }
+  return { n, paint };
 }
 
-/** Browser: paint the eight bodies one at a time between frames (so the page is never held up) and hand each to CSS as
- *  `--bu-img-<colour>` with the class `bu-lit<colour>` on <html>; until its turn a body keeps its flat drawing. */
-export function bakeBodies(n = 112) {
-  const next = i => {
-    if (i >= BODIES.length) return;
-    try {
-      const cv = document.createElement("canvas"); cv.width = cv.height = n;
-      cv.getContext("2d").putImageData(new ImageData(renderBody(i, n), n, n), 0, 0);
-      document.documentElement.style.setProperty(`--bu-img-${i}`, `url("${cv.toDataURL("image/png")}")`);
-      document.documentElement.classList.add(`bu-lit${i}`);
-    } catch { return; }                                          // no canvas: the flat bodies stay
-    setTimeout(() => next(i + 1), 30);
+/** Body i made ready to turn in an n by n picture. */
+export const prepareBody = (i, n) => painterOf(prepareData(i, n));
+/** Body i drawn into an n by n RGBA picture, its surface turned `rot` radians about its axis. */
+export const renderBody = (i, n, rot = 0.5) => prepareBody(i, n).paint(rot);
+
+// ---------- on the page ----------
+// Every body on the board turns (its own speed; Venus the other way, as it does), and every peg of a body shows the same picture,
+// so a frame paints each body once and copies it to its pegs' canvases. The arrays are made in a worker, one body after another;
+// until a body's are there its pegs keep their flat drawing. Battery, as Asterism: frames only while the page is in use, for
+// twenty seconds after the last touch or key or new peg, fifteen a second, none while paused or hidden; then the last one stands.
+// Reduced motion: each peg is drawn once and stays still.
+const FRAME = 96;                                                // pixels to a body's picture: a peg is at most 48 CSS pixels
+const TURN = [24, 40, 14, 30, 18, 12, 28, -50];                  // seconds a turn, by colour (Venus turns backwards)
+export function spinBodies({ paused = () => false } = {}) {
+  const painters = [], pictures = [], pegs = new Set(), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let clock = 0, last = 0, poked = performance.now(), running = false;
+  const ready = d => {
+    const p = painterOf(d), cv = document.createElement("canvas");
+    cv.width = cv.height = FRAME;
+    painters[d.i] = p; pictures[d.i] = { cv, ctx: cv.getContext("2d"), img: new ImageData(FRAME, FRAME) };
+    document.documentElement.classList.add(`bu-spin${d.i}`);
+    paintBody(d.i); for (const g of pegs) if (g.sym === d.i) copy(g);
   };
-  setTimeout(() => next(0), 0);
+  const rotOf = i => 0.5 + (clock / TURN[i]) * TAU;
+  function paintBody(i) { const q = pictures[i]; painters[i].paint(rotOf(i), q.img.data); q.ctx.putImageData(q.img, 0, 0); }
+  function copy(g) { const q = pictures[g.sym]; if (!q) return; g.ctx.clearRect(0, 0, FRAME, FRAME); g.ctx.drawImage(q.cv, 0, 0); }
+  function frame(now) {
+    running = false;
+    if (still || paused() || document.hidden || now - poked > 20000) return;
+    running = true; requestAnimationFrame(frame);
+    if (now - last < 66) return;
+    clock += Math.min(0.2, (now - last) / 1000); last = now;
+    const shown = new Set();
+    for (const g of pegs) { if (g.cv.isConnected) { g.seen = true; shown.add(g.sym); } else if (g.seen) pegs.delete(g); }
+    for (const i of shown) if (painters[i]) paintBody(i);
+    for (const g of pegs) if (g.seen && painters[g.sym]) copy(g);
+  }
+  const poke = () => { poked = performance.now(); if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); } };
+  for (const type of ["pointerdown", "keydown"]) document.addEventListener(type, poke, { capture: true, passive: true });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) poke(); });
+  // the arrays: from a worker, or here between frames where a module worker cannot be had
+  let next = 0;
+  const here = () => { if (next < SPECS.length) { ready(prepareData(next++, FRAME)); setTimeout(here, 40); } };
+  try {
+    const worker = new Worker(new URL("./bulls-lit-worker.js", import.meta.url), { type: "module" });
+    worker.onmessage = e => { ready(e.data); if (e.data.i === SPECS.length - 1) worker.terminate(); };
+    worker.onerror = () => { worker.terminate(); next = painters.filter(Boolean).length; here(); };
+    worker.postMessage({ n: FRAME, count: SPECS.length });
+  } catch { setTimeout(here, 0); }
+  poke();
+  return {
+    /** A canvas for a peg of body `sym`, drawn now if the body is ready. */
+    canvasFor(sym) {
+      const cv = document.createElement("canvas"), g = { cv, ctx: null, sym, seen: false };
+      cv.className = "bu-spin"; cv.width = cv.height = FRAME; cv.setAttribute("aria-hidden", "true");
+      g.ctx = cv.getContext("2d"); pegs.add(g); copy(g); poke();
+      return cv;
+    },
+    resume: poke,
+  };
 }
+
