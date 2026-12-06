@@ -1,8 +1,8 @@
 // Spyglass: a picture comes into focus through a round spyglass over about 20 seconds (Korbi, 9 Nov 2026: a clock does the focusing, the player
 // does not turn it), and the sooner you say what it is the more it's worth. A run is five pictures: paintings (public domain only, from Punt's art bank), flags and country outlines. Easy
-// gives four answers to choose from, Medium eight, Hard a line to type in. The rules are spyglass-engine.js's; this file
+// gives three answers to choose from, Medium four, Hard a line to type in; one answer to a picture, and a wrong one loses it. The rules are spyglass-engine.js's; this file
 // keeps the run, draws the lens and builds the page.
-import { LEVELS, ROUNDS, FULL, SECONDS, WRONG, paintings, museumPaintings, buildings, flags, outlines, objects, dealRun, fraction, spent, focus, worth, matches, norm } from "./spyglass-engine.js";
+import { LEVELS, ROUNDS, FULL, SECONDS, paintings, museumPaintings, buildings, flags, outlines, objects, dealRun, fraction, spent, focus, worth, matches, names, norm } from "./spyglass-engine.js";
 import { MATHS as ART } from "./art-bank.js";
 import { MATHS as ARCH } from "./arch-bank.js";
 import { flags as menuFlags } from "./menu-flags.js";
@@ -53,7 +53,7 @@ const ASK = { painting: "Who painted this?", building: "Which building is this?"
 
 // ---------- the run ----------
 // S: { seed, level, daily, day, items, index, scores: [points per picture, null while it's open], elapsed (seconds on the open one),
-//      wrong (guesses so far on it), tried (typed guesses already counted), over, total }
+//      tried (the answer given, when it was wrong), over, total }
 let S = read(RUN, null);
 if (S && S.push == null) S.push = 0;
 if (S && S.elapsed == null) { S.elapsed = (S.best || 0) * SECONDS[S.level]; delete S.best; delete S.dial; }       // a run saved while the player turned the focus
@@ -61,7 +61,7 @@ const save = () => write(RUN, S);
 const startLevel = () => ramp("spyglass", LEVELS, { start: "easy" });
 function newRun(daily = false) {
   const seed = daily ? today() * 6151 + 7 : Math.floor(Math.random() * 2 ** 31), level = daily ? "medium" : startLevel();
-  S = { ...dealRun(seed, level, poolsFor(daily), daily ? null : picturesNow() === "all" ? null : picturesNow()), daily, day: daily ? today() : null, index: 0, scores: [], elapsed: 0, push: 0, wrong: 0, tried: [], over: false, total: 0 };
+  S = { ...dealRun(seed, level, poolsFor(daily), daily ? null : picturesNow() === "all" ? null : picturesNow()), daily, day: daily ? today() : null, index: 0, scores: [], elapsed: 0, push: 0, tried: [], over: false, total: 0 };
   save(); begin();
 }
 const item = () => S.items[S.index];
@@ -354,7 +354,7 @@ function frame(now) {
   } else if (phase === "look" && !S.over && !isPaused() && document.visibilityState === "visible") {
     S.elapsed += dt;
     if (Math.floor(S.elapsed) !== savedAt) { savedAt = Math.floor(S.elapsed); save(); }
-    $("worth").replaceChildren("Worth ", Object.assign(el("b"), { textContent: worth(owed(), S.wrong) }));
+    $("worth").replaceChildren("Worth ", Object.assign(el("b"), { textContent: worth(owed()) }));
     if (!dragging) $("focus").value = Math.round(u() * 1000);               // the slider follows the focus as the clock brings it on
   } else if (phase === "shown" && reveal.at < 1) reveal.at = Math.min(1, reveal.at + dt / 0.8);
   if (phase === "shown") { unveil = Math.min(1, unveil + dt / 0.6); tint = Math.min(1, tint + dt / 1.1); } else tint = 0;
@@ -363,12 +363,12 @@ function frame(now) {
 
 // ---------- guessing ----------
 function good() {
-  learn(S.wrong ? "wrong" : "right");
-  const points = worth(owed(), S.wrong);
+  learn("right");
+  const points = worth(owed());
   S.scores[S.index] = points;
   conclude(`+${points}`);
 }
-function bad() { S.wrong++; save(); }
+let slip = "";                                       // a typed name that names nothing, until the next try
 function conclude(text) {
   reveal = { from: seen(), at: seen() };
   phase = "shown"; save();
@@ -396,15 +396,15 @@ function learn(why) {
 }
 function guess(text) {
   if (phase !== "look") return null;
+  slip = "";
   if (matches(item(), text)) { good(); return true; }
-  const key = norm(text);
-  if (!S.tried.includes(key)) { S.tried.push(key); bad(); }
-  render();
+  if (!item().options.length && !names(POOLS, item().kind, text)) { slip = text.trim(); render(); return false; }
+  S.tried = [text.trim()]; S.scores[S.index] = 0; learn("wrong"); conclude("Missed");
   return false;
 }
 function next() {
   if (phase !== "shown" || S.over) return;
-  S.index++; S.elapsed = 0; S.push = 0; S.wrong = 0; S.tried = [];
+  S.index++; S.elapsed = 0; S.push = 0; S.tried = []; slip = "";
   save(); begin();
 }
 function endRun() {
@@ -423,7 +423,7 @@ function render() {
   $("where").textContent = S.over ? `Run over · ${S.level}` : `Picture ${Math.min(S.index + 1, S.items.length)} of ${S.items.length}${S.daily ? " · today's" : ""} · ${S.level}`;
   $("score").textContent = `Score ${S.scores.reduce((a, b) => a + (b || 0), 0)}`;
   $("ask").textContent = ASK[item().kind];
-  if (["loading", "dawn", "look"].includes(phase)) $("worth").replaceChildren("Worth ", Object.assign(el("b"), { textContent: phase === "loading" ? "–" : worth(owed(), S.wrong) }));
+  if (["loading", "dawn", "look"].includes(phase)) $("worth").replaceChildren("Worth ", Object.assign(el("b"), { textContent: phase === "loading" ? "–" : worth(owed()) }));
   const dial = $("focus"); dial.disabled = phase !== "look"; dial.value = Math.round(u() * 1000);
   $("passBtn").hidden = phase === "shown";
   $("nextBtn").hidden = phase !== "shown" || S.over;
@@ -433,7 +433,7 @@ function render() {
   if (it.options.length) {
     for (const o of it.options) {
       const b = el("button", "sg-opt", o); b.type = "button";
-      const tried = S.tried.includes(norm(o));
+      const tried = S.tried.some(t => norm(t) === norm(o));
       b.disabled = over || phase === "loading" || phase === "dawn" || tried;
       if (tried) b.classList.add("wrong");
       if (over && matches(it, o)) b.classList.add("right");
@@ -445,10 +445,11 @@ function render() {
     input.autocomplete = "off"; input.autocapitalize = "off"; input.spellcheck = false; input.enterKeyHint = "go";
     input.placeholder = { painting: "The painter", building: "The building", object: "The culture" }[it.kind] || "The country"; input.disabled = over || phase === "loading" || phase === "dawn";
     go.type = "submit"; go.disabled = input.disabled;
-    row.addEventListener("submit", e => { e.preventDefault(); const text = input.value; if (!text.trim()) return; const ok = guess(text); if (ok === false) { input.value = ""; input.classList.add("wrong"); setTimeout(() => input.classList.remove("wrong"), 500); } });
+    if (slip) input.value = slip;
+    row.addEventListener("submit", e => { e.preventDefault(); const text = input.value; if (!text.trim()) return; if (guess(text) === false && slip) { const f = $("opts").querySelector("input"); f?.focus(); f?.classList.add("wrong"); setTimeout(() => f?.classList.remove("wrong"), 500); } });
     row.append(input, go); opts.append(row);
-    if (over) opts.append(el("p", "sg-hint", `It was ${it.answer}.`));
-    else if (S.tried.length) opts.append(el("p", "sg-hint", `${S.tried.length} wrong so far, −${WRONG} each.`));
+    if (over) opts.append(el("p", "sg-hint", S.tried.length ? `Not ${S.tried[0]}: it was ${it.answer}.` : `It was ${it.answer}.`));
+    else if (slip) opts.append(el("p", "sg-hint", `No ${{ painting: "painter", building: "building", object: "culture" }[it.kind] || "country"} by that name: check the spelling. That costs nothing.`));
   }
 }
 function showDone() {
@@ -512,7 +513,7 @@ $("focus").addEventListener("input", e => {
   const v = e.target.value / 1000;
   if (v > seen()) S.push = v;
   e.target.value = Math.round(seen() * 1000);
-  $("worth").replaceChildren("Worth ", Object.assign(el("b"), { textContent: worth(owed(), S.wrong) }));
+  $("worth").replaceChildren("Worth ", Object.assign(el("b"), { textContent: worth(owed()) }));
 });
 $("focus").addEventListener("change", () => { dragging = false; save(); });
 window.__spyglass = { get state() { return S; }, get phase() { return phase; }, guess, pass, next, newRun, setElapsed: x => { if (S) S.elapsed = x; } };

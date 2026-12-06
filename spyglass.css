@@ -34,8 +34,11 @@
 .sg-focus span { letter-spacing: .12em; text-transform: uppercase; font-size: .72rem; }
 .sg-focus input { flex: 1 1 auto; min-width: 0; height: 2.2rem; accent-color: var(--brass); }
 .sg-focus input:disabled { opacity: .35; }
-.sg-opts { flex: none; height: 10.6rem; margin-top: .6rem; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; align-content: start; }
-.sg-opt { text-align: left; padding: .4rem .6rem; border: 1px solid var(--tile-edge); border-radius: 4px; background: var(--sheet); color: var(--ink); font: inherit; font-size: .86rem; min-height: 2.3rem; line-height: 1.2; }
+/* three or four options now, not eight (6 Dec 2026): bigger to tap, and three stacked rather than one left over in a pair */
+.sg-opts { flex: none; height: 8.4rem; margin-top: .6rem; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; align-content: start; }
+.sg-opts:has(> .sg-opt:nth-child(3):last-child) { grid-template-columns: 1fr; }
+.sg-opt { text-align: left; padding: .5rem .7rem; border: 1px solid var(--tile-edge); border-radius: 4px; background: var(--sheet); color: var(--ink); font: inherit; font-size: .92rem; min-height: 2.5rem; line-height: 1.2; }
+.sg-opts:has(> .sg-opt:nth-child(4)) .sg-opt { min-height: 3.8rem; }
 .sg-opt:disabled { opacity: .45; }
 .sg-opt.right { background: var(--c1, #2E6B4A); color: #fff; opacity: 1; border-color: transparent; }
 .sg-opt.wrong { border-color: var(--cx-nope, #A8382B); text-decoration: line-through; }
@@ -62,6 +65,6 @@
   .sg-strip { grid-column: 2; grid-row: 2; }
   .sg-deal { grid-column: 2; grid-row: 3; margin: 0 0 .6rem; padding: 1.1rem 1.3rem; }
   .sg-ask { font-size: 1.3rem; }
-  .sg-opts { grid-column: 2; grid-row: 4; margin: 0 0 .6rem; height: 14rem; }
+  .sg-opts { grid-column: 2; grid-row: 4; margin: 0 0 .6rem; height: 11rem; }
   .sg-bar { grid-column: 2; grid-row: 5; flex-direction: column; margin-top: 0; }
 }

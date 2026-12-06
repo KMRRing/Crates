@@ -1,7 +1,8 @@
 // Spyglass: only pictures that may be shown are in the pools (no painter who died after 1955, none painted after 1930);
 // a run is five pictures dealt by level, the same for a seed, no answer twice; a picture sharpens steadily from a blurred
-// small crop to the whole; a right answer is worth less the later it comes and 15 less per wrong guess; typed guesses are
-// forgiving of case, accents, surnames and the usual short names, and of nothing else.
+// small crop to the whole; a right answer is worth less the later it comes, and there is one answer to a picture; typed guesses
+// are forgiving of case, accents, surnames and the usual short names, and of nothing else, and a typed name that names nothing of
+// its kind is a slip, not an answer.
 // Run: node tests/spyglass.mjs
 const E = await import("../spyglass-engine.js");
 const { MATHS: ART } = await import("../art-bank.js");
@@ -31,12 +32,14 @@ for (const level of E.LEVELS) for (const seed of [1, 2, 3, 99]) {
   check(kinds === "flag,flag,outline,painting,painting", `${level} ${seed}: two paintings, two flags, an outline (${kinds})`);
   check(new Set(run.items.map(i => i.answer)).size === E.ROUNDS, `${level} ${seed}: no answer twice`);
   for (const i of run.items) {
-    check(i.options.length === (E.CHOICES[level] ? Math.max(4, E.CHOICES[level]) : 0) || (E.CHOICES[level] && i.options.length >= 4), `${level}: ${i.answer} has ${i.options.length} options`);
+    check(i.options.length === E.CHOICES[level], `${level}: ${i.answer} has ${i.options.length} options`);
     check(!E.CHOICES[level] || (i.options.includes(i.answer) && new Set(i.options).size === i.options.length), `${level}: ${i.answer} is among its options once`);
     check(i.cx >= 0.3 && i.cx <= 0.7 && i.cy >= 0.3 && i.cy <= 0.7, `${level}: the first look is near the middle`);
   }
 }
-check(E.dealRun(1, "medium", pools).items.every(i => i.options.length === 8), "medium: eight options");
+check(E.dealRun(1, "medium", pools).items.every(i => i.options.length === 4), "medium: four options");
+check(E.names(pools, "flag", "Germany") && E.names(pools, "outline", "france") && E.names(pools, "painting", "Monet"), "a country or a painter is an answer");
+check(!E.names(pools, "flag", "Germny") && !E.names(pools, "painting", "Monnet"), "a misspelt name is not, and costs nothing");
 check(E.dealRun(1, "hard", pools).items.every(i => i.options.length === 0), "hard: none, typed");
 check(JSON.stringify(E.dealRun(1, "easy", pools)) !== JSON.stringify(E.dealRun(2, "easy", pools)), "another seed, another run");
 check(E.dealRun(5, "easy", pools).items.filter(i => i.kind === "flag").every(i => i.lv === "ea"), "easy flags are the well known ones");
@@ -53,7 +56,8 @@ check(E.fraction(E.DEAD, "easy") === 0 && E.fraction(E.DEAD + (25 - E.DEAD) / 2,
 // ---------- scoring ----------
 check(E.spent(0, "easy", 0.6) === 0.6 && E.spent(E.DEAD + (25 - E.DEAD) * 0.5, "easy", 0.6) === 1 && E.spent(E.DEAD + (25 - E.DEAD) * 0.2, "easy", 0.6) === 0.8, "a push is charged at once, then the clock adds to it up to the whole");
 check(E.worth(0) === 100 && E.worth(1) === 10 && E.worth(0.5) === 55, "100 falling to 10");
-check(E.worth(0, 1) === 85 && E.worth(1, 1) === 0 && E.worth(1, 5) === 0, "15 off for each wrong guess, never below 0");
+// one answer to a picture, and fewer to choose from (6 Dec 2026, Korbi: guessing "too cheap", "too many options")
+check(E.CHOICES.easy === 3 && E.CHOICES.medium === 4 && E.CHOICES.hard === 0, "three options on Easy, four on Medium, typed on Hard");
 check(E.worth(0.2) > E.worth(0.4), "earlier is worth more");
 
 // ---------- typed answers ----------

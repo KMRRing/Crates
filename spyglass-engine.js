@@ -1,17 +1,18 @@
 // Spyglass's rules, pure (spyglass.js draws them; tests/spyglass.mjs runs them): the pictures (a painting, a flag, a country's
 // outline), how a run of five is dealt by level, how a picture sharpens with time, what a guess is worth, and whether a typed
 // guess names the answer. A picture starts blurred and cropped to a small part of itself and comes into focus over its
-// time; right early is worth most, each wrong guess costs 15, and a picture passed on is worth nothing.
+// time; right early is worth most, and a wrong answer, like a picture passed on, is worth nothing.
 //
 // Licence (docs/licences-images-and-engines.md, 2 and 9 November 2026): a painting is shown only if it was painted by 1930 and
 // its painter died by 1955 (the rest are in copyright somewhere: LATE below). Flags are the emoji the page draws; outlines are
 // drawn from the map's own data; museum objects and the museum's paintings are the Cleveland Museum of Art's CC0 photographs
 // (spyglass-objects.js, spyglass-art.js).
 export const ROUNDS = 5, LEVELS = ["easy", "medium", "hard"];
-export const FULL = 100, FLOOR = 10, WRONG = 15;
+export const FULL = 100, FLOOR = 10;
 export const DEAD = 2;                                          // seconds at the start when nothing comes on
 export const SECONDS = { easy: 25, medium: 20, hard: 20 };      // from blur to sharp
-export const CHOICES = { easy: 4, medium: 8, hard: 0 };         // options shown; none: type the answer
+// options shown; none: type the answer (6 Dec 2026, Korbi: "often there are too many options to guess from"; they were four and eight)
+export const CHOICES = { easy: 3, medium: 4, hard: 0 };
 const FULL_RES = 640, FIRST_RES = 6, FIRST_ZOOM = 0.3;
 const rng = seed => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const shuffle = (r, xs) => { const a = [...xs]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -74,16 +75,15 @@ const keep = {
 };
 /** What a run is made of: five of these six, or all of one kind (the Pictures row, spyglass.js). */
 export const MIX = ["painting", "building", "flag", "flag", "outline", "object"];
-/** The options for a picture at a level: the answer among `n`, the bank's own distractors first, then others of its kind. */
+/** The options for a picture at a level: the answer among `n`, the bank's own distractors first, then others of its kind, the same
+ *  region's or school's before the rest. */
 export function choicesFor(item, n, pool, r) {
   if (!n) return [];
-  const mine = item.options ? [...item.options] : [];
-  const have = new Set(mine);
-  if (!have.has(item.answer)) { mine.length = Math.min(mine.length, n - 1); mine.push(item.answer); have.add(item.answer); }
-  const same = pool.filter(p => p.kind === item.kind && p.answer !== item.answer && !have.has(p.answer));
+  const others = [...new Set((item.options || []).filter(o => o !== item.answer))], have = new Set([item.answer, ...others]);
+  const same = pool.filter(p => p.kind === item.kind && !have.has(p.answer));
   const near = same.filter(p => item.region && p.region === item.region), far = same.filter(p => !(item.region && p.region === item.region));
-  for (const p of [...shuffle(r, near), ...shuffle(r, far)]) { if (have.size >= n) break; if (have.has(p.answer)) continue; have.add(p.answer); mine.push(p.answer); }   // (one culture or painter has many pictures)
-  return shuffle(r, mine.slice(0, Math.max(n, 4)));
+  for (const p of [...shuffle(r, near), ...shuffle(r, far)]) { if (others.length >= n - 1) break; if (have.has(p.answer)) continue; have.add(p.answer); others.push(p.answer); }   // (one culture or painter has many pictures)
+  return shuffle(r, [item.answer, ...others.slice(0, n - 1)]);
 }
 /** A run: five pictures, five of the mix's six (a painting, a building, two flags, an outline, an object) in an order that varies, or all of
  *  one kind (`only`); no painter, building, country or culture twice. A kind with nothing in `pools` (a region without paintings) leaves the mix. */
@@ -115,8 +115,18 @@ export function focus(u) {
   const t = Math.max(0, Math.min(1, u));
   return { res: Math.round(FIRST_RES * Math.pow(FULL_RES / FIRST_RES, Math.pow(t, 1.8))), zoom: FIRST_ZOOM + (1 - FIRST_ZOOM) * Math.pow(t, 1.6) };
 }
-/** What a right answer is worth now: 100 falling to 10 as the picture sharpens, less 15 for each wrong guess; nothing below 0. */
-export const worth = (u, wrong = 0) => Math.max(0, Math.round(FULL - (FULL - FLOOR) * Math.max(0, Math.min(1, u))) - WRONG * wrong);
+/**
+ * What a right answer is worth now: 100 falling to 10 as the picture sharpens. There is one answer to a picture: a wrong one loses it
+ * (6 Dec 2026, Korbi: "guessing in spyglass is too cheap"; at 15 a miss, trying every option the moment the picture came up scored 55
+ * at worst and beat knowing it), so the clock is the whole game: say it early and risk it, or wait until you are sure.
+ */
+export const worth = u => Math.round(FULL - (FULL - FLOOR) * Math.max(0, Math.min(1, u)));
+/** Whether a typed name is an answer at all: one of the pictures' of its kind (a country for a flag or an outline). One that names
+ *  nothing is a slip of the keys, and costs nothing. */
+export function names(pools, kind, text) {
+  const space = kind === "flag" || kind === "outline" ? [...(pools.flag || []), ...(pools.outline || [])] : pools[kind] || [];
+  return space.some(p => matches(p, text));
+}
 
 // ---------- typed answers ----------
 const ALIASES = { usa: "united states", us: "united states", america: "united states", uk: "united kingdom", britain: "united kingdom", "great britain": "united kingdom",
