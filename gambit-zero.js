@@ -8,8 +8,10 @@ import { Board, uci } from "./gambit-zero-board.js";
 import { evaluate } from "./gambit-zero-net.js";
 
 export const DEFAULTS = { keep: 0, sims: 160, cpuct: 1.5, alpha: 0.3, noise: 0.25, temperatureFor: 30, cap: 300, resign: -0.9, resignAfter: 3, noResign: 0.1 };
-/** How hard Monte Zero looks: the simulations of the lab's Arasan match, where its rating was read. */
-export const SIMS = 1600;
+/** How hard Monte Zero looks: three times the 1,600 of the lab's Arasan match where FULL_ELO was read (Korbi, 7 Dec 2026:
+ *  "if it thought 3x longer it wouldn't be a problem at all"); FULL_ELO stays the 1,600 reading until the lab's match at 4,800
+ *  (ch-r27-s4800-arasan4) is in. */
+export const SIMS = 4800;
 export const FULL_ELO = 1513;
 /** [slip, Elo below full] (lab/chess/ch-slip-calib.mjs, 7 Dec 2026: g27 at 160 simulations against itself, 100 pairs a row:
  *  0.1 34.0% ± 2.8, 0.25 22.3%, 0.5 13.3%, 1 12.5%). Against its search at 1,600, as the page plays, a glance costs more, so the
