@@ -1,6 +1,6 @@
 // Monte Zero's chess (Korbi 7 Dec 2026: "I want to play monte zero"): the Dandan lab's from-scratch engine, net g27 (self-play
-// only: no book, no human games; about 1,513 on this page's Arasan ladder, 77.3% over 320 pairs against Casual at 1,600
-// simulations, lab job ch-r27-arasan3). Its search is the lab's (lab/chess/ch-search.mjs, copied unchanged from keyOf to the
+// only: no book, no human games). At the 4,800 simulations it searches here it rates about 1,637 on this page's Arasan
+// ladder: 55.3% ± 2.5 over 150 pairs against Club (1,600), lab job ch-r27-s4800-arasan4 (at 1,600 simulations it was 1,513). Its search is the lab's (lab/chess/ch-search.mjs, copied unchanged from keyOf to the
 // end of search), played as the lab plays its matches: no noise, the most visited move. Below full strength it slips: at a
 // move, with chance `slip`, it plays the move it sees at a glance (drawn from the net's own move prior, no search), and SLIP
 // is what that costs (lab/chess/ch-slip-calib.mjs). Pure: gambit-zero-worker.js runs it, tests/gambit-zero.mjs checks it.
@@ -8,14 +8,13 @@ import { Board, uci } from "./gambit-zero-board.js";
 import { evaluate } from "./gambit-zero-net.js";
 
 export const DEFAULTS = { keep: 0, sims: 160, cpuct: 1.5, alpha: 0.3, noise: 0.25, temperatureFor: 30, cap: 300, resign: -0.9, resignAfter: 3, noResign: 0.1 };
-/** How hard Monte Zero looks: three times the 1,600 of the lab's Arasan match where FULL_ELO was read (Korbi, 7 Dec 2026:
- *  "if it thought 3x longer it wouldn't be a problem at all"); FULL_ELO stays the 1,600 reading until the lab's match at 4,800
- *  (ch-r27-s4800-arasan4) is in. */
+/** How hard Monte Zero looks: three times the lab's usual 1,600 (Korbi, 7 Dec 2026: "if it thought 3x longer it wouldn't be
+ *  a problem at all"), where FULL_ELO was read. */
 export const SIMS = 4800;
-export const FULL_ELO = 1513;
+export const FULL_ELO = 1637;
 /** [slip, Elo below full] (lab/chess/ch-slip-calib.mjs, 7 Dec 2026: g27 at 160 simulations against itself, 100 pairs a row:
  *  0.1 34.0% ± 2.8, 0.25 22.3%, 0.5 13.3%, 1 12.5%). Against its search at 1,600, as the page plays, a glance costs more, so the
- *  Elo shown below full strength is if anything too high. Every move a glance is the floor, about 1,175. */
+ *  Elo shown below full strength is if anything too high. Every move a glance is the floor, about 1,300. */
 const SLIP_TABLE = [[0, 0], [0.1, 115], [0.25, 217], [0.5, 326], [1, 338]];
 
 /** A position's key for repetition: placement, side, castling, en passant square. */

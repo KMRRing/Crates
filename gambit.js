@@ -619,7 +619,7 @@ function strengthRows() {
     auto.querySelector("[role=switch]").setAttribute("aria-checked", String(autoOn()));
     out.textContent = zero ? `${lv.rating}${lv.rating >= FULL_ELO ? " (full)" : ""}` : `${lv.name} · ${lv.rating}`;
     note.textContent = zero
-      ? `Monte Zero taught itself chess in the Dandan lab, from its own games alone. Full strength is at least ${FULL_ELO} on Arasan's scale (measured searching a third as long as it does here); below it some moves are its first glance, unsearched. Your rating against it: ${yourRating().elo} after ${yourRating().games} game${yourRating().games === 1 ? "" : "s"}.${autoOn() ? " Auto plays it level with you." : ""}`
+      ? `Monte Zero taught itself chess in the Dandan lab, from its own games alone. Full strength is about ${FULL_ELO} on Arasan's scale; below it some moves are its first glance, unsearched. Your rating against it: ${yourRating().elo} after ${yourRating().games} game${yourRating().games === 1 ? "" : "s"}.${autoOn() ? " Auto plays it level with you." : ""}`
       : autoOn() ? "Auto: up a level after a win, down after a loss." : "";
     note.hidden = !note.textContent;
   }
