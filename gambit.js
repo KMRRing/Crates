@@ -9,6 +9,7 @@ import { getView, viewChoice } from "./gambit-view.js";
 import { sure } from "./sure.js";
 import { PIECES } from "./chess-pieces.js";
 import { LEVELS, levelById, HINT, REVIEW } from "./gambit-levels.js";
+import { FULL_ELO, FLOOR_ELO } from "./gambit-zero.js";
 import { ramp } from "./ramp.js";
 import { openingOf } from "./gambit-openings.js";
 import { Engine, levelMove } from "./uci.js";
@@ -49,7 +50,18 @@ const OLD_LEVEL = opts.level;
 Object.assign(opts, { colour: "either", coords: true });
 // Korbi, 8 November 2026: for Chess and Go the strength is a visible setting too, "Adaptive" (the ramp) or one level to keep.
 const fixed = () => (opts.strength && opts.strength !== "auto" && LEVELS.some(l => l.id === opts.strength) ? opts.strength : null);
-const levelNow = () => levelById(opts.forceLevel || fixed() || ramp("gambit", LEVELS.map(l => l.id), { start: OLD_LEVEL })).id;
+// Korbi, 7 December 2026: "let the user select the engine between the open source currently used and monte zero", with an Elo
+// slider and Auto. Arasan's slider steps through its eight levels and its Auto is the ramp above; Monte Zero (gambit-zero.js,
+// the Dandan lab's self-taught engine) plays at any Elo from its floor to its full strength, and its Auto sets it level with
+// your own rating (gambit:elo), which moves after every game against it. A game against it has the level "z<Elo>".
+const RATING = "gambit:elo";
+const yourRating = () => { const r = read(RATING, null); return r && Number.isFinite(r.elo) ? r : { elo: 1200, games: 0 }; };
+const clampZero = e => Math.round(Math.min(FULL_ELO, Math.max(FLOOR_ELO, e)));
+const zeroElo = () => clampZero(opts.zauto ? yourRating().elo : Number.isFinite(opts.zelo) ? opts.zelo : FULL_ELO);
+/** A level by id, Monte Zero's ("z<Elo>") among them. */
+const levelOf = id => (/^z\d+$/.test(String(id)) ? { id: String(id), name: "Monte Zero", rating: clampZero(Number(String(id).slice(1))), zero: true } : levelById(id));
+const levelNow = () => (!opts.forceLevel && opts.engine === "zero" ? `z${zeroElo()}`
+  : levelById(opts.forceLevel || fixed() || ramp("gambit", LEVELS.map(l => l.id), { start: OLD_LEVEL })).id);
 const saveOpts = () => write(OPTS, opts);
 // The Strength row is this page's level row: menu.js adds the shared Easy / Medium / Hard one only where a page has none, and the two
 // stood one under the other, the shared one doing nothing once a strength was kept (the 23 Nov 2026 audit).
@@ -71,7 +83,7 @@ function loadGame() {
   if (!g || !G.replay(g).ok) return freshGame();
   // a hint kept before the coach showed its strongest moves had one move: it reads as a list of one
   const hint = g.hint ? { ...g.hint, moves: g.hint.moves || (g.hint.move ? [g.hint.move] : []) } : null;
-  return { ...g, mode: g.mode === "two" ? "two" : "engine", level: levelById(g.level).id, created: g.created || Date.now(), hint, lesson: g.lesson || null, marks: g.marks || {}, review: g.review || null, counted: !!g.counted };
+  return { ...g, mode: g.mode === "two" ? "two" : "engine", level: levelOf(g.level).id, created: g.created || Date.now(), hint, lesson: g.lesson || null, marks: g.marks || {}, review: g.review || null, counted: !!g.counted };
 }
 let S = loadGame();
 const save = () => { if (!IN_FRAME && !together.room) write(GAME, S); };
@@ -115,6 +127,19 @@ async function quietEngine() {
   try { await engine.start(); engineUp = true; return true; } catch { return false; }
 }
 
+// ---------- Monte Zero (gambit-zero-worker.js): a worker of its own, started at its first move ----------
+let zw = null;
+function zeroMove(req) {
+  if (!zw) {
+    const w = new Worker(new URL("./gambit-zero-worker.js", import.meta.url), { type: "module" }), waiting = new Map();
+    w.onmessage = e => { const f = waiting.get(e.data.id); waiting.delete(e.data.id); f?.(e.data); };
+    w.onerror = () => { for (const f of waiting.values()) f({ error: "Monte Zero couldn't start" }); waiting.clear(); zw = null; };
+    zw = { w, waiting, n: 0 };
+  }
+  const { w, waiting } = zw, id = ++zw.n;
+  return new Promise((res, rej) => { waiting.set(id, r => (r.error ? rej(new Error(r.error)) : res(r))); w.postMessage({ id, ...req }); });
+}
+
 // ---------- the turn ----------
 let gen = 0, thinking = false, hinting = null, slide = false;      // hinting: the position the coach is looking at
 function afterMove(animate = true) {
@@ -145,9 +170,10 @@ async function think() {
   thinking = true;
   render();
   try {
-    if (!(await ensureEngine())) { thinking = false; render(); return; }
+    if (!levelOf(S.level).zero && !(await ensureEngine())) { thinking = false; render(); return; }
     await judging;                                                // the coach's word on your move comes before the reply
-    const { move } = await levelMove(engine, levelById(S.level), { fen: S.start, moves: G.movesOf(S) });
+    const lv = levelOf(S.level);
+    const { move } = lv.zero ? await zeroMove({ fen: S.start, moves: G.movesOf(S), elo: lv.rating }) : await levelMove(engine, lv, { fen: S.start, moves: G.movesOf(S) });
     await sleep(Math.max(0, PACE - (performance.now() - t0)));
     while (isPaused()) await sleep(200);
     thinking = false;
@@ -295,11 +321,14 @@ function recordEnd() {
   save();
   if (S.mode === "engine") {
     const won = g.result.winner === yourColour(), lost = g.result.winner && !won;
-    const rec = read(RECORD, {}), r = rec[S.level] || { w: 0, d: 0, l: 0 };
-    rec[S.level] = { w: r.w + (won ? 1 : 0), d: r.d + (g.result.winner ? 0 : 1), l: r.l + (lost ? 1 : 0) };
+    const lv = levelOf(S.level), key = lv.zero ? "zero" : S.level, rec = read(RECORD, {}), r = rec[key] || { w: 0, d: 0, l: 0 };
+    rec[key] = { w: r.w + (won ? 1 : 0), d: r.d + (g.result.winner ? 0 : 1), l: r.l + (lost ? 1 : 0) };
     write(RECORD, rec);
-    if (won) write(BEST, Math.max(read(BEST, 0) || 0, levelById(S.level).rating));
-    if (!fixed() && levelNow() === S.level) { won ? ramp.won(true) : lost ? ramp.lost() : ramp.won(false); }   // a lesson's game against another level moves nothing
+    if (lv.zero) {   // your rating, against the Elo Monte Zero played at (K 40 for the first ten games, then 20)
+      const me = yourRating(), k = me.games < 10 ? 40 : 20, score = won ? 1 : lost ? 0 : 0.5;
+      write(RATING, { elo: Math.round(me.elo + k * (score - 1 / (1 + 10 ** ((lv.rating - me.elo) / 400)))), games: me.games + 1 });
+    } else if (won) write(BEST, Math.max(read(BEST, 0) || 0, lv.rating));
+    if (!lv.zero && !fixed() && levelNow() === S.level) { won ? ramp.won(true) : lost ? ramp.lost() : ramp.won(false); }   // a lesson's game against another level moves nothing
   }
   roundOver("gambit");
 }
@@ -371,7 +400,7 @@ function drawEnd() {
   const how = g.result.why === "resigned" ? `${loserName(g)} resigned` : WHY[g.result.why] || "";
   const lines = [`<p>${esc(how)}, after ${n} move${n === 1 ? "" : "s"}.${o ? ` ${esc(o.eco)} ${esc(o.name)}.` : ""}</p>`];
   if (!inRoom() && g.mode === "engine") {
-    const lv = levelById(g.level), best = read(BEST, 0);
+    const lv = levelOf(g.level), best = read(BEST, 0);
     lines.push(`<p>Against ${esc(lv.name)} (${rating(lv.rating)}).${best ? ` The strongest you've beaten: ${esc(LEVELS.filter(l => l.rating <= best).pop()?.name || "")} (${rating(best)}).` : ""}</p>`);
   }
   const r = g.review?.at === G.movesOf(g).length ? g.review : null;
@@ -398,7 +427,7 @@ const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 function seatLabel(white) {
   const g = cur(), you = yourColour(), mine = you ? (you === "white") === white : null;
   if (inRoom()) return mine ? "You" : partnerName();
-  if (g.mode === "engine") { const lv = levelById(g.level); return mine ? "You" : `${lv.name} · ${rating(lv.rating)}`; }
+  if (g.mode === "engine") { const lv = levelOf(g.level); return mine ? "You" : `${lv.name} · ${rating(lv.rating)}`; }
   return white ? "White" : "Black";
 }
 /** The pieces each side has taken (by the colour that took them), and the material balance in White's favour. */
@@ -560,6 +589,50 @@ function learnLine() {
   const cp = progressOf("chess", COURSE);
   return cp.done ? `Learn: ${cp.done} of ${cp.of} lessons done` : "Learn Chess, from the board";
 }
+/**
+ * The computer's engine and strength (Korbi, 7 Dec 2026): Arasan or Monte Zero; an Elo slider (Arasan's steps through its
+ * levels, Monte Zero's runs from its floor to its full strength) and Auto. They count from the next game.
+ */
+function strengthRows() {
+  const wrap = document.createElement("div"), row = document.createElement("div"), slider = document.createElement("input"), out = document.createElement("span"), label = document.createElement("span");
+  row.className = "menu-row gb-elo";
+  label.className = "menu-label"; label.textContent = "Elo";
+  slider.type = "range";
+  slider.className = "menu-slider";                              // the Volume's look (style.css), its filled part to --v
+  slider.setAttribute("aria-label", "The computer's Elo");
+  const fill = () => slider.style.setProperty("--v", `${(100 * (slider.value - slider.min)) / (slider.max - slider.min || 1)}%`);
+  out.className = "gb-elo-out";
+  row.append(label, slider, out);
+  const autoOn = () => (opts.engine === "zero" ? !!opts.zauto : !fixed());
+  const auto = toggle("Auto", autoOn(), on => {
+    if (opts.engine === "zero") opts.zauto = on;
+    else opts.strength = on ? "auto" : levelNow();
+    saveOpts(); paint();
+  });
+  const note = line("");
+  function paint() {
+    const zero = opts.engine === "zero", lv = levelOf(levelNow());
+    if (zero) { slider.min = String(FLOOR_ELO); slider.max = String(FULL_ELO); slider.step = "10"; slider.value = String(zeroElo()); }
+    else { slider.min = "0"; slider.max = String(LEVELS.length - 1); slider.step = "1"; slider.value = String(Math.max(0, LEVELS.findIndex(l => l.id === lv.id))); }
+    slider.disabled = autoOn();
+    fill();
+    auto.querySelector("[role=switch]").setAttribute("aria-checked", String(autoOn()));
+    out.textContent = zero ? `${lv.rating}${lv.rating >= FULL_ELO ? " (full)" : ""}` : `${lv.name} · ${lv.rating}`;
+    note.textContent = zero
+      ? `Monte Zero taught itself chess in the Dandan lab, from its own games alone. Full strength is ${FULL_ELO} on Arasan's scale; below it some moves are its first glance, unsearched. Your rating against it: ${yourRating().elo} after ${yourRating().games} game${yourRating().games === 1 ? "" : "s"}.${autoOn() ? " Auto plays it level with you." : ""}`
+      : autoOn() ? "Auto: up a level after a win, down after a loss." : "";
+    note.hidden = !note.textContent;
+  }
+  slider.addEventListener("input", () => {
+    fill();
+    if (opts.engine === "zero") { opts.zelo = Number(slider.value); out.textContent = String(opts.zelo); }
+    else { const l = LEVELS[Number(slider.value)]; opts.strength = l.id; out.textContent = `${l.name} · ${l.rating}`; }
+  });
+  slider.addEventListener("change", () => { saveOpts(); paint(); });
+  wrap.append(choice("Engine", [["arasan", "Arasan"], ["zero", "Monte Zero"]], opts.engine === "zero" ? "zero" : "arasan", v => { opts.engine = v; saveOpts(); paint(); }), strengthRow(row), auto, note);
+  paint();
+  return [...wrap.children];
+}
 function openMenu() {
   const body = $("menuBody");
   body.replaceChildren();
@@ -576,13 +649,13 @@ function openMenu() {
     ...(!g.result && G.movesOf(g).length ? [action("Resign", resign, "link")] : []));
     part(body, "content").append(
       choice("Opponent", [["engine", "Computer"], ["two", "Two players"]], pick.mode, v => { pick.mode = v; }),
-      strengthRow(choice("Strength", [["auto", "Adaptive"], ...LEVELS.map(l => [l.id, `${l.name} · ${l.rating}`])], opts.strength || "auto", v => { opts.strength = v; saveOpts(); })));
+      ...strengthRows());
   }
   const set = part(body, "settings");
   if (!inRoom()) set.append(toggle("Coach", opts.coach !== "off", on => setCoach(on ? "hints" : "off")));
   if (!IN_FRAME) set.append(viewChoice(v => board.setView(v)));
   const best = read(BEST, 0), rec = read(RECORD, {});
-  const record = LEVELS.filter(l => rec[l.id]).map(l => `${l.name} ${rec[l.id].w}–${rec[l.id].d}–${rec[l.id].l}`).join(", ");
+  const record = [...LEVELS.filter(l => rec[l.id]), ...(rec.zero ? [{ id: "zero", name: "Monte Zero" }] : [])].map(l => `${l.name} ${rec[l.id].w}–${rec[l.id].d}–${rec[l.id].l}`).join(", ");
   const rushBests = bestsLine(read(RUSH_BEST, {}));
   part(body, "about").append(line(best ? `Strongest beaten: ${LEVELS.filter(l => l.rating <= best).pop()?.name} (${rating(best)})` : "No computer level beaten yet"),
     ...(record ? [line(`Won, drawn, lost: ${record}`)] : []), ...(rushBests ? [line(rushBests)] : []));
