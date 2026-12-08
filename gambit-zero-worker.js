@@ -4,7 +4,7 @@ import { loadNet } from "./gambit-zero-net.js";
 import { zeroMove } from "./gambit-zero.js";
 
 let net = null;
-const ready = () => net || (net = fetch(new URL("./gambit-zero-g27.json", import.meta.url)).then(r => {
+const ready = () => net || (net = fetch(new URL("./gambit-zero-g29b.json", import.meta.url)).then(r => {
   if (!r.ok) throw new Error(`the net didn't load (${r.status})`);
   return r.json();
 }).then(loadNet).catch(e => { net = null; throw e; }));

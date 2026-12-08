@@ -1,9 +1,13 @@
-// Monte Zero's chess (Korbi 7 Dec 2026: "I want to play monte zero"): the Dandan lab's from-scratch engine, net g27 (self-play
-// only: no book, no human games). At the 4,800 simulations it searches here it rates about 1,637 on this page's Arasan
-// ladder: 55.3% ± 2.5 over 150 pairs against Club (1,600), lab job ch-r27-s4800-arasan4 (at 1,600 simulations it was 1,513). Its search is the lab's (lab/chess/ch-search.mjs, copied unchanged from keyOf to the
+// Monte Zero's chess (Korbi 7 Dec 2026: "I want to play monte zero"): the Dandan lab's from-scratch engine (self-play only: no
+// book, no human games). Net g29b since 8 Dec 2026 (Korbi: "sure can replace"): it beat g27, the first net here, 54.3% ± 0.7
+// over 1,500 pairs (lab ch-m33-gate, about +30 Elo). FULL_ELO is still g27's reading, 1,637 at the 4,800 simulations it searches
+// here (55.3% ± 2.5 over 150 pairs against Club (1,600), lab ch-r27-s4800-arasan4): against Arasan at 1,600 simulations g29b
+// scored as g27 did within noise (0.748 ± 0.015 against 0.773), so the head-to-head gain isn't yet shown on Arasan's ladder.
+// Its search is the lab's (lab/chess/ch-search.mjs, copied unchanged from keyOf to the
 // end of search), played as the lab plays its matches: no noise, the most visited move. Below full strength it slips: at a
 // move, with chance `slip`, it plays the move it sees at a glance (drawn from the net's own move prior, no search), and SLIP
-// is what that costs (lab/chess/ch-slip-calib.mjs). Pure: gambit-zero-worker.js runs it, tests/gambit-zero.mjs checks it.
+// is what that costs (lab/chess/ch-slip-calib.mjs, measured on g27). Pure: gambit-zero-worker.js runs it, tests/gambit-zero.mjs
+// checks it.
 import { Board, uci } from "./gambit-zero-board.js";
 import { evaluate } from "./gambit-zero-net.js";
 
