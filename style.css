@@ -684,6 +684,19 @@ html.calm *, html.calm *::before, html.calm *::after { animation: none !importan
 .pair-sheet .link { display: block; margin: .7rem auto 0; }
 .pair-sheet::backdrop { background: rgba(0, 0, 0, .35); }
 .pair-sheet h3 { margin: 0 0 .5rem; }
+/* walk.js: a level's walkthrough, a ring round the thing and a line on what to do; the game stays live under it */
+.walk { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; }   /* over any game's own layers (Bridges' plates run to 5000) */
+.walk-ring { position: fixed; box-sizing: border-box; border: 2px solid var(--brass); border-radius: 6px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--brass) 30%, transparent);
+  animation: walk-pulse 1.4s ease-in-out infinite; }
+.walk.walk-calm .walk-ring { animation: none; }
+@keyframes walk-pulse { 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--brass) 12%, transparent); } }
+.walk-say { position: fixed; box-sizing: border-box; width: min(92vw, 21rem); pointer-events: auto; padding: .75rem .85rem .6rem;
+  border: 1.5px solid var(--brass); border-radius: 6px; background: var(--sheet); color: var(--ink); box-shadow: 0 10px 30px rgba(0, 0, 0, .22); }
+.walk-say p { margin: 0 0 .55rem; font-size: .92rem; line-height: 1.4; }
+.walk-say.walk-ok { border-width: 2.5px; }
+.walk-row { display: flex; align-items: center; gap: .5rem; }
+.walk-count { flex: 1; font-size: .68rem; letter-spacing: .2em; opacity: .7; }
+.walk-row .btn { padding: .35rem .85rem; font-size: .8rem; }
 /* sure.js: a question, a line to type or a notice, over whatever page is open */
 dialog.sure { width: min(92vw, 22rem); box-sizing: border-box; margin: auto; padding: 0; border: 1.5px solid var(--brass); border-radius: 6px;
   background: var(--sheet); color: var(--ink); box-shadow: 0 18px 50px rgba(0, 0, 0, .25); }

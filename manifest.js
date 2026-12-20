@@ -998,7 +998,9 @@ function toast(msg, ms = 2600) {
 // ---------- menu and messages ----------
 // the menu: Play (start what you've chosen, the cargo list), Content (Random, Levels or Today's; in Levels the ladder),
 // About (your bests, or the stars); at a table, its own
-let track = read(TRACK, "random");                            // what the menu will start: "random" or "levels" (a "daily" kept from before reads as Random)
+// what the menu will start: "random" or "levels" (a "daily" kept from before reads as Random). A first visit starts level 1 (Korbi,
+// 20 Dec 2026: "all level games, when first started, start on level 1"); a player with a run or a best from before keeps Random.
+let track = read(TRACK, localStorage.getItem(RUN) || localStorage.getItem(BEST) ? "random" : "levels");
 if (!["random", "levels"].includes(track)) track = "random";
 /** The levels, three to a row under their chapter: its number, the stars won and its name. A level not open yet is dimmed;
  *  any open one can be played at any time. */

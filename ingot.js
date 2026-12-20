@@ -33,7 +33,10 @@ const levelNow = () => { const id = read(LEVEL, null), k = LEVELS.findIndex(L =>
 const levelOf = g => LEVELS.find(L => L.id === g?.level);
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const write = (k, v) => { if (IN_FRAME) return; try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
-let mode = MODES[read(MODE, "ingot")] ? read(MODE, "ingot") : "ingot";
+// A first visit opens on the Foundry's level 1 (Korbi, 20 Dec 2026: "all level games, when first started, start on level 1"); a
+// game kept from before plays on in its own mode.
+const firstMode = localStorage.getItem(runKey("ingot")) ? "ingot" : "foundry";
+let mode = MODES[read(MODE, firstMode)] ? read(MODE, firstMode) : "ingot";
 const fmt = n => n.toLocaleString("en-GB");
 const SLIDE = 110, POP = 160, HINT_MS = 2600;
 
@@ -401,7 +404,8 @@ const LESSON = [
     done: "2 and 2 made a 4, and 4 points. After every swipe a new bar lands." },
   { grid: [1, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0], want: ["up", "down"], show: "up",
     say: "Now make an 8: swipe so the two 4s meet.", done: "An 8, and 8 points: the bigger the bars you merge, the more they score." },
-  { say: "The goal: merge your way up to a 2048 bar, then play on for the score. The game ends when no swipe moves anything. Undo and Hint: three of each a game." },
+  // the goal of the game the lesson stands in front of: a first visit's is the Foundry's first level (20 Dec 2026)
+  { say: real => { const L = real && levelOf(real); return L ? `Your first level, ${L.name}: ${L.note} Merge up to it within ${L.goal.swipes} swipes, and the next level opens. Undo and Hint: three of each a game.` : "The goal: merge your way up to a 2048 bar, then play on for the score. The game ends when no swipe moves anything. Undo and Hint: three of each a game."; } },
 ];
 function startLesson() {
   if (IN_FRAME || busy || teach) return;
@@ -419,7 +423,7 @@ function lessonStep() {
     a.dataset.dir = L.show;
     a.hidden = false;
   } else hideHint();
-  $("coachSay").textContent = L.say;
+  $("coachSay").textContent = typeof L.say === "function" ? L.say(teach.real) : L.say;
   $("coachSkip").hidden = last;
   $("coachPlay").hidden = !last;
   drawSide();

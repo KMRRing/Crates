@@ -15,6 +15,7 @@ import { branchPath } from "./rooms.js";
 import { MIN_ZOOM, clampView, region, toBoard, place, zoomAbout, viewBoxOf, pinchZoom, wheelFactor } from "./bridges-zoom.js";
 import { raceLevel, matchOf, matchValid, nameOf, reportOf } from "./bridges-race.js";
 import { sure } from "./sure.js";
+import { walk } from "./walk.js";
 import { miniature } from "./bridges-mini.js";
 import { scale } from "./wide.js";
 import { bindSwitcher, APPS } from "./apps.js";
@@ -849,6 +850,40 @@ function render() {
   if (S && !off) { $("undoBtn").disabled = !S.undo.length; $("redoBtn").disabled = !S.redo.length; }
   if (!S) $("board").replaceChildren();
   drawStrip(); drawLine(); drawResult();
+  if (isLevel(S) && S.lv === 0 && !S.done && !coop && !racing()) walkFirst();
+}
+// The first level walks a newcomer through it (walk.js; Korbi, 20 Dec 2026: "user should get literally walked through what they
+// need to do step by step"): the rules, a bridge, then two bridges worked out as a person would (the hint's reasoning, on the
+// board as it then is), then the rest alone.
+/** Where a link's middle is on the page, in whichever view is shown. */
+function linkOnPage(l) {
+  if (viewShown === "model") return model?.where(l) || null;
+  const m = svg.getScreenCTM(), q = seg[l];
+  return m && q ? { x: ((q.x1 + q.x2) / 2) * m.a + m.e, y: ((q.y1 + q.y2) / 2) * m.d + m.f } : null;
+}
+/** A walk step that works out the next bridge on the board as it stands, the way a hint does, and waits for it to be laid. */
+function reasoned() {
+  let h = null;
+  return {
+    begin() { h = hintFor(P, S.marks); },
+    say: () => !h ? "Lay the rest." : h.wrong != null ? "The ringed line has more bridges than the answer: hold it to take them off."
+      : h.step ? `${explain(h.step)} Lay it.` : "The ringed line has a bridge in the answer: tap it.",
+    at: () => (h ? { ...(linkOnPage(h.wrong ?? h.step?.link ?? h.reveal) || {}), r: 26 } : null),
+    until: () => !h || !!S.done || (h.wrong != null ? +S.marks[h.wrong] <= +h.should : +S.marks[h.step?.link ?? h.reveal] >= +(h.step?.to ?? h.should)),
+    done: "Worked out, not guessed: every bridge can be.",
+  };
+}
+function walkFirst() {
+  const board = () => $(viewShown === "model" ? "model" : "board");
+  walk("bridges", "first", [
+    { say: "Each island's number is how many bridges it needs. Bridges run straight between islands, one or two side by side, and never cross.", at: board },
+    { say: "Tap a dashed line between two islands to lay a bridge on it. Tap again for a second; hold to take them off.", at: board, until: () => [...S.marks].some(m => m !== "0"),
+      done: "A bridge. Now one you can be sure of." },
+    reasoned(),
+    reasoned(),
+    { say: "Stuck later on? Hint shows the next step that can be worked out, for 30 seconds on the clock.", at: () => $("hintBtn") },
+    { say: "Now the rest: every island its number, and all of them joined into one network.", at: board, until: () => !!S.done, done: "Solved." },
+  ], { on: () => isLevel(S) && S.lv === 0 });
 }
 
 // ---------- menu and messages ----------

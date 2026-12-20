@@ -29,6 +29,7 @@ import { IN_FRAME } from "./suite.js";
 import { ORDER, featuresOfRules, featuresOfHand, featuresAtCell } from "./topple-help.js";
 import { createHelp } from "./topple-help-ui.js";
 import { calm } from "./motion.js";
+import { walk } from "./walk.js";
 
 const $ = id => document.getElementById(id);
 const SVG = "http://www.w3.org/2000/svg";
@@ -140,6 +141,21 @@ function resume() {
   save();
   render();
   checkHelp();
+}
+// The first level walks a newcomer through a hand, a knock and a turn (walk.js; Korbi, 20 Dec 2026: "user should get literally
+// walked through what they need to do step by step").
+function walkParlour() {
+  walk("topple", "parlour", [
+    { say: "Drag a piece from the tray onto the table, and let go where it fits.", at: () => $("tray"), until: () => S.laid >= 1,
+      done: "Laid. Each domino stands facing one way, and falls along it." },
+    { say: "Lay the other pieces of the hand. Dominoes of one colour that touch fall together, so build long runs of a colour.", at: () => $("tray"), until: () => S.due || S.laid >= 3,
+      done: "The hand is down: time to knock." },
+    { say: "Knock: drag a domino over, the way it should fall. It brings down the next one of its colour it falls onto, and on down the run.", at: () => $("stage"), until: () => S.score > 0,
+      done: "Each domino that fell scored: the longer the run, the more each is worth." },
+    { say: "To aim a run, tap a domino to choose it, then drag its brass handle round to turn it.", at: () => $("stage"), until: () => sel >= 0,
+      done: "Turn it so it falls onto the next one of its colour. Tap the table to let it go." },
+    { say: "Lay a hand, knock, again: reach the goal to open the next table.", at: () => $("goalBox") },
+  ], { on: () => inLevels() && S?.level === 0 && !S.over });
 }
 function setMode(next) {
   if (next === mode) return;
@@ -589,7 +605,7 @@ async function commitKnock(i, way) {
   render();
   playing = false;
   if (first && S.stars >= 1 && S.level === level) toast(beatenWords());
-  else if (firstEver && !S.lab) toast("A domino turns: tap one to choose it, then drag its brass handle round.");
+  else if (firstEver && !S.lab && !inLevels()) toast("A domino turns: tap one to choose it, then drag its brass handle round.");   // (Levels walks a newcomer through it)
   checkHelp();
   if (S.over && !S.lab) roundOver("topple");
 }
@@ -817,6 +833,7 @@ const help = createHelp({
 });
 /** Explains whatever this level has, or this hand holds, that has not been explained: when a level opens and when a hand appears. */
 function checkHelp() {
+  if (S && inLevels() && S.level === 0 && !S.laid && !S.lab) walkParlour();
   if (!S || S.over || playing || drag || !inLevels() || IN_FRAME || help.isOpen() || $("menuDlg").open) return;
   const have = new Set([...featuresOfRules(rulesOf(S)), ...S.hand.flatMap(featuresOfHand)]), seen = read(HELP, []);
   help.open(ORDER.filter(id => have.has(id) && !seen.includes(id)));

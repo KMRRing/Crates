@@ -49,7 +49,9 @@ let chosen = null;       // the hoop the buttons are for: { ring }, or null
 const swipes = new Map();// fingers down: pointer id -> { ring (-1: on the sky), x0, y0, x, y, moved, trail }
 let savedAt = 0;
 let frozen = false;      // for tests: the clock held while a picture is taken
-let mode = read(MODE, "orrery") === "levels" ? "levels" : "orrery";
+// A first visit opens on level 1 (Korbi, 20 Dec 2026: "all level games, when first started, start on level 1"); a game of the
+// orrery kept from before plays on.
+let mode = read(MODE, localStorage.getItem(RUN) ? "orrery" : "levels") === "levels" ? "levels" : "orrery";
 const met = () => read(MET, {}) || {};
 /** The levels open: every one met, and the first not yet met. */
 const openTo = () => { const m = met(), k = LEVELS.findIndex(L => !m[L.id]); return k < 0 ? LEVELS.length - 1 : k; };
