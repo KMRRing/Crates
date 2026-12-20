@@ -12,14 +12,13 @@ import { createCourse, progressOf } from "./course.js";
 import { bindSwitcher, APPS } from "./apps.js";
 import "./pwa.js";
 import { dropdown } from "./dropdown.js";
-import { part, choice, action, line, mirror, onPause, isPaused, todayPart, volume } from "./menu.js";
+import { part, action, line, mirror, onPause, isPaused, todayPart, volume } from "./menu.js";
 import { statsOf as statsIn, addStats as addIn, totalWins, life } from "./solitaire-record.js";
 import { today, IN_FRAME } from "./suite.js";
 import { roundOver } from "./random.js";
-import { busy, progress, load3d } from "./loading.js";
+import { busy, progress } from "./loading.js";
 import { sure } from "./sure.js";
 import * as sound from "./solitaire-sound.js";
-import { defaultIs3D } from "./mode3d.js";
 
 const $ = id => document.getElementById(id);
 const PREFS = "solitaire:prefs", TIMES = "solitaire:times", DAILIES = "solitaire:dailies", DEALS = "solitaire:deals", SPARES = "solitaire:spares", STATS = "solitaire:stats", WINS = "solitaire:wins";
@@ -42,12 +41,12 @@ const isAuto = x => !!(x & (1 << 19));
 const prefs = { variant: "klondike1", auto: true, four: false, ...read(PREFS, {}) };
 if (!E.VARIANTS[prefs.variant]) prefs.variant = "klondike1";
 // Korbi, 4 November 2026: the menu is the minimum it needs to be. Cards move up by themselves, the suits are the usual
-// two colours, whatever an older save chose (the camera is the board's own to tilt; the table's view and the sound stay).
+// two colours, whatever an older save chose (the sound stays).
 prefs.auto = true; prefs.four = false;
 delete prefs.mode;                                   // older saves chose Random or Today's here; Today's is a button now (menu.js todayPart), and a saved run of it still resumes
 const savePrefs = () => write(PREFS, prefs);
-// prefs.view ("3d" or "flat"), .tilt and .yaw (degrees) and .pan ({ x, z, zoom }: where the table was slid to) are written only when the player picks one; with none the suite's
-// 2D/3D default (mode3d.js, the main menu's battery saver) decides, so it must never be written in for them.
+// Korbi, 20 Dec 2026: "Solitaire remove the 3d mode": the table is flat, and an older save's view and camera go.
+delete prefs.view; delete prefs.tilt; delete prefs.yaw; delete prefs.pan;
 sound.setOn(!IN_FRAME);
 sound.unlock();
 
@@ -397,35 +396,6 @@ const board = createBoard($("table"), {
   onTap: tapped, onMove: play, onReject: text => say(text, "bad"),
 });
 
-// ---------- the table in 3D ----------
-// The 3D view (solitaire-3d.js, three.js) is loaded only when it is wanted; where there is no WebGL, or the GL context is lost,
-// the flat table stays or comes back. A watching frame is always flat.
-const ANGLED = 40;                   // solitaire-3d.js's ANGLED (tests/solitaire-3d.mjs checks they agree), here so the 3D code need not load to know it
-let failed3d = false, viewing = 0;
-const wants3D = () => !IN_FRAME && !failed3d && (prefs.view ? prefs.view === "3d" : defaultIs3D());
-const tiltNow = () => (typeof prefs.tilt === "number" ? prefs.tilt : ANGLED);
-async function applyView() {
-  const my = ++viewing, want = wants3D();
-  if (want && !board.view) {
-    try {
-      const m = await load3d(import("./solitaire-3d.js"));
-      if (my !== viewing || board.view) return;
-      const v = m.createView($("table"), {
-        onCamera: (tilt, yaw, pan) => { prefs.tilt = Math.round(tilt); prefs.yaw = Math.round(yaw); prefs.pan = pan; savePrefs(); },
-        onLost: () => { failed3d = true; applyView(); },
-      });
-      v.setCamera(tiltNow(), prefs.yaw || 0, false);
-      v.setPan(prefs.pan);                       // (where you last slid or zoomed the table to)
-      board.setView(v);
-    } catch (err) { console.warn("Solitaire: no 3D here.", err); failed3d = true; }
-  } else if (!want && board.view) {
-    const v = board.view;
-    board.setView(null);
-    v.dispose();
-  }
-}
-addEventListener("settings:flat", () => { if (!prefs.view) applyView(); });
-onPause(() => board.view?.hold(true), () => board.view?.hold(false));
 function say(text, kind = "") {
   said = text;
   const el = $("line");
@@ -485,11 +455,6 @@ function openMenu() {
   const won = (read(DAILIES, {})[today()] || {})[prefs.variant];
   todayPart(body, { done: won != null, result: won != null ? fmt(won) : "", play: () => newDeal("daily"), playing: S?.mode === "daily" && S.key === today() && S.id === prefs.variant });   // newDeal asks before it gives a game up
   if (!IN_FRAME) {
-    settings.append(choice("Table", [["3d", "3D"], ["flat", "Flat"]], wants3D() ? "3d" : "flat", v => { prefs.view = v; failed3d = false; savePrefs(); applyView().then(openMenu); }));
-    // the camera: at the angle, or straight down (it was a faint button on the table; Korbi, 10 Nov 2026, the UI audit: the menu's)
-    const top = () => board.view.camera().tilt < 1;
-    if (board.view) settings.append(choice("Camera", [["angled", "Tilted"], ["top", "From above"]], top() ? "top" : "angled", v => { if (top() !== (v === "top")) board.view.preset(); }));
-    if (!board.view && failed3d) settings.append(line("This browser can't draw 3D."));
     settings.append(volume(v => { if (v) sound.flick(); }));
   }
   const st = statsOf(prefs.variant), t = read(TIMES, {})[prefs.variant];
@@ -529,7 +494,6 @@ window.__solitaire = {
 };
 
 async function startUp() {
-  applyView();
   const kept = read(GAME(prefs.variant), null);
   if (validGame(kept)) begin(kept);
   else if (!IN_FRAME) await deal("random");

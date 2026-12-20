@@ -13,8 +13,8 @@ const check = (ok, what) => { console.log(`${ok ? "ok  " : "FAIL"} ${what}`); if
 const root = new URL("..", import.meta.url).pathname;
 const EXEMPT = new Set(["soon.html"]);   // the placeholder for a game to come: a card with a name, no game and no menu
 
-// TITLED: knowledge, puzzles, classics, courses, tools and word games, and Party (its Sketch drops the title in party.js)
-const TITLED = new Set(`crates punt quote census dispatch origin order crossing spyglass chart ledger lode crossword nonogram
+// TITLED: knowledge, Draughts (Korbi, 20 Dec 2026: "Add title to draughts"), puzzles, classics, courses, tools and word games, and Party (its Sketch drops the title in party.js)
+const TITLED = new Set(`crown crates punt quote census dispatch origin order crossing spyglass chart ledger lode crossword nonogram
   slate delta spot speedmaths pipes survey stow shunt slipway
   sudoku calcudoku kakuro nurikabe slitherlink lanterns asterism moor mines ladder bridges bulls assay yield
   rack cartel deck rush
@@ -23,7 +23,7 @@ const TITLED = new Set(`crates punt quote census dispatch origin order crossing 
 // (tribute: Guandan became titled on 7 Nov 2026, Korbi: it should state its name and logo, which go back to the games)
 // (the card and dice games became titled on 7 Nov 2026, Korbi: "implement it across the board"; Shoe stays full)
 // FULL alone: board games, idle and ambient games, pictures (Manifest, Almanac)
-const FULL = new Set(`shoe carrack hong bones factor gambit flank attaque crown go river gammon carrom
+const FULL = new Set(`shoe carrack hong bones factor gambit flank attaque go river gammon carrom
   columbiad drift landfall orrery settle topple ingot
   almanac manifest `.split(/\s+/).filter(Boolean).map(n => n + ".html"));
 
@@ -58,7 +58,8 @@ check(/#app\.full\.titled > \.top > \.mark \{[^}]*display: block !important/.tes
 // the title's logo (menu.js, titleLogo): menu.js finds a titled page's tile in apps.js by its file name, so every titled page must have one,
 // and it shows only on titled pages (menu.js asks for `#app.full.titled`; a FULL page never has the class, checked above)
 const tiles = new Set([...fs.readFileSync(root + "apps.js", "utf8").matchAll(/href: "\.\/([^"?]+\.html)/g)].map(m => m[1]));
-const noLogo = [...TITLED].filter(p => !tiles.has(p));
+const PAUSED = new Set(["crossing.html"]);   // kept but off the games screen (Korbi, 20 Dec 2026), so no tile for now
+const noLogo = [...TITLED].filter(p => !tiles.has(p) && !PAUSED.has(p));
 check(!noLogo.length, `every titled page has a tile in apps.js, so a logo above its title${noLogo.length ? `: ${noLogo.join(", ")}` : ""}`);
 const menu = fs.readFileSync(root + "menu.js", "utf8");
 check(/classList\.contains\("titled"\)\) return drop\(\)/.test(menu) && /"Back to the games"/.test(menu) && /games\.click\(\)/.test(menu), "menu.js shows the logo only on a titled page, named Back to the games, and clicks #appsBtn");
