@@ -5,8 +5,8 @@
 //
 // Licence (docs/licences-images-and-engines.md, 2 and 9 November 2026): a painting is shown only if it was painted by 1930 and
 // its painter died by 1955 (the rest are in copyright somewhere: LATE below). Flags are the emoji the page draws; outlines are
-// drawn from the map's own data; museum objects and the museum's paintings are the Cleveland Museum of Art's CC0 photographs
-// (spyglass-objects.js, spyglass-art.js).
+// drawn from the map's own data; museum objects and the museums' paintings are CC0 or public-domain photographs (spyglass-objects.js;
+// spyglass-art.js: the Cleveland Museum of Art's and the National Gallery of Art's).
 export const ROUNDS = 5, LEVELS = ["easy", "medium", "hard"];
 export const FULL = 100, FLOOR = 10;
 export const DEAD = 2;                                          // seconds at the start when nothing comes on
@@ -76,14 +76,20 @@ const keep = {
 };
 /** What a run is made of: five of these six, or all of one kind (the Pictures row, spyglass.js). */
 export const MIX = ["painting", "building", "flag", "flag", "outline", "object"];
-/** The options for a picture at a level: the answer among `n`, the bank's own distractors first, then others of its kind, the same
- *  region's or school's before the rest. */
-export function choicesFor(item, n, pool, r) {
+/**
+ * The options for a picture at a level: the answer among `n`, the bank's own distractors first, then others of its kind, the same
+ * region's or school's before the rest. With `era` (Medium and Hard) a painting's painters of its own time come first of all, so a
+ * Monet is set beside Renoir and Sisley rather than Poussin (20 Dec 2026: with hundreds of paintings from the last 150 years in, a
+ * school alone let an old master's name give the answer away).
+ */
+export function choicesFor(item, n, pool, r, era = false) {
   if (!n) return [];
   const others = [...new Set((item.options || []).filter(o => o !== item.answer))], have = new Set([item.answer, ...others]);
   const same = pool.filter(p => p.kind === item.kind && !!p.named === !!item.named && !have.has(p.answer));   // a famous piece among famous pieces, a culture among cultures
-  const near = same.filter(p => item.region && p.region === item.region), far = same.filter(p => !(item.region && p.region === item.region));
-  for (const p of [...shuffle(r, near), ...shuffle(r, far)]) { if (others.length >= n - 1) break; if (have.has(p.answer)) continue; have.add(p.answer); others.push(p.answer); }   // (one culture or painter has many pictures)
+  const region = p => !!item.region && p.region === item.region, time = p => era && !!item.year && !!p.year && Math.abs(p.year - item.year) <= 40;
+  const tier = p => (time(p) ? 0 : 2) + (region(p) ? 0 : 1);
+  const order = [0, 1, 2, 3].flatMap(t => shuffle(r, same.filter(p => tier(p) === t)));
+  for (const p of order) { if (others.length >= n - 1) break; if (have.has(p.answer)) continue; have.add(p.answer); others.push(p.answer); }   // (one culture or painter has many pictures)
   return shuffle(r, [item.answer, ...others.slice(0, n - 1)]);
 }
 /** A run: five pictures, five of the mix's six (a painting, a building, two flags, an outline, an object) in an order that varies, or all of
@@ -99,7 +105,7 @@ export function dealRun(seed, level, pools, only = null) {
     if (!pick) continue;
     used.add(pick.answer);
     const item = { ...pick, cx: 0.3 + r() * 0.4, cy: 0.3 + r() * 0.4 };       // where the first look is: the middle two fifths
-    item.options = choicesFor(pick, CHOICES[level], all, r);
+    item.options = choicesFor(pick, CHOICES[level], all, r, level !== "easy");
     out.push(item);
   }
   return { level, seed, items: out };

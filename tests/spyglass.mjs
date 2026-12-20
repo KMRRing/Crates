@@ -116,12 +116,14 @@ const noArt = E.dealRun(3, "easy", { ...allPools, painting: [], building: [] });
 check(noArt.items.length === 5 && noArt.items.every(i => i.kind === "flag" || i.kind === "outline"), "a pool left empty (a region has no paintings) leaves the mix");
 check(E.dealRun(3, "easy", allPools, "painting").items.map(i => i.answer).join() === E.dealRun(3, "easy", allPools, "painting").items.map(i => i.answer).join(), "the same seed deals the same run");
 
-// the museum's paintings (Korbi, 24 Nov 2026: "more art for spyglass"): CC0 Cleveland images by painters a player may know, painted by 1930 by a
-// painter who died by 1955, none twice, nor a painting Punt's bank already shows; typed by the painter's names; dealt with the bank's
+// the museums' paintings (Korbi, 24 Nov 2026: "more art for spyglass"; 20 Dec 2026: "as much art from recent artists as possible"): CC0
+// images from Cleveland and the National Gallery of Art by painters a player may know, painted by 1930 by a painter who died by 1955, none
+// twice, nor a painting Punt's bank already shows; typed by the painter's names; dealt with the bank's
 const { PAINTINGS } = await import("../spyglass-art.js");
 const museum = E.museumPaintings(PAINTINGS), bankTitles = new Set(paint.map(p => p.caption.split(",")[0].toLowerCase()));
-check(museum.length >= 120 && museum.every(p => /^https:\/\/openaccess-cdn\.clevelandart\.org\//.test(p.pic) && p.direct && p.caption && p.year <= 1930 && !E.LATE.has(p.answer) && [3, 4, 5].includes(p.d)),
-  `${museum.length} museum paintings, each a Cleveland image painted by 1930 by a painter out of copyright`);
+check(museum.length >= 500 && museum.every(p => /^https:\/\/(openaccess-cdn\.clevelandart\.org\/|api\.nga\.gov\/iiif\/[0-9a-f-]+\/full\/!640,640\/0\/default\.jpg$)/.test(p.pic) && p.direct && p.caption && p.year <= 1930 && !E.LATE.has(p.answer) && [3, 4, 5].includes(p.d)),
+  `${museum.length} museum paintings, each a CC0 museum image painted by 1930 by a painter out of copyright`);
+check(museum.filter(p => p.year >= 1860).length >= 400, "most of them from the last 150 years");
 check(new Set(museum.map(p => p.id)).size === museum.length && new Set(museum.map(p => p.pic)).size === museum.length && museum.every(p => !bankTitles.has(p.caption.split(",")[0].toLowerCase())),
   "no museum painting twice, nor one the bank already shows");
 check(museum.every(p => E.matches(p, p.answer) && E.matches(p, E.painterNames(p.answer).at(-1))), "a museum painting's painter typed in full or by surname");
@@ -130,6 +132,10 @@ for (const level of E.LEVELS) {
   const run = E.dealRun(21, level, both, "painting").items;
   check(run.length === 5 && new Set(run.map(i => i.answer)).size === 5 && run.every(i => !i.options.length || i.options.includes(i.answer) && new Set(i.options).size === i.options.length), `paintings from the bank and the museum dealt together at ${level}`);
 }
+// on Medium a painting's options are painters of its own time where there are any (20 Dec 2026)
+const yearOf = name => both.painting.filter(p => p.answer === name).map(p => p.year);
+const monet = museum.find(p => p.answer === "Claude Monet"), opts = E.choicesFor({ ...monet, options: undefined }, 4, both.painting, () => 0.5, true);
+check(opts.includes("Claude Monet") && opts.filter(o => o !== "Claude Monet").every(o => yearOf(o).some(y => Math.abs(y - monet.year) <= 40)), `a Monet's options on Medium are of its time: ${opts.join(", ")}`);
 
 if (bad) { console.log(`${bad} failed`); process.exit(1); }
 console.log(`spyglass: ${paint.length} paintings and ${museum.length} from the museum, ${flag.length} flags, ${outline.length} outlines and ${obj.length} objects, runs dealt at every level, sharpening and scoring and typed answers checked`);
