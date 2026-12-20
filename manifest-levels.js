@@ -10,24 +10,27 @@
  *  end the run (`lives`). Each chapter has four steps, easy to hard. */
 // Korbi, 23 Nov 2026: Manifest is "a bit too hard (slow the curve, make it more accessible)". So (24 Nov) the stack stays in view a
 // second longer at every step, a round asks two questions until the last steps ask three, the third step keeps four lives, and the
-// last runs four rounds, not five.
+// last runs four rounds, not five. Korbi, 20 Dec 2026: "make manifest climb more gently". So the stack stays in view a second longer
+// again at every step, the third step asks two questions a round (it was three), and the last keeps four lives;
+// and the first chapter brings its kinds of question in over its levels (kindsAt) instead of all six at once.
 const STEPS = [
-  { x: 3, y: 2, z: 2, orders: 2, exposure: 10000, rounds: 3, lives: 4 },
-  { x: 3, y: 3, z: 2, orders: 2, exposure: 9500, rounds: 3, lives: 4 },
-  { x: 3, y: 3, z: 3, orders: 3, exposure: 9000, rounds: 4, lives: 4 },
-  { x: 4, y: 3, z: 3, orders: 3, exposure: 8500, rounds: 4, lives: 3 },
+  { x: 3, y: 2, z: 2, orders: 2, exposure: 11000, rounds: 3, lives: 4 },
+  { x: 3, y: 3, z: 2, orders: 2, exposure: 10500, rounds: 3, lives: 4 },
+  { x: 3, y: 3, z: 3, orders: 2, exposure: 10000, rounds: 4, lives: 4 },
+  { x: 4, y: 3, z: 3, orders: 3, exposure: 9500, rounds: 4, lives: 4 },
 ];
 const BASIC = ["count", "total", "tier", "spot", "top", "most"];
 const ALL = ["layers", "all", "slices", "pair"];
 
 /**
- * The chapters: `types` the cargo in play, `kinds` the questions it may ask, `want` the ones it tries to carry in every round
+ * The chapters: `types` the cargo in play, `kinds` the questions it may ask (`kindsAt`, by level, where a chapter brings them in a few at a time), `want` the ones it tries to carry in every round
  * the view allows, `views` the views that take turns, `x`, `y` and `z` the floor's width, depth and the quay's tiers where the chapter changes them, `logs` how many logs of timber each step has at least (a floor of fewer than seven columns holds none, so a chapter with timber gives its first step the floor for one), `changes` the
  * change rounds of each step (round number: "ware" | "turned" | "swap"), `names` its four levels.
  */
 const CHAPTER_SPECS = [
   { name: "Crates and barrels", about: "Heavy goes low: a crate can carry crates and barrels, a barrel carries only barrels. Count, and say what stood where.",
-    types: [1, 2], kinds: BASIC, want: [], views: ["all", "layers", "all", "layers"], names: ["First load", "Two tiers", "Behind the stack", "The wharf"] },
+    types: [1, 2], kinds: BASIC, want: [], views: ["all", "layers", "all", "layers"], names: ["First load", "Two tiers", "Behind the stack", "The wharf"],
+    kindsAt: [["count", "total", "most"], ["count", "total", "most", "tier", "top"], BASIC, BASIC] },
   { name: "Timber", about: "Oak comes as logs, each lying across two cells end to end. Layers of logs cross, and carry crates and barrels too. Now the stack may be shown turned.",
     types: [1, 2, 3], kinds: [...BASIC, "turned"], want: [], views: ["layers", "all", "slices", "all"], x: [4, 3, 3, 4], names: ["Logs ashore", "Crossed layers", "The raft", "Timber yard"] },
   { name: "Ingots", about: "Piles of ingots weigh eight hundredweight, the most so far, and carry almost anything. Weigh what you saw: the question tells you what each weighs.",
@@ -63,7 +66,7 @@ export const CHAPTERS = CHAPTER_SPECS.map((c, k) => ({ name: c.name, about: c.ab
 /** The levels: { name, chapter, step, rounds, lives, recipe (the base of every round), changes }. */
 export const LEVELS = CHAPTER_SPECS.flatMap((c, k) => STEPS.map((s, step) => ({
   name: c.names[step], chapter: k, step, rounds: s.rounds, lives: s.lives, changes: c.changes?.[step] || {},
-  recipe: { x: c.x?.[step] ?? s.x, y: c.y?.[step] ?? s.y, z: c.z?.[step] ?? s.z, types: c.types, kinds: c.kinds, want: c.want, views: c.views, orders: s.orders, exposure: s.exposure, change: null, ...(c.logs ? { logs: c.logs[step] } : {}) },
+  recipe: { x: c.x?.[step] ?? s.x, y: c.y?.[step] ?? s.y, z: c.z?.[step] ?? s.z, types: c.types, kinds: c.kindsAt?.[step] ?? c.kinds, want: c.want, views: c.views, orders: s.orders, exposure: s.exposure, change: null, ...(c.logs ? { logs: c.logs[step] } : {}) },
 })));
 export const COUNT = LEVELS.length;
 /** The chapter a level is in. */

@@ -11,6 +11,7 @@ import { bindSwitcher, APPS } from "./apps.js";
 import "./pwa.js";
 import { part, action, line, toggle, isPaused, volume } from "./menu.js";
 import { sure } from "./sure.js";
+import { walk } from "./walk.js";
 import { IN_FRAME } from "./suite.js";
 import { roundOver } from "./random.js";
 import { levelOn } from "./playlog.js";
@@ -227,6 +228,18 @@ function render() {
   $("undoBtn").disabled = !undo.length || S.done;
   $("hintBtn").disabled = S.done;
   requestAnimationFrame(drawAll);
+  if (level === LEVELS[0] && !S.done && !IN_FRAME) walkFirst();
+}
+// The first level walks a newcomer through it (walk.js; Korbi, 20 Dec 2026: "user should get literally walked through what they
+// need to do step by step"): what the numbers and the list mean, a cut, and the block done.
+function walkFirst() {
+  walk("slipway", "first", [
+    { say: "The block is cubes glued together. A number on a cube says how many cubes its piece will have.", at: () => $("cube") },
+    { say: "The list says which pieces to cut: here a bar of three cubes and a single cube.", at: () => $("rules") },
+    { say: "Tap the seam between the cube marked 1 and its neighbour: the saw cuts straight through the block there.", at: () => $("cube"), until: () => S.cuts.length > 0,
+      done: "Cut: two pieces, each its own colour." },
+    { say: "When every number and the list hold, the block is done. A wrong cut? Undo takes it back.", at: () => $("undoBtn"), until: () => !!S.done, done: "Cut true." },
+  ], { on: () => level === LEVELS[0] });
 }
 function drawClock() { $("clock").textContent = clock(Math.round(S.ms / 1000)); }
 

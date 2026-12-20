@@ -22,6 +22,7 @@ import { presentSlots } from "./duel-core.js";
 import { leaderboard } from "./standings.js";
 import { busy, waitMark } from "./loading.js";
 import { sure } from "./sure.js";
+import { walk } from "./walk.js";
 
 const $ = id => document.getElementById(id);
 // RUN: the run in hand, in any mode. Its predecessors are removed unread, because a run is rebuilt from its seed and one of those
@@ -441,7 +442,20 @@ function bestEver(score) { const b = Math.max(read(BEST, 0), score); write(BEST,
 function bestDaily(score) { const d = read(DAILY, {}); d[today()] = Math.max(d[today()] || 0, score); write(DAILY, d); return d[today()]; }
 
 // ---------- the frame ----------
+// The first level walks a newcomer through its first round (walk.js; Korbi, 20 Dec 2026: "user should get literally walked through
+// what they need to do step by step"): the tally, the cargo shown and hidden, the answers from memory, the marking.
+function walkFirst() {
+  const first = () => S?.mode === "level" && S.lv === 0 && S.round === 1;
+  walk("manifest", "first", [
+    { say: "First the tally: the questions you'll be asked once the cargo has gone by. Read them, so you know what to look for.", at: () => $("asks") },
+    { say: "Land the cargo when you're ready: it is shown once, for a few seconds, then hidden.", at: () => $("goBtn"), until: () => S.phase !== "orders", done: "Look hard." },
+    { say: "Count what the tally asks while it is in view: heavy goes low, so crates carry barrels, never the other way.", at: () => $("view"), until: () => S.phase === "ask" },
+    { say: "Now answer from memory. Unsure? Pass: a pass costs nothing, a wrong answer a life.", at: () => $("asks"), until: () => S.phase === "review" || S.phase === "over",
+      done: "Marked: right answers score, the rest show what it was." },
+  ], { on: first });
+}
 function drawHud() {
+  if (S.mode === "level" && S.lv === 0 && S.round === 1 && S.phase !== "over") walkFirst();   // (a watching frame shows none: walk.js)
   $("round").textContent = S.mode === "level" ? `Level ${S.lv + 1} · round ${S.round} of ${total()}` : `Round ${S.round} of ${ROUNDS}`;
   $("score").textContent = money(S.score);
   $("lives").replaceChildren(...Array.from({ length: pips() }, (_, k) => node("i", `mf-life${k >= S.lives ? " gone" : ""}`)));

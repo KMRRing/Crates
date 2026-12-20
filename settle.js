@@ -19,6 +19,7 @@ import { noteStars, IN_FRAME, today, arrivedForToday } from "./suite.js";
 import { ramp } from "./ramp.js";
 import { load3d, busy } from "./loading.js";
 import { wants3D } from "./mode3d.js";
+import { walk } from "./walk.js";
 
 const $ = id => document.getElementById(id);
 const VER = "settle:ver", MODE = "settle:mode", CAMP = "settle:camp", LRUN = "settle:lrun", RRUN = "settle:rrun", DRUN = "settle:drun", DAILY = "settle:daily", VIEW = "settle:view";
@@ -348,6 +349,17 @@ function refreshMoulds() {
 function castMould(i) { const d = $("moulds").querySelector(`[data-i="${i}"]`); if (d) { d.classList.add("cast", "hit"); setTimeout(() => d.classList.remove("hit"), 900); } }
 function shake(i) { $("foundry").classList.remove("shake"); void $("foundry").offsetWidth; $("foundry").classList.add("shake"); }
 
+// The first level walks a newcomer through it (walk.js; Korbi, 20 Dec 2026: "user should get literally walked through what they
+// need to do step by step"): how the metal lies, what the moulds want, a pour, and the moulds cast.
+function walkFirst() {
+  walk("settle", "first", [
+    { say: "Each crucible holds molten metal in layers, by weight: lead sinks to the foot, tin floats on top.", at: () => $("foundry") },
+    { say: "The moulds above are the goal: a crucible holding exactly a mould's metal is cast into it at once.", at: () => $("moulds") },
+    { say: "Tap a crucible, then tap another to tip its top metal into it. Or drag one onto the other.", at: () => $("foundry"), until: () => R.moves > 0,
+      done: "Poured: only the top layer comes out, as much as fits." },
+    { say: "Cast every mould, in as few pours as you can: par is the fewest there are.", at: () => $("stripB"), until: () => !!R.won, done: "Cast." },
+  ], { on: () => mode === "levels" && R?.lv.id === LEVELS[0].id });
+}
 function render() {
   if (!R) return;
   const title = mode === "levels" ? `${R.lv.id} · ${R.lv.name}` : mode === "daily" ? "Today's melt" : "Random melt";
@@ -360,6 +372,7 @@ function render() {
   $("restartBtn").disabled = !R.moves && !R.won;
   $("hintBtn").disabled = R.won;
   $("controls").hidden = R.won;
+  if (mode === "levels" && R.lv.id === LEVELS[0].id && !R.won && !IN_FRAME) walkFirst();
   $("result").hidden = !R.won;
   if (R.won) {
     const stars = starsFor(R.lv.par, R.moves);

@@ -11,6 +11,7 @@ import { holdScene, drawPiece, reachFor } from "./stow-3d.js";
 import { scale } from "./wide.js";
 import { gateMarkup } from "./stow-gate.js";
 import { calm } from "./motion.js";
+import { walk } from "./walk.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const f3 = v => (Math.abs(v) < 5e-4 ? "0" : +v.toFixed(3));
@@ -493,6 +494,18 @@ export function createPlan(ctx) {
     drawOrders(au);
     drawTray();
     drawResult();
+    if (L.chapter === 1 && L.n === 1 && !P.done && ctx.solo?.()) walkFirst();
+  }
+  // The first manifest walks a newcomer through it (walk.js; Korbi, 20 Dec 2026: "user should get literally walked through what
+  // they need to do step by step"): a piece dragged in, then the rest to fill the hold.
+  function walkFirst() {
+    const first = L;
+    walk("stow", "first", [
+      { say: "The tray is the manifest: every piece in it goes into the hold.", at: () => $("tray") },
+      { say: "Drag a piece from the tray into the hold, and let go where it fits.", at: () => $("tray"), until: () => placed().filter(Boolean).length > 0,
+        done: "Stowed. Its sides that sit flush light up." },
+      { say: "Stow every piece so the hold is filled exactly. A piece dragged back off is a restow: three stars for none.", at: () => $("hold"), until: () => !!P.done, done: "All in: the hatch closes." },
+    ], { on: () => on() && L === first });
   }
   /** The rules over the tray, each with how it stands now; and a line saying what matters most. */
   function drawOrders(au) {

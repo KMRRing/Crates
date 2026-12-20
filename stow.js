@@ -94,6 +94,7 @@ const plan = createPlan({
   view: () => view,
   deep: () => deep,
   active: () => showing() === "plan",
+  solo: () => !inRoom(),
   canAct: () => !inRoom() || (!together.room.data?.done && turnNow(S(), present()) === mySlot()),
   commit: m => (inRoom() ? commitRoom(m) : commitSolo(m)),
   turned: turns => { if (!inRoom() && run) { run.turns = [...turns]; saveRun(); } },

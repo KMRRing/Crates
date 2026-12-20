@@ -18,6 +18,7 @@ import { sure, notice } from "./sure.js";
 import { roundOver } from "./random.js";
 import { IN_FRAME } from "./suite.js";
 import { load3d } from "./loading.js";
+import { walk } from "./walk.js";
 
 const $ = id => document.getElementById(id);
 const SVG = "http://www.w3.org/2000/svg";
@@ -364,7 +365,24 @@ function drawSide(text) {
   $("coming").setAttribute("aria-label", `Coming: ${Array.from({ length: QUEUE }, (_, k) => (k > 0 && foggy(S) ? "hidden by fog" : describeTurn(k))).join("; then ")}`);
   $("line").textContent = text ?? (inVoyage() && S.turns === 0 && !S.stowed ? level().tip : weatherWords());
 }
-function render() { paint(S.cells); drawStrip(); drawOrders(); drawSide(); }
+function render() {
+  paint(S.cells); drawStrip(); drawOrders(); drawSide();
+  if (inVoyage() && level() === LEVELS[0] && S.status === "play" && !IN_FRAME) walkFirst();
+}
+// The first level walks a newcomer through it (walk.js; Korbi, 20 Dec 2026: "user should get literally walked through what they
+// need to do step by step"): the orders, what comes next, a crate laid and blown, a good shipped, the orders filled.
+function walkFirst() {
+  const shipped = () => Object.values(S.shipped || {}).reduce((a, n) => a + n, 0);
+  walk("drift", "first", [
+    { say: "The orders: the goods to ship before the turns run out.", at: () => $("orders") },
+    { say: "Here is the crate you lay next, and the weather after it: the wind blows the way its arrow points.", at: () => $("coming") },
+    { say: "Press an empty square on the quay and let go to lay the crate. Then the wind slides every crate its way, as far as it goes.", at: () => $("field"), until: () => S.turns > 0,
+      done: "The wind blew: every crate slid until something stopped it." },
+    { say: "Three crates of one good in a line ship, and count towards the orders. Lay so the wind lines them up.", at: () => $("orders"), until: () => shipped() > 0,
+      done: "Shipped." },
+    { say: "Fill every order within the turns. Par is how few turns it can take.", at: () => $("strip"), until: () => S.status !== "play", done: "Orders filled." },
+  ], { on: () => inVoyage() && level() === LEVELS[0] });
+}
 
 /** What the forecast has the sky do this turn (a squall or its strays, fog, a rogue wave, a second gust). */
 const skyOf = g => { const p = g.plan[0]; return { squall: !!p.squall || g.strays.length > 0, fog: !!p.fog, wave: !!p.wave, gust: p.w2 != null, breeze: !!p.f }; };

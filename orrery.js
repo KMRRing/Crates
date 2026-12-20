@@ -13,7 +13,7 @@
 // beats, quicker as the game goes on; when there is no place for one, it is over. The rules are orrery-engine.js's;
 // this file runs the clock, takes the taps, buttons and swipes and keeps the game. The clock starts at the first hoop
 // chosen or button pressed and stops with the menu, with the tab and with the game over.
-import { RINGS, STEP, FIRST_TEMPO, TIP, SPIN, PLANE, COMBO_WINDOW, TICK, newGame, valid, copy, setRing, setPlane, setTempo, setOthers, tapBeat, nextTempo, bpm, step, between, room, multiplier, period, turnOf, planeOf, coloursOf } from "./orrery-engine.js";
+import { RINGS, STEP, FIRST_TEMPO, FIRST_SET, TIP, SPIN, PLANE, COMBO_WINDOW, TICK, newGame, valid, copy, setRing, setPlane, setTempo, setOthers, tapBeat, nextTempo, bpm, step, between, room, multiplier, period, turnOf, planeOf, coloursOf } from "./orrery-engine.js";
 import { LEVELS } from "./orrery-levels.js";
 import { createOrrery } from "./orrery-3d.js";
 import { defaultIs3D } from "./mode3d.js";
@@ -25,6 +25,7 @@ import "./pwa.js";
 import { part, action, line, toggle, choice, onPause, volume } from "./menu.js";
 import { roundOver } from "./random.js";
 import { IN_FRAME } from "./suite.js";                      // a partner watching's frame: it draws a copy, runs no clock and writes nothing
+import { walk } from "./walk.js";
 
 const $ = id => document.getElementById(id);
 const SVG = "http://www.w3.org/2000/svg";
@@ -176,7 +177,21 @@ function popup(ev) {
 // ---------- the strip, the tempo and the bar of beats ----------
 const shown = {};
 const put = (id, v) => { if (shown[id] !== v) { shown[id] = v; $(id).textContent = v; } };
+// The first level walks a newcomer through it (walk.js; Korbi, 20 Dec 2026: "user should get literally walked through what they
+// need to do step by step"): the hoops on the beat, a hoop chosen and set going, a line struck, the goal.
+function walkFirst() {
+  const first = () => mode === "levels" && levelOf(S)?.id === LEVELS[0].id && !S.over;
+  walk("orrery", "first", [
+    { say: "Planets ride on four brass hoops round the sun, and every hoop steps round on the beat.", at: () => $("stage") },
+    { say: "Tap a hoop to choose it.", at: () => $("stage"), until: () => !!chosen, done: "Chosen: the buttons below are for it now." },
+    { say: "Tap a speed: the hoop steps a slot or two each beat, one way or the other.", at: () => $("spinPad"), until: () => S.rings.some(r => r.set !== FIRST_SET) || S.aligned > 0 },
+    { say: "Bring three planets of one colour to twelve or six o'clock, one on each hoop: the next beat strikes them as a line.", at: () => $("stage"), until: () => S.aligned > 0,
+      done: "A line: struck, and gone." },
+    { say: `Strike ${plural(LEVELS[0].goal.lines, "line")} to clear the level, before the orrery fills.`, at: () => $("best"), until: () => S.aligned >= LEVELS[0].goal.lines },
+  ], { on: first });
+}
 function drawStrip() {
+  if (mode === "levels" && levelOf(S)?.id === LEVELS[0].id && !S.over) walkFirst();
   put("score", fmt(S.score));
   put("bestName", S.goal ? "Goal" : "Best");
   put("best", S.goal ? (S.goal.lines != null ? `${S.aligned}/${S.goal.lines}` : S.goal.fours != null ? `${S.fours}/${S.goal.fours} fours` : `${Math.round(S.score / 100) / 10}k/${S.goal.score / 1000}k`) : fmt(Math.max(best, S.score)));
