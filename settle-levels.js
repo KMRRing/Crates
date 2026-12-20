@@ -135,6 +135,18 @@ export function makeLevel(row, from = 1, tries = 4000, hardest = false) {
 // ---------- Random and Today's: a melt made on the device ----------
 // The melts climb a hidden ramp of six rungs, from a chapter-one melt to a chapter-three one; a seed makes the same melt on every
 // device, so today's is everyone's.
+/**
+ * Infinite play's melt like level L (Korbi, 20 Dec 2026: random levels "based on the levels that they have ticked"): L's moulds,
+ * crucibles and kinds, and the very measures L starts with (its dross and spare among them; its charcoal where it was), laid anew
+ * from the seed, with a par near L's that the solver finds. L itself, if no other fill will do.
+ */
+export function meltLike(L, seed) {
+  const cover = L.fill.map((f, i) => (f.includes("C") ? i : -1)).filter(i => i >= 0);
+  const row = { moulds: L.moulds, caps: L.caps, ...(L.kinds ? { kinds: L.kinds } : {}), raw: L.fill.flat().filter(m => m !== "C"), ...(cover.length ? { cover } : {}), par: [Math.max(1, L.par - 1), L.par + 2] };
+  const from = (Math.imul(seed >>> 0, 2654435761) >>> 0) % 1e9;
+  const made = makeLevel(row, from, 40) || makeLevel({ ...row, strict: false }, from, 40);
+  return made ? { id: "like", ch: L.ch, name: L.name, tip: "", ...made } : { ...L };
+}
 export const MELTS = [
   { ch: 1, par: [3, 5], rows: [[["Pb2", "Cu2", "Sn2"], [3, 3, 3]], [["plumber", "Cu2", "Sn2"], [4, 4, 4]]] },
   { ch: 1, par: [5, 7], rows: [[["plumber", "plumber", "Cu2"], [4, 4, 4]], [["Pb2", "Cu2", "Sn3"], [3, 3, 3]], [["plumber", "Pb2", "Cu2", "Sn2"], [4, 4, 4]]] },

@@ -84,3 +84,8 @@ html.calm .st-foundry.shake { animation: none; }
   #app.settle .st-strip { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: .9rem; margin-top: .5rem; }
   #app.settle .st-line { height: 2.4rem; }
 }
+/* infinite play: a won level ticked (or not) as a pattern */
+.st-lv[aria-pressed] { position: relative; padding-right: 1.6rem; }
+.st-lv[aria-pressed]::after { content: ""; position: absolute; z-index: 2; top: calc(50% - .4rem); right: .4rem; width: .8rem; height: .8rem; box-sizing: border-box; border: 1.5px solid var(--brass); border-radius: 2px; background: var(--sheet); }
+.st-lv.ticked::after { content: "✓"; display: grid; place-items: center; font-size: .6rem; line-height: 1; color: var(--sheet); background: var(--brass); }
+.st-lv[aria-pressed="false"] { opacity: .62; }

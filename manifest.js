@@ -23,6 +23,7 @@ import { leaderboard } from "./standings.js";
 import { busy, waitMark } from "./loading.js";
 import { sure } from "./sure.js";
 import { walk } from "./walk.js";
+import { createPatterns } from "./campaign.js";
 
 const $ = id => document.getElementById(id);
 // RUN: the run in hand, in any mode. Its predecessors are removed unread, because a run is rebuilt from its seed and one of those
@@ -48,26 +49,32 @@ const money = n => n.toLocaleString("en-GB");
 const node = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 try { localStorage.removeItem("manifest:duel"); localStorage.removeItem("manifest:run2"); localStorage.removeItem("manifest:run3"); } catch { /* private mode */ }   // the head-to-head's kept run, and the old runs, read no more
 let camp = mendCamp(read(CAMP, null));
+// Infinite play (Korbi, 20 Dec 2026): run after run, each a passed level's recipe dealt from a new seed; the levels are those ticked
+// (campaign.js, `manifest:patterns`). A run of it is S.mode "infinite", S.like the level it is made like.
+const patterns = createPatterns({ game: "manifest", store: { read: (k, d, ok = () => true) => { const v = read(k, d); return ok(v) ? v : d; }, write },
+  levels: LEVELS.map((_, n) => ({ id: `l${n}` })), beaten: n => camp.stars[n] >= 1 });
 const saveCamp = () => write(CAMP, camp);
 const STAR = "★", HOLLOW = "☆";
 const stars = n => STAR.repeat(n) + HOLLOW.repeat(3 - n);
 
 // ---------- the run ----------
+/** The level whose recipe a run is dealt from: a level's own, or the one infinite play's is made like; null for Random and Today's. */
+const recipeLevel = run => (run?.mode === "level" ? run.lv : run?.mode === "infinite" ? run.like : null);
 /** The rounds a run has: twelve, or a level's own. */
-const total = () => (S?.mode === "level" ? LEVELS[S.lv].rounds : ROUNDS);
+const total = () => (recipeLevel(S) != null ? LEVELS[recipeLevel(S)].rounds : ROUNDS);
 /** The lives a run starts with, as coins in the corner. */
-const pips = () => (S?.mode === "level" ? LEVELS[S.lv].lives : LIVES);
+const pips = () => (recipeLevel(S) != null ? LEVELS[recipeLevel(S)].lives : LIVES);
 /** Round S.round of the run in hand, from its seed (and a level's recipe). */
-const roundFor = () => makeRound(S.seed, S.round, 0, S.mode === "level" ? recipeAt(S.lv, S.round) : null);
+const roundFor = () => makeRound(S.seed, S.round, 0, recipeLevel(S) != null ? recipeAt(recipeLevel(S), S.round) : null);
 /** A run of a mode: Random and Today's are twelve rounds (Today's from the day's seed), a level its few rounds (its own seed
  *  the first time it is tried, so the first run is everyone's, then a fresh one each time). */
 function start(mode, lv = null, seed = null) {
-  const level = mode === "level";
+  const level = mode === "level", infinite = mode === "infinite", rs = seed ?? randomSeed(), like = infinite ? Math.max(0, patterns.pick(rs)) : null;
   if (level) { camp.at = lv; camp.played[lv]++; saveCamp(); }
-  S = { v: 3, seed: seed ?? (mode === "daily" ? today() : level && camp.played[lv] === 1 ? seedOf(lv) : randomSeed()), mode, ...(level ? { lv } : {}),
-    round: 1, score: 0, lives: level ? LEVELS[lv].lives : LIVES, right: 0, wrong: 0, passed: 0 };
+  S = { v: 3, seed: seed ?? (mode === "daily" ? today() : level && camp.played[lv] === 1 ? seedOf(lv) : rs), mode, ...(level ? { lv } : {}), ...(infinite ? { like } : {}),
+    round: 1, score: 0, lives: level ? LEVELS[lv].lives : infinite ? LEVELS[like].lives : LIVES, right: 0, wrong: 0, passed: 0 };
   if (mode !== "daily") write(TRACK, level ? "levels" : mode);   // Today's is a button (todayPart), never the mode last chosen
-  history.replaceState(null, "", mode === "daily" ? `#d=${S.seed}` : level ? `#lv=${lv}&s=${S.seed}` : `#s=${S.seed}`);
+  history.replaceState(null, "", mode === "daily" ? `#d=${S.seed}` : level ? `#lv=${lv}&s=${S.seed}` : infinite ? "#" : `#s=${S.seed}`);
   openRound();
 }
 /** A new round: its tally, priced by the round and your record, before the stack comes in. */
@@ -408,7 +415,7 @@ function countRun() {
     }
     return S.counted;
   }
-  return S.mode === "daily" ? bestDaily(S.score) : bestEver(S.score);
+  return S.mode === "daily" ? bestDaily(S.score) : S.mode === "infinite" ? S.score : bestEver(S.score);
 }
 function over() {
   S.phase = "over";
@@ -417,13 +424,13 @@ function over() {
   const body = $("menuBody");
   body.replaceChildren();
   const add = (tag, cls, text) => { const n = node(tag, cls, text); body.appendChild(n); return n; };
-  const level = S.mode === "level", rounds = S.lives > 0 ? total() : S.round;
+  const level = S.mode === "level", infinite = S.mode === "infinite", rounds = S.lives > 0 ? total() : S.round;
   const button = (text, fn, cls = "btn wide") => { const b = add("button", cls, text); b.type = "button"; b.addEventListener("click", () => { $("menuDlg").close(); fn(); }); };
   if (level) add("p", "mf-big mf-stars", stars(best));
   else add("p", "mf-big", money(S.score));
   const stats = add("div", "mf-stats");
   const figures = [[`${rounds}`, S.lives > 0 ? "rounds" : "rounds, out of lives"], [`${S.right}/${S.right + S.wrong}`, `right (${S.passed} passed)`],
-    level ? [money(S.score), `${LEVELS[S.lv].name}`] : [money(best), S.mode === "daily" ? "today's best" : "your best"]];
+    level ? [money(S.score), `${LEVELS[S.lv].name}`] : infinite ? [money(S.score), `like ${LEVELS[S.like].name}`] : [money(best), S.mode === "daily" ? "today's best" : "your best"]];
   for (const [v, label] of figures) { const box = node("div"); box.append(node("b", null, v), node("span", null, label)); stats.appendChild(box); }
   if (level) {
     const next = S.lv + 1 < COUNT && isOpen(camp, S.lv + 1);
@@ -431,6 +438,10 @@ function over() {
     button(best && next ? "Play it again" : best ? "Play again" : "Try again", () => start("level", S.lv), best && next ? "btn wide" : "btn primary wide");
     button("The levels", () => { write(TRACK, "levels"); openMenu(); });
     $("menuDlg").querySelector("h2").textContent = best ? (best === 3 ? "A clean manifest" : "Level passed") : "Out of lives";
+  } else if (infinite) {
+    button("Next run", () => start("infinite"), "btn primary wide");
+    button("The patterns", () => { write(TRACK, "infinite"); track = "infinite"; openMenu(); });
+    $("menuDlg").querySelector("h2").textContent = S.lives > 0 ? "The run's done" : "Out of lives";
   } else {
     button("Again", () => start("random"), "btn primary wide");
     button(S.mode === "daily" ? "A random run" : "Today's run", () => start(S.mode === "daily" ? "random" : "daily"));
@@ -456,7 +467,7 @@ function walkFirst() {
 }
 function drawHud() {
   if (S.mode === "level" && S.lv === 0 && S.round === 1 && S.phase !== "over") walkFirst();   // (a watching frame shows none: walk.js)
-  $("round").textContent = S.mode === "level" ? `Level ${S.lv + 1} · round ${S.round} of ${total()}` : `Round ${S.round} of ${ROUNDS}`;
+  $("round").textContent = S.mode === "level" ? `Level ${S.lv + 1} · round ${S.round} of ${total()}` : S.mode === "infinite" ? `Like ${LEVELS[S.like].name} · round ${S.round} of ${total()}` : `Round ${S.round} of ${ROUNDS}`;
   $("score").textContent = money(S.score);
   $("lives").replaceChildren(...Array.from({ length: pips() }, (_, k) => node("i", `mf-life${k >= S.lives ? " gone" : ""}`)));
 }
@@ -1015,23 +1026,30 @@ function toast(msg, ms = 2600) {
 // what the menu will start: "random" or "levels" (a "daily" kept from before reads as Random). A first visit starts level 1 (Korbi,
 // 20 Dec 2026: "all level games, when first started, start on level 1"); a player with a run or a best from before keeps Random.
 let track = read(TRACK, localStorage.getItem(RUN) || localStorage.getItem(BEST) ? "random" : "levels");
-if (!["random", "levels"].includes(track)) track = "random";
+if (!["random", "levels", "infinite"].includes(track) || (track === "infinite" && !patterns.any)) track = "random";
 /** The levels, three to a row under their chapter: its number, the stars won and its name. A level not open yet is dimmed;
  *  any open one can be played at any time. */
-function levelList() {
+/** The levels, by chapter. In infinite play (`ticks`) a tap on a passed one ticks or unticks it as a pattern, the rest locked. */
+function levelList(ticks = false) {
   const all = node("div", "mf-levels");
   CHAPTERS.forEach((ch, c) => {
     const grid = node("div", "mf-lgrid"), to = CHAPTERS[c + 1]?.from ?? COUNT;
     all.append(node("h3", "mf-chap", ch.name), node("p", "mf-chap-about", ch.about), grid);
     for (let n = ch.from; n < to; n++) {
-      const won = camp.stars[n], open = isOpen(camp, n), b = node("button", won ? "done" : ""), row = node("div", "mf-lrow");
+      const won = camp.stars[n], open = isOpen(camp, n), b = node("button", `${won ? "done" : ""}${ticks && patterns.isTicked(n) ? " ticked" : ""}`), row = node("div", "mf-lrow");
       b.type = "button";
-      b.disabled = !open;
-      if (n === camp.at) b.setAttribute("aria-current", "true");
+      b.disabled = ticks ? won < 1 : !open;
+      if (n === camp.at && !ticks) b.setAttribute("aria-current", "true");
+      if (ticks && won) b.setAttribute("aria-pressed", String(patterns.isTicked(n)));
       b.setAttribute("aria-label", `Level ${n + 1}, ${LEVELS[n].name}${won ? `, ${won} ${won === 1 ? "star" : "stars"}` : ""}${open ? "" : ", not open yet"}`);
       row.append(node("b", null, n + 1), node("span", null, open ? stars(won) : ""));
       b.append(row, node("div", "mf-lname", LEVELS[n].name), node("div", "mf-lsize", `${LEVELS[n].rounds} rounds`));
-      b.addEventListener("click", () => { $("menuDlg").close(); confirmStart("level", n); });
+      b.addEventListener("click", () => {
+        if (!ticks) { $("menuDlg").close(); confirmStart("level", n); return; }
+        const on = patterns.toggle(n);
+        b.classList.toggle("ticked", on);
+        b.setAttribute("aria-pressed", String(on));
+      });
       grid.append(b);
     }
   });
@@ -1044,10 +1062,18 @@ function openMenu() {
   if (T) { tableMenu(body); if (!$("menuDlg").open) $("menuDlg").showModal(); return; }
   const play = part(body, "play"), content = part(body, "content"), about = part(body, "about");
   if (track === "levels") play.append(action(`Level ${camp.at + 1}: ${LEVELS[camp.at].name}`, () => confirmStart("level", camp.at), "primary"));
-  else play.append(action("Start a run", () => confirmStart("random"), "primary"));
+  else play.append(action("Start a run", () => confirmStart(track === "infinite" ? "infinite" : "random"), "primary"));
   play.append(action("The cargo list", showCargo, "link"));
-  content.append(choice("Play", [["random", "Random"], ["levels", "Levels"]], track, v => { track = v; write(TRACK, v); openMenu(); }));
+  content.append(choice("Play", [["random", "Random"], ["levels", "Levels"], ["infinite", "Infinite"]], track, v => {
+    if (v === "infinite" && !patterns.any) { toast("Infinite play opens once a level is passed."); return; }
+    track = v; write(TRACK, v); openMenu();
+  }));
   if (track === "levels") content.append(levelList());
+  else if (track === "infinite") {
+    const n = patterns.ticked().length;
+    content.append(line(n ? `Run after run, each dealt from a new seed like one of the ${n === 1 ? "level" : `${n} levels`} ticked below. Tap a passed level to tick it or untick it.`
+      : "Nothing is ticked, so every level you've passed is a pattern. Tap a passed level to tick it."), levelList(true));
+  }
   else content.append(line("Twelve rounds and three lives; the cargo widens as the rounds go."));
   todayPart(body, { app: "manifest", play: () => confirmStart("daily"), playing: S?.mode === "daily" && S.phase !== "over" });   // confirmStart asks before it leaves a run
   const best = read(BEST, 0), daily = read(DAILY, {})[today()];
@@ -1096,9 +1122,10 @@ window.__manifest = { get state() { return S; }, get round() { return R; }, get 
 
 /** Whether a saved run can be picked up: the shape this version keeps, a mode it knows, a round it has. */
 function usable(run) {
-  if (!run || run.v !== 3 || !["random", "daily", "level"].includes(run.mode) || !Number.isInteger(run.round) || run.round < 1 || !run.phase) return false;
+  if (!run || run.v !== 3 || !["random", "daily", "level", "infinite"].includes(run.mode) || !Number.isInteger(run.round) || run.round < 1 || !run.phase) return false;
   if (run.mode === "level" && !(Number.isInteger(run.lv) && run.lv >= 0 && run.lv < COUNT)) return false;
-  return run.round <= (run.mode === "level" ? LEVELS[run.lv].rounds : ROUNDS) && Number.isFinite(run.seed);
+  if (run.mode === "infinite" && !(Number.isInteger(run.like) && run.like >= 0 && run.like < COUNT)) return false;
+  return run.round <= (recipeLevel(run) != null ? LEVELS[recipeLevel(run)].rounds : ROUNDS) && Number.isFinite(run.seed);
 }
 /** A run begun and not over (a first round untouched is nothing to lose). */
 const begun = run => run && run.phase !== "over" && (run.round > 1 || Object.keys(run.answers || {}).length > 0);

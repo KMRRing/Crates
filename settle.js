@@ -8,7 +8,7 @@
 // (on a hidden ramp) and today's.
 import { startOf, pour, pourOf, won, solve, bestMove, starsFor, topOf, layersOf, keyOf, winsTable } from "./settle-engine.js";
 import { METALS, mouldOf } from "./settle-alloys.js";
-import { LEVELS, CHAPTERS, levelById, chapterOf, playOf, meltOf, MELTS } from "./settle-levels.js";
+import { LEVELS, CHAPTERS, levelById, chapterOf, playOf, meltOf, meltLike, MELTS } from "./settle-levels.js";
 import { createFlat } from "./settle-draw.js";
 import { sound } from "./settle-sound.js";
 import { bindSwitcher, APPS } from "./apps.js";
@@ -20,8 +20,11 @@ import { ramp } from "./ramp.js";
 import { load3d, busy } from "./loading.js";
 import { wants3D } from "./mode3d.js";
 import { walk } from "./walk.js";
+import { createPatterns } from "./campaign.js";
 
 const $ = id => document.getElementById(id);
+// IRUN: infinite play's melt (Korbi, 20 Dec 2026): one made like a won level ticked as a pattern (campaign.js, `settle:patterns`).
+const IRUN = "settle:irun";
 const VER = "settle:ver", MODE = "settle:mode", CAMP = "settle:camp", LRUN = "settle:lrun", RRUN = "settle:rrun", DRUN = "settle:drun", DAILY = "settle:daily", VIEW = "settle:view";
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const write = (k, v) => { if (IN_FRAME) return; try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
@@ -47,6 +50,8 @@ if (!IN_FRAME && read(VER, 0) !== 5) {
 let R = null, L = null;          // the run, and the engine's level of it
 let mode = "levels", day = 0;
 let camp = read(CAMP, {});       // { level id: { stars, moves } }
+const patterns = createPatterns({ game: "settle", store: { read: (k, d, ok = () => true) => { const v = read(k, d); return ok(v) ? v : d; }, write },
+  levels: LEVELS, beaten: k => (camp[LEVELS[k].id]?.stars || 0) >= 1 });
 let picked = -1, hint = null, msg = "", anim = null, stuck = false;
 const starsAll = () => Object.values(camp).reduce((n, d) => n + (d?.stars || 0), 0);
 const isOpen = L0 => { const i = LEVELS.indexOf(L0); return i === 0 || !!camp[LEVELS[i - 1]?.id]?.stars; };
@@ -55,7 +60,7 @@ const rungNow = () => Number(ramp("settle", MELTS.map((_, i) => String(i + 1))))
 
 function save() {
   if (mode === "daily") write(DRUN, { day, run: R });
-  else write(mode === "levels" ? LRUN : RRUN, R);
+  else write(mode === "levels" ? LRUN : mode === "infinite" ? IRUN : RRUN, R);
 }
 function validRun(r) {
   try { if (!r?.lv?.caps || !r.state?.cups) return false; const E = playOf(r.lv); return r.state.cups.length === E.caps.length && r.state.cups.every(c => c.length === E.metals.length) && r.state.cast.length === E.moulds.length; } catch { return false; }
@@ -113,7 +118,12 @@ function playDaily() {
   if (kept?.day === day && validRun(kept.run)) begin(kept.run, "daily");
   else begin(fresh({ ...meltOf("daily", day), name: "Today's melt" }), "daily");
 }
-function resumeOf(m) { const r = read(m === "levels" ? LRUN : RRUN, null); return validRun(r) && !r.won && (m !== "levels" || levelById(r.lv.id)) ? r : null; }
+function resumeOf(m) { const r = read(m === "levels" ? LRUN : m === "infinite" ? IRUN : RRUN, null); return validRun(r) && !r.won && (m !== "levels" || levelById(r.lv.id)) ? r : null; }
+/** Infinite play: a melt like a won level ticked (its moulds and crucibles, a fill and a par of its own). */
+function openInfinite() {
+  const seed = Math.floor(Math.random() * 2 ** 31), L = LEVELS[Math.max(0, patterns.pick(seed))];
+  begin(fresh(meltLike(L, seed)), "infinite");
+}
 const backToLevels = () => { const r = resumeOf("levels"); if (r) begin(r, "levels"); else openLevel(nextUp()); };
 
 // ---------- the moves ----------
@@ -362,7 +372,7 @@ function walkFirst() {
 }
 function render() {
   if (!R) return;
-  const title = mode === "levels" ? `${R.lv.id} · ${R.lv.name}` : mode === "daily" ? "Today's melt" : "Random melt";
+  const title = mode === "levels" ? `${R.lv.id} · ${R.lv.name}` : mode === "daily" ? "Today's melt" : mode === "infinite" ? `Infinite · like ${R.lv.name}` : "Random melt";
   $("stripA").textContent = title;
   $("stripB").textContent = `Pours ${R.moves} · par ${R.lv.par}`;
   const ch = chapterOf(R.lv);
@@ -378,8 +388,8 @@ function render() {
     const stars = starsFor(R.lv.par, R.moves);
     $("verdict").textContent = `${R.moves === R.lv.par ? "At par" : R.moves < R.lv.par ? "Under par" : `${plural(R.moves - R.lv.par, "pour")} over par`}: ${plural(R.moves, "pour")}. ${"★".repeat(stars)}${"☆".repeat(3 - stars)}`;
     const next = mode === "levels" ? LEVELS[LEVELS.indexOf(levelById(R.lv.id)) + 1] : null;
-    $("nextBtn").hidden = mode === "daily" ? false : mode === "random" ? false : !next;
-    $("nextBtn").textContent = mode === "levels" ? "Next level" : mode === "random" ? "New melt" : "Back to the levels";
+    $("nextBtn").hidden = mode === "daily" ? false : mode === "random" || mode === "infinite" ? false : !next;
+    $("nextBtn").textContent = mode === "levels" ? "Next level" : mode === "random" || mode === "infinite" ? "New melt" : "Back to the levels";
     $("againBtn").textContent = mode === "levels" ? "Play it again" : "Play it again";
   }
   wake();
@@ -411,18 +421,25 @@ function up(e) {
 }
 
 // ---------- the menu ----------
-function levelGrid(C) {
+/** A chapter's levels. With `ticks` (infinite play's picker) a tap on a won one ticks or unticks it as a pattern, the rest locked. */
+function levelGrid(C, ticks = false) {
   const grid = document.createElement("div");
   grid.className = "st-levels";
   for (const lv of LEVELS.filter(x => x.ch === C.id)) {
-    const b = document.createElement("button"), n = camp[lv.id]?.stars || 0, open = isOpen(lv);
+    const b = document.createElement("button"), n = camp[lv.id]?.stars || 0, open = isOpen(lv), k = LEVELS.indexOf(lv);
     b.type = "button";
-    b.className = `st-lv${mode === "levels" && R?.lv.id === lv.id ? " now" : ""}`;
-    b.disabled = !open;
+    b.className = `st-lv${mode === "levels" && R?.lv.id === lv.id && !ticks ? " now" : ""}${ticks && patterns.isTicked(k) ? " ticked" : ""}`;
+    b.disabled = ticks ? n < 1 : !open;
+    if (ticks && n) b.setAttribute("aria-pressed", String(patterns.isTicked(k)));
     b.innerHTML = "<b></b><span></span><i></i>";
     b.querySelector("b").textContent = lv.id; b.querySelector("span").textContent = lv.name; b.querySelector("i").textContent = `${"★".repeat(n)}${"☆".repeat(3 - n)}`;
     b.setAttribute("aria-label", `Level ${lv.id}, ${lv.name}${open ? `, ${n} of 3 stars` : ", locked: win the one before"}`);
-    b.addEventListener("click", () => { $("menuDlg").close(); openLevel(lv); });
+    b.addEventListener("click", () => {
+      if (!ticks) { $("menuDlg").close(); openLevel(lv); return; }
+      const on = patterns.toggle(k);
+      b.classList.toggle("ticked", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
     grid.append(b);
   }
   return grid;
@@ -434,6 +451,7 @@ function openMenu() {
   const play = part(body, "play");
   if (mode === "levels") play.append(action(`Restart ${R.lv.id}`, () => { $("menuDlg").close(); openLevel(levelById(R.lv.id)); }, "primary"));
   else if (mode === "random") play.append(action("New random melt", () => { $("menuDlg").close(); openRandom(); }, "primary"));
+  else if (mode === "infinite") play.append(action("New melt", () => { $("menuDlg").close(); openInfinite(); }, "primary"), action("Back to the levels", () => { $("menuDlg").close(); backToLevels(); }, "link"));
   else play.append(action("Back to the levels", () => { $("menuDlg").close(); backToLevels(); }, "link"));
   const content = part(body, "content");
   const got = read(DAILY, {})[today()];
@@ -443,13 +461,19 @@ function openMenu() {
     back: mode === "daily" ? { text: "Back to the levels", fn: () => { $("menuDlg").close(); backToLevels(); } } : null,
   });
   if (mode !== "random") content.append(action("Random melt", () => { $("menuDlg").close(); const r = resumeOf("random"); if (r) begin(r, "random"); else openRandom(); }, "link"));
+  if (mode !== "infinite" && patterns.any) content.append(action("Infinite play", () => { $("menuDlg").close(); const r = resumeOf("infinite"); if (r) begin(r, "infinite"); else openInfinite(); }, "link"));
+  if (mode === "infinite") {
+    const n = patterns.ticked().length;
+    content.append(line(n ? `A new melt every time, made like one of the ${plural(n, "level")} ticked below: its moulds and crucibles, a fill and a par of its own. Tap a won level to tick it or untick it.`
+      : "Nothing is ticked, so every level you've won is a pattern. Tap a won level to tick it."));
+  }
   for (const C of CHAPTERS) {
     const h = document.createElement("p");
     h.className = "st-tier";
     h.innerHTML = "<span></span> <small></small>";
     h.firstChild.textContent = `${C.id} · ${C.name}`;
     h.lastChild.textContent = C.idea;
-    content.append(h, levelGrid(C));
+    content.append(h, levelGrid(C, mode === "infinite"));
   }
   const settings = part(body, "settings");
   if (!IN_FRAME) settings.append(choice("View", [["3d", "3D"], ["flat", "2D"]], viewKind === "3d" ? "3d" : "flat", v => { write(VIEW, v); setView(v === "3d" ? "3d" : "flat").then(openMenu); }));
@@ -475,6 +499,7 @@ $("againBtn").addEventListener("click", () => begin(fresh(R.lv), mode));
 $("nextBtn").addEventListener("click", () => {
   if (mode === "levels") { const next = LEVELS[LEVELS.indexOf(levelById(R.lv.id)) + 1]; if (next) openLevel(next); }
   else if (mode === "random") openRandom();
+  else if (mode === "infinite") openInfinite();
   else backToLevels();
 });
 new ResizeObserver(() => { view?.resize(); wake(); }).observe($("foundry"));
@@ -486,5 +511,6 @@ window.__settle = { get run() { return R; }, get level() { return L; }, get mode
 setView(!IN_FRAME && wants3d() ? "3d" : "flat");
 const lastMode = read(MODE, "levels");
 if (lastMode === "random" && resumeOf("random")) begin(resumeOf("random"), "random");
+else if (lastMode === "infinite" && resumeOf("infinite")) begin(resumeOf("infinite"), "infinite");
 else backToLevels();
 if (!IN_FRAME && arrivedForToday() && !read(DAILY, {})[today()]) playDaily();

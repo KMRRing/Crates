@@ -261,3 +261,8 @@ html[data-theme="office"] .mf-view { border-radius: 14px; }
 .mf-view:has(canvas.scene)::before, .mf-view:has(canvas.scene)::after { display: none; }
 .mf-view canvas.scene { width: min(100cqw, calc(100cqh * var(--aspect, 1.3))); -webkit-mask-image: none; mask-image: none; }
 @media (orientation: landscape) and (min-width: 700px) { .mf-view canvas.scene { width: min(100cqw, calc(100cqh * var(--aspect, 1.3))); } }
+/* infinite play: a passed level ticked (or not) as a pattern */
+.mf-lgrid button[aria-pressed] { position: relative; }
+.mf-lgrid button[aria-pressed]::after { content: ""; position: absolute; z-index: 2; top: .3rem; right: .3rem; width: .85rem; height: .85rem; box-sizing: border-box; border: 1.5px solid var(--brass); border-radius: 2px; background: var(--sheet); }
+.mf-lgrid button.ticked::after { content: "✓"; display: grid; place-items: center; font-size: .62rem; line-height: 1; color: var(--sheet); background: var(--brass); }
+.mf-lgrid button[aria-pressed="false"] { opacity: .62; }

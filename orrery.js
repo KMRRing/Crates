@@ -22,10 +22,12 @@ import { sound } from "./orrery-sound.js";
 import { scale } from "./wide.js";
 import { bindSwitcher, APPS } from "./apps.js";
 import "./pwa.js";
-import { part, action, line, toggle, choice, onPause, volume } from "./menu.js";
+import { part, action, line, toggle, choice, ticks, onPause, volume } from "./menu.js";
 import { roundOver } from "./random.js";
 import { IN_FRAME } from "./suite.js";                      // a partner watching's frame: it draws a copy, runs no clock and writes nothing
 import { walk } from "./walk.js";
+import { notice } from "./sure.js";
+import { createPatterns } from "./campaign.js";
 
 const $ = id => document.getElementById(id);
 const SVG = "http://www.w3.org/2000/svg";
@@ -33,6 +35,9 @@ const RUN = "orrery:run", BEST = "orrery:best", SEEN = "orrery:seen", VIEW = "or
 // the levels (orrery-levels.js), beside today's game, which is kept exactly as it plays (Korbi, 24 November 2026): the mode
 // on the screen, the level in play (its game kept apart), and the levels met
 const MODE = "orrery:mode", LEVEL_RUN = "orrery:run:levels", LEVEL = "orrery:level", MET = "orrery:levels";
+// Infinite play (Korbi, 20 Dec 2026): game after game, each a met level's rules and goal, dealt anew; the levels played are those ticked
+// (campaign.js, `orrery:patterns`). Its game is kept apart, as `orrery:run:infinite`.
+const INF_RUN = "orrery:run:infinite";
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
 const fmt = n => n.toLocaleString("en-GB");
@@ -52,8 +57,12 @@ let savedAt = 0;
 let frozen = false;      // for tests: the clock held while a picture is taken
 // A first visit opens on level 1 (Korbi, 20 Dec 2026: "all level games, when first started, start on level 1"); a game of the
 // orrery kept from before plays on.
-let mode = read(MODE, localStorage.getItem(RUN) ? "orrery" : "levels") === "levels" ? "levels" : "orrery";
+let mode = (m => (["levels", "infinite"].includes(m) ? m : "orrery"))(read(MODE, localStorage.getItem(RUN) ? "orrery" : "levels"));
 const met = () => read(MET, {}) || {};
+const patterns = createPatterns({ game: "orrery", store: { read: (k, d, ok = () => true) => { const v = read(k, d); return ok(v) ? v : d; }, write }, levels: LEVELS, beaten: i => !!met()[LEVELS[i].id] });
+if (mode === "infinite" && !patterns.any) mode = "levels";
+/** The kept game of a mode. */
+const runKey = m => (m === "levels" ? LEVEL_RUN : m === "infinite" ? INF_RUN : RUN);
 /** The levels open: every one met, and the first not yet met. */
 const openTo = () => { const m = met(), k = LEVELS.findIndex(L => !m[L.id]); return k < 0 ? LEVELS.length - 1 : k; };
 const levelNow = () => { const id = read(LEVEL, null), k = LEVELS.findIndex(L => L.id === id); return LEVELS[k >= 0 && k <= openTo() ? k : openTo()]; };
@@ -121,11 +130,11 @@ function curl(n, cw, x = 0, y = 0, k = 1) {
   return { arc, heads };
 }
 
-function save() { if (IN_FRAME) return; write(S.goal ? LEVEL_RUN : RUN, copy(S)); savedAt = performance.now(); }
+function save() { if (IN_FRAME) return; write(S.goal ? runKey(mode === "infinite" ? "infinite" : "levels") : RUN, copy(S)); savedAt = performance.now(); }
 function newRun() {
   swipes.clear();
-  const L = mode === "levels" ? levelNow() : null;
-  S = L ? newGame(Math.floor(Math.random() * 2 ** 31), L.tempo, L) : newGame(Math.floor(Math.random() * 2 ** 31), read(TEMPO, FIRST_TEMPO));      // (the engine takes a tempo of 1 to 20 and nothing else)
+  const seed = Math.floor(Math.random() * 2 ** 31), L = mode === "levels" ? levelNow() : mode === "infinite" ? LEVELS[Math.max(0, patterns.pick(seed))] : null;
+  S = L ? newGame(seed, L.tempo, L) : newGame(Math.floor(Math.random() * 2 ** 31), read(TEMPO, FIRST_TEMPO));      // (the engine takes a tempo of 1 to 20 and nothing else)
   running = false;
   choose(-1);
   save();
@@ -517,21 +526,26 @@ addEventListener("pagehide", () => { if (!IN_FRAME) save(); });
 function openMenu() {
   const body = $("menuBody");
   body.replaceChildren();
-  part(body, "play").append(action(mode === "levels" ? "Restart this level" : "New game", newRun, "primary"));
+  part(body, "play").append(action(mode === "levels" ? "Restart this level" : mode === "infinite" ? "Next game" : "New game", newRun, "primary"));
   const content = part(body, "content");
-  content.append(choice("Game", [["orrery", "The orrery"], ["levels", "Levels"]], mode, v => {
+  content.append(choice("Game", [["orrery", "The orrery"], ["levels", "Levels"], ["infinite", "Infinite"]], mode, v => {
     if (v === mode) return;
+    if (v === "infinite" && !patterns.any) { notice("Infinite play opens once a level is met."); return; }
     save();
     mode = v;
     write(MODE, v);
-    const kept = read(v === "levels" ? LEVEL_RUN : RUN, null);
-    if (valid(kept) && !!kept.goal === (v === "levels") && !kept.over) { S = kept; swipes.clear(); running = false; choose(-1); redrawOver(); drawTempo(); } else newRun();
+    const kept = read(runKey(v), null);
+    if (valid(kept) && !!kept.goal === (v !== "orrery") && !kept.over) { S = kept; swipes.clear(); running = false; choose(-1); redrawOver(); drawTempo(); } else newRun();
     openMenu();
   }));
   if (mode === "levels") {
     const open = openTo(), m = met(), L = levelOf(S) || levelNow();
     content.append(choice("Level", LEVELS.filter((x, i) => i <= open).map((x, i) => [x.id, `${i + 1}${m[x.id] ? " ✓" : ""}`]), L.id, v => { write(LEVEL, v); newRun(); openMenu(); }),
       line(`${LEVELS.indexOf(L) + 1}. ${L.name}: ${goalText({ goal: L.goal })} before the orrery fills. Levels met: ${Object.keys(m).length} of ${LEVELS.length}.`));
+  } else if (mode === "infinite") {
+    const m = met(), won = LEVELS.map((x, i) => i).filter(i => m[LEVELS[i].id]), L = levelOf(S);
+    content.append(ticks("Levels to play", won.map(i => [i, String(i + 1)]), patterns.ticked(), now => { for (const i of won) if (now.includes(i) !== patterns.isTicked(i)) patterns.toggle(i); }),
+      line(`Game after game, each a level you've met (one of those ticked; all of them if none is), dealt anew.${L ? ` Now: ${LEVELS.indexOf(L) + 1}. ${L.name}, ${goalText({ goal: L.goal })}.` : ""}`));
   } else content.append(line("Levels bring in the orrery's rules one at a time, two colours first; The orrery is the whole game, for the score."));
   const settings = part(body, "settings");
   settings.append(volume(v => { if (v) sound.play("land", { ring: 2 }); }));
@@ -574,8 +588,8 @@ window.__orrery = {
 };
 
 best = read(BEST, 0);
-S = read(mode === "levels" ? LEVEL_RUN : RUN, null);
-if (!valid(S) || !!S.goal !== (mode === "levels") || (S.goal && !levelOf(S))) newRun();
+S = read(runKey(mode), null);
+if (!valid(S) || !!S.goal !== (mode !== "orrery") || (S.goal && !levelOf(S))) newRun();
 else { redrawOver(); drawTempo(); }
 { const c = read(CHOSEN, null); if (c && Number.isInteger(c.ring) && c.ring >= 0 && c.ring < S.rings.length && !S.over) choose(c.ring); else choose(-1); }
 requestAnimationFrame(tick);
