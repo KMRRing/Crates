@@ -17,11 +17,10 @@
 //             each has its answer, needs its chapter's twist and grades it) and frozen as data, never tuned by hand; the same
 //             for everyone; a one-line rule a chapter, no tutorial pages; stars for the score (one solved, two within twice the
 //             par, three within it). A level's id is its identity: stars are kept by it, so levels can be added.
-//   Endless   after the campaign, instead of a random puzzle: one sequence, numbered, the same for everyone, made by the same
-//             script in batches and frozen as data (never seeds: a change to a generator would change every player's level), only
-//             ever added to. Each of its levels needs a chapter; the first that needs one waits until that chapter's capstone is
-//             beaten. After a gate the levels lean on the new twist, then mix it with the older ones; difficulty rises to a
-//             plateau, not forever; every 25th is a harder milestone.
+//   Infinite  (Korbi, 20 Dec 2026, in place of Endless's one numbered sequence) once a level is beaten: random levels made like
+//             the beaten ones the player ticks in the same level picker (createPatterns below; what "like" means is each game's:
+//             Jam a plate of the level's makings laid anew, the logic puzzles a puzzle of its kind, Topple its table dealt anew...).
+//             Kept apart from the levels: it records no stars. The Endless below stays for a game that keeps one.
 //   Modes     three to ten long runs, each with a quirk of its own and its own best: Topple, Orrery, Ingot, Loose cargo,
 //             Conjunction, Mines. No Endless (a run is one); the daily is a seeded run of the day's mode.
 //   Drills    levels that are skills, passed by a mark: Speed maths, Spot. Endless is a mixed drill at the highest one passed.
