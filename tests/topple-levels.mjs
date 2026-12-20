@@ -1,11 +1,11 @@
-// Topple's levels (topple-levels.js) and what they ask of the engine (topple-engine.js): the fourteen tables and their
+// Topple's levels (topple-levels.js) and what they ask of the engine (topple-engine.js): the nine tables and their
 // goals, stones and water where nothing is laid, gilded hexagons that double a knock, the bell, the pieces a level deals
 // (bridges, twins, balls, heavy dominoes and gates), the stars a score is worth, the pace of a level's knocks, Classic
 // untouched, and whole games of every level played out by simple players (tests/topple-players.js), which also say how
 // far each goal is from what they reach. The rules of the newer pieces (heavy, gates, springs, floors...) are in
 // tests/topple-rules.mjs. `node tests/topple-levels.mjs measure` plays more games per level and prints what the README's
 // numbers come from: `measure careful,corner games=24 levels=4,5`.
-import { LEVELS, SCENES, FLOOR, ROCK, WATER, VOID, STARS, FREE, DEALS, levelRules, starsAt, numberOf, custom, SIZE } from "../topple-levels.js";
+import { LEVELS, SCENES, FLOOR, ROCK, WATER, VOID, STARS, FREE, DEALS, levelRules, starsAt, numberOf, custom, lodge, SIZE } from "../topple-levels.js";
 import { CELLS, AXES, PIECES, PACE, at, rulesOf, newGame, moves, nbr, lay, turn, knock, cover, coverFor, colourAt, fitsAnywhere, chain, chains, group, knockOn, rate, untilKnock, BALL, RAINBOW, HEAVY } from "../topple-engine.js";
 import { PLAYERS, play, turnAll } from "./topple-players.js";
 import { REACHED } from "./topple-reached.js";
@@ -13,6 +13,8 @@ import { REACHED } from "./topple-reached.js";
 let bad = 0;
 const check = (ok, what) => { console.log(`${ok ? "ok  " : "FAIL"} ${what}`); if (!ok) bad++; };
 const hex = (q, r) => at(q, r);
+/** A level's number (0 on) by its name, so a check outlives levels coming and going. */
+const named = name => { const k = LEVELS.findIndex(l => l.name === name); if (k < 0) throw new Error(`no level ${name}`); return k; };
 const MEASURE = process.argv.includes("measure"), ARG = k => process.argv.find(x => x.startsWith(`${k}=`))?.slice(k.length + 1);
 /** A table by hand: dominoes as [q, r, colour, axis]. */
 function table(...marks) {
@@ -26,7 +28,7 @@ const piece = (p, colour = 0) => ({ piece: p, colour });
 
 // ---------- the levels ----------
 {
-  check(LEVELS.length === 14 && new Set(LEVELS.map(l => l.name)).size === 14 && LEVELS.every(l => l.about.length > 20), "fourteen levels, each with its own name and a line on what it adds");
+  check(LEVELS.length === 9 && new Set(LEVELS.map(l => l.name)).size === 9 && LEVELS.every(l => l.about.length > 20), "nine levels (Korbi, 20 Dec 2026: \"9 topple levels is enough\"), each with its own name and a line on what it adds");
   const goals = LEVELS.map(l => l.goal);
   check(goals[0] === 14000 && goals.every(g => g >= 10000 && g % 100 === 0), `level 1's goal is 14000 (20,000 on four colours, see the README), every goal a whole hundred and none under 10000 (${goals.join(", ")}); each but the first is about 1.35 times what the two bots score on average there, and a game on record reaches it, below`);
   const stars = LEVELS.map((_, k) => levelRules(k).stars);
@@ -70,7 +72,8 @@ const piece = (p, colour = 0) => ({ piece: p, colour });
   check(cover(e, "0,0;1,0;2,0", -1, 0, L) === null && cover(e, "0,0;1,0;2,0", 0, 1, L)?.length === 3 && !fitsAnywhere(e, "0,0;1,0;2,0;3,0;4,0", custom({ map: { rock: CELLS.filter(([q, r]) => q === 0) } })), "so a piece fits only whole on floor, and a wall of stones across the table stops a long piece");
   check(cover(e, "0,0", 0, 0) !== null && cover(e, "0,0", 0, 0, FREE) !== null, "Classic's table has no stones");
   let onFloor = true;
-  for (let s = 0; s < 200; s++) { const g = newGame(s, 1); if (g.bell < 0 || levelRules(1).terrain[g.bell] !== FLOOR) onFloor = false; }
+  const stony = LEVELS.findIndex((_, k) => levelRules(k).terrain.includes(ROCK));
+  for (let s = 0; s < 200; s++) { const g = newGame(s, stony); if (g.bell < 0 || levelRules(stony).terrain[g.bell] !== FLOOR) onFloor = false; }
   const noBell = custom({ bell: false });
   check(onFloor, "the bell hangs on a hexagon of floor, never a stone");
   check(noBell.bell === false && custom({}).bell === true, "a level may have no bell");
@@ -88,10 +91,10 @@ const piece = (p, colour = 0) => ({ piece: p, colour });
   check(knockOn(row.cells, row.ax, hex(-2, 0), 0, hex(0, 0), G).gain === 820 && knockOn(row.cells, row.ax, hex(-2, 0), 0, hex(0, 0), G).rings, "and the bell's 500 comes on top of it, not doubled: 820");
   check(knockOn(row.cells, row.ax, hex(0, 0), 6, -1, G).gain === 90 && !knockOn(row.cells, row.ax, hex(0, 0), 6, -1, G).gilded && knockOn(row.cells, row.ax, hex(-1, 0), 0, -1, G).gilded, "only if a domino on it falls: pushed the other way, or from short of it, it doesn't");
   check(!knockOn(table([0, 0, 0, 0]).cells, table([0, 0, 0, 0]).ax, hex(0, 0), 0, -1, G).gilded, "an empty gilded hexagon is nothing");
-  // in a game: level 4 has gilded hexagons; a knock reports it and scores it
-  const ru = levelRules(3), where = ru.gilded.findIndex(Boolean);
+  // in a game: the Gilded cross has gilded hexagons; a knock reports it and scores it
+  const gc = named("Gilded cross"), ru = levelRules(gc), where = ru.gilded.findIndex(Boolean);
   const [q, r] = CELLS[where];
-  const g = Object.assign(newGame(3, 3), { due: true, bell: -1, ...table([q, r, 0, 0]), mod: undefined });
+  const g = Object.assign(newGame(3, gc), { due: true, bell: -1, ...table([q, r, 0, 0]), mod: undefined });
   const done = knock(g, where, 0);
   check(done.gilded && done.gain === 20 && done.state.score === 20, "in a game of the level the knock says it was gilded, and scores it");
 }
@@ -107,12 +110,14 @@ const piece = (p, colour = 0) => ({ piece: p, colour });
   const across = table([-1, 1, 0, 0], [0, 1, 0, 0], [1, 1, 0, 0]);
   const Br = custom({ map: { water: [[0, 1]] } });
   check(fell(across, -1, 1, 0, Br) === these([-1, 1], [0, 1], [1, 1]), "a fall runs over a domino standing on a bridge, as over any");
-  // what is dealt: Two courts (8) has bridges, Fenland (9) has both
+  // what is dealt, on tables made up for it (no level has bridges or twins since the cut to nine, 20 Dec 2026: the engine keeps them)
+  const bridgy = lodge(custom({ colours: [0, 1, 2, 5, 6, 7], bridges: 0.18, map: { water: CELLS.filter(([q, r]) => q === 0 && r !== 0) } }));
+  const twinny = lodge(custom({ colours: [0, 1, 2, 5, 6, 7], bridges: 0.18, twins: 0.18 }));
   const deal = (k, f) => { let n = 0, total = 0; for (let sd = 0; sd < 600; sd++) for (const h of newGame(sd, k).hand) { total++; if (f(h)) n++; } return n / total; };
-  const bridgeShare = deal(7, h => h.bridge), twinShare = deal(8, h => h.colours);
-  check(Math.abs(bridgeShare - levelRules(7).bridges * 0.88) < 0.04 && Math.abs(twinShare - levelRules(8).twins * 0.88) < 0.04, `about one piece in six is a bridge on Two courts (${bridgeShare.toFixed(2)}), and one in six a twin on Fenland (${twinShare.toFixed(2)})`);
+  const bridgeShare = deal(bridgy, h => h.bridge), twinShare = deal(twinny, h => h.colours);
+  check(Math.abs(bridgeShare - levelRules(bridgy).bridges * 0.88) < 0.04 && Math.abs(twinShare - levelRules(twinny).twins * 0.88) < 0.04, `about one piece in six is a bridge (${bridgeShare.toFixed(2)}), and one in six a twin (${twinShare.toFixed(2)}), where a table deals them`);
   let shaped = true, differ = true, apart = true;
-  for (const k of [7, 8, 13]) for (let sd = 0; sd < 300; sd++) for (const h of newGame(sd, k).hand) {
+  for (const k of [bridgy, twinny, named("Grand table")]) for (let sd = 0; sd < 300; sd++) for (const h of newGame(sd, k).hand) {
     const c = PIECES[h.piece].cells;
     if (h.bridge && (c.length < 2 || c.length > 3 || h.colours || h.mod)) shaped = false;
     if (h.colours && (c.length !== 2 || h.colours[0] === h.colours[1] || h.colours[0] !== h.colour || h.bridge || h.mod)) differ = false;
@@ -146,7 +151,7 @@ const piece = (p, colour = 0) => ({ piece: p, colour });
 {
   const withBalls = LEVELS.map((_, k) => levelRules(k).balls);
   const ballLevels = withBalls.flatMap((b, k) => (b ? [k] : []));
-  check(ballLevels.join() === "10,13" && ballLevels.every(k => withBalls[k] >= 2 && withBalls[k] <= 3) && FREE.balls === 0 && custom({}).balls === 0 && !custom({ balls: 2 }).plain, `only The cup and the Grand table have balls (${ballLevels.map(k => withBalls[k]).join(", ")}), and a level with them is not plain`);
+  check(ballLevels.join() === [named("The cup"), named("Grand table")].join() && ballLevels.every(k => withBalls[k] >= 2 && withBalls[k] <= 3) && FREE.balls === 0 && custom({}).balls === 0 && !custom({ balls: 2 }).plain, `only The cup and the Grand table have balls (${ballLevels.map(k => withBalls[k]).join(", ")}), and a level with them is not plain`);
   // every deal puts them on empty floor, away from the bell, and the game keeps them to the number
   let ok = true;
   for (const k of ballLevels) for (let n = 0; n < 40; n++) {
@@ -168,13 +173,13 @@ const piece = (p, colour = 0) => ({ piece: p, colour });
   check(c.state.stars === 3, "and never go back");
   check(knock(Object.assign(newGame(4), { due: true, bell: -1, cells: t.cells.slice(), ax: t.ax.slice() }), hex(-2, 0), 0).state.stars === undefined, "a Classic game has none");
   // each level's pace
-  const slow = levelRules(5), classic = levelRules(0);
+  const gentle = named("Archipelago"), slow = levelRules(gentle), classic = levelRules(0);
   const untilAt = (n, sets) => untilKnock(Object.assign(newGame(1, n), { sets, credit: 0 }));
-  check(slow.pace && classic.pace === null && untilAt(5, 50) <= untilAt(0, 50) + 1 && slow.pace.end > PACE.end, "a level may give its knocks a pace of its own, a gentler one on the harder tables");
+  check(slow.pace && classic.pace === null && untilAt(gentle, 50) <= untilAt(0, 50) + 1 && slow.pace.end > PACE.end, "a level may give its knocks a pace of its own, a gentler one on the harder tables");
   check(rate(10, slow.pace) === 1 && rate(100, slow.pace) === slow.pace.end && rate(50, slow.pace) < 1 && rate(50, slow.pace) > slow.pace.end, "which tapers like the game's own, from its own hand to its own rate");
   const was = { ...PACE };
   PACE.from = 5; PACE.to = 10; PACE.end = 0.5;
-  check(untilAt(0, 20) === 2 && untilAt(5, 20) === 1, "Classic follows the game's PACE as it stands; a level's own doesn't move with it");
+  check(untilAt(0, 20) === 2 && untilAt(gentle, 20) === 1, "Classic follows the game's PACE as it stands; a level's own doesn't move with it");
   Object.assign(PACE, was);
 }
 
@@ -252,4 +257,4 @@ const piece = (p, colour = 0) => ({ piece: p, colour });
 }
 
 if (bad) { console.log(`${bad} problems`); process.exitCode = 1; }
-else console.log("topple levels: fourteen maps and goals, stones and water, gilded hexagons, bridges and twins, scenes, balls, stars and pace, no soft locks, whole games of every level");
+else console.log("topple levels: nine maps and goals, stones and water, gilded hexagons, bridges and twins, scenes, balls, stars and pace, no soft locks, whole games of every level");

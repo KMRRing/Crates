@@ -12,7 +12,7 @@
 // `node tests/topple.mjs measure careful,bell pace=12,48,0.6 games=40`.
 import { PLAYERS, play } from "./topple-players.js";
 import { R, CELLS, SIZE, DIRS, HAND, PIECES, PACE, VERSION, AXES, WAYS, axesOfCoords, axesOf, rate, untilKnock, newGame, at, next, dirTo, cover, fitsAnywhere, chain, group, chains, stepsOf, longest, knockOn, worth, lay, knock, skip, canSkip, turn, moves, pushes, hitBy, offBy, knocks, senseOf, through, isLine, migrate, BALL, MAXM, cascade, rollOf, BELL } from "../topple-engine.js";
-import { custom, levelRules, WATER, ROCK } from "../topple-levels.js";
+import { LEVELS, custom, levelRules, WATER, ROCK } from "../topple-levels.js";
 
 let bad = 0;
 const check = (ok, what) => { console.log(`${ok ? "ok  " : "FAIL"} ${what}`); if (!ok) bad++; };
@@ -425,19 +425,19 @@ const game = (t, hand = [piece(SINGLE), piece(SINGLE), piece(SINGLE)], extra = {
   check(done.state.cells[hex(0, 0)] === -1 && done.state.cells[hex(3, 0)] === BALL && done.rolls.length === 1 && done.state.score === k.gain && done.state.cells.filter(v => v === BALL).length === 1 && done.state.cells.every((v, i) => (v >= 0) === (done.state.ax[i] >= 0)), "a knock lifts the ball and sets it down where it stops, and the domino cells and axes still agree");
   check(g.cells[hex(0, 0)] === BALL, "and leaves the game it was given alone");
   // on the level's table: the number of balls is kept, and where they stand is a draw from the seed
-  const lv = custom({ balls: 3 }).balls === 3 && levelRules(10).balls === 3;
-  const a = newGame(7, 10), b = newGame(7, 10), balls = s => s.cells.flatMap((v, i) => (v === BALL ? [i] : []));
-  check(lv && balls(a).length === 3 && balls(a).join() === balls(b).join() && balls(newGame(8, 10)).join() !== balls(a).join() && balls(a).every(i => !levelRules(10).terrain[i] && i !== a.bell), "a level with balls deals them on empty floor, the same from a seed");
+  const cupLevel = LEVELS.findIndex(l => l.name === "The cup"), lv = custom({ balls: 3 }).balls === 3 && levelRules(cupLevel).balls === 3;
+  const a = newGame(7, cupLevel), b = newGame(7, cupLevel), balls = s => s.cells.flatMap((v, i) => (v === BALL ? [i] : []));
+  check(lv && balls(a).length === 3 && balls(a).join() === balls(b).join() && balls(newGame(8, cupLevel)).join() !== balls(a).join() && balls(a).every(i => !levelRules(cupLevel).terrain[i] && i !== a.bell), "a level with balls deals them on empty floor, the same from a seed");
   check(balls(newGame(7, 0)).length === 0 && JSON.stringify(newGame(7, 0)) === JSON.stringify(newGame(7, 0)), "and one without deals none, and its deal is as it was");
   check(JSON.stringify(JSON.parse(JSON.stringify(a))) === JSON.stringify(a), "a game with balls keeps through JSON");
   // a ball lost is put back
-  const L = levelRules(13), water = CELLS.flatMap((_, i) => (L.terrain[i] === WATER ? [i] : []));
+  const grand = LEVELS.findIndex(l => l.name === "Grand table"), L = levelRules(grand), water = CELLS.flatMap((_, i) => (L.terrain[i] === WATER ? [i] : []));
   let found = null;
   for (const wi of water) for (let dd = 0; dd < 6 && !found; dd++) {
     const n = next(wi, (dd + 3) % 6), p = n >= 0 ? next(n, (dd + 3) % 6) : -1;
     if (p >= 0 && !L.terrain[n] && !L.terrain[p] && L.height[n] === L.height[wi] && L.height[p] === L.height[n]) found = { p, n, dir: dd };
   }
-  const base = newGame(3, 13);
+  const base = newGame(3, grand);
   base.cells.fill(-1); base.ax.fill(-1);
   base.cells[found.n] = BALL; base.cells[found.p] = 0; base.ax[found.p] = (2 * found.dir) % AXES; base.due = true; base.bell = -1;
   const lost = knock(base, found.p, 2 * found.dir);

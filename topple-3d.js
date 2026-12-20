@@ -1166,6 +1166,15 @@ export function createTable(host) {
   /** The lean at which a domino on hexagon `by` reaches the one on `cell`: the next one's, or a spring's far reach, nearly flat. */
   const contactAngle = (by, cell) => CONTACT + (FAR_CONTACT - CONTACT) * clamp01((Math.hypot(MID[by][0] - MID[cell][0], MID[by][1] - MID[cell][1]) - 1.1) / 0.6);
   const LINGER = 0.42, SINK = 0.26;
+  // Korbi, 20 Dec 2026: on the tables with floors "the animations didn't always make sense". A fall that leaves a floor now goes
+  // over the brink and drops onto the domino below, which falls as it is struck; a stair or a pair of portals sends a glow from
+  // the domino that fell on one to the other, which falls as it arrives; a spring throws its domino the hexagon further on; and a
+  // domino on a faint floor shows whole once it begins to fall, so the knock can be followed from floor to floor.
+  const GRAV = 26, OVER_SLIDE = 0.16;                                      // a drop off a floor: gravity (table units a second squared), the slide off the brink
+  const linkRun = (a, b) => 0.14 + 0.05 * Math.hypot(MID[a][0] - MID[b][0], MID[a][1] - MID[b][1], base[a] - base[b]);
+  const pulses = new THREE.Group(), pulseGeo = new THREE.SphereGeometry(0.13, 14, 10);
+  const pulseMat = new THREE.MeshBasicMaterial({ color: "#ffe39a", transparent: true, opacity: 0.95, depthWrite: false });
+  table.add(pulses);
   let falling = null;
   function cancelFall() { if (falling) { const f = falling; falling = null; f.stop(); f.resolve(); } }
   /**
@@ -1237,7 +1246,7 @@ export function createTable(host) {
     const mine = ++fallId;
     if (rules.layers > 1) setFade(FADE_KNOCK);
     return new Promise(resolve => {
-      const start = clock() + 30, T = new Map(), plan = [], events = [], rollPlan = [], timed = new Map();
+      const start = clock() + 30, T = new Map(), plan = [], events = [], rollPlan = [], timed = new Map(), pulseRuns = [];
       const knockedBy = new Map(rolls.filter(r => r.hit >= 0).map(r => [r.hit, r])), metBy = new Map(rolls.filter(r => r.meets >= 0).map(r => [r.meets, r]));
       // each domino and ball is timed once what moves it is, which isn't always the order the engine gives (a ball's roll comes between)
       const waiting = [...fell.map(f => ({ f })), ...rolls.map(r => ({ r }))];
@@ -1247,7 +1256,21 @@ export function createTable(host) {
         const { f, r } = waiting.splice(n, 1)[0];
         if (f) {
           const [cell, , by, way] = f, v0 = by < 0 ? PUSH : HIT, jitter = 1 + (((cell * 53) % 13) - 6) * 0.008;
-          const t = by < 0 ? 0 : T.has(by) ? T.get(by) + timeTo(contactAngle(by, cell), plan.find(p => p.cell === by).v0) * jitter : timed.get(knockedBy.get(cell)).hitAt;
+          const pBy = by >= 0 && T.has(by) ? plan.find(p => p.cell === by) : null;
+          const linked = !!pBy && !!rules.links?.[by]?.includes(cell), gap = pBy ? base[by] - base[cell] : 0;
+          const over = !!pBy && !linked && floorOf(by) !== floorOf(cell) && gap > 0.3;
+          const reach = pBy ? Math.hypot(MID[by][0] - MID[cell][0], MID[by][1] - MID[cell][1]) : 0, thrown = !!pBy && !linked && !over && !!rules.spring?.[by] && reach > 1.5;
+          let t;
+          if (by < 0) t = 0;
+          else if (!pBy) t = timed.get(knockedBy.get(cell)).hitAt;
+          else if (linked) { const at = T.get(by) + pBy.land; t = at + linkRun(by, cell); pulseRuns.push({ from: by, to: cell, at, until: t }); }
+          else if (over) {
+            // it lies flat at the brink, slides off and drops: what it falls on goes when it is struck
+            pBy.over ??= { to: base[cell] };
+            pBy.over.to = Math.max(pBy.over.to, base[cell]);
+            t = T.get(by) + pBy.land + OVER_SLIDE * 0.5 + Math.sqrt((2 * Math.max(0, gap - SH * 0.85)) / GRAV);
+          } else if (thrown) { pBy.hop = Math.max(pBy.hop || 0, reach - 1); t = T.get(by) + pBy.land * 0.94; }
+          else t = T.get(by) + timeTo(contactAngle(by, cell), pBy.v0) * jitter;
           T.set(cell, t);
           const s = slabs[cell];
           // over its foot along its axis, front or back as the way says; the hair it stood off true straightens as it goes
@@ -1270,7 +1293,10 @@ export function createTable(host) {
           if (r.lost) events.push({ kind: "land", at: 0.03 + t0 + timeAt(route, route.edge), power: 0.4, pitch: b.water ? 0.7 : 0.8, pan: MID[r.from][0] / 5 });
         }
       }
-      const sunk = Math.max(...plan.map(p => p.t + p.land + LINGER + SINK), ...rollPlan.map(b => b.end));
+      // when each lies still: flat on its own hexagon, or on the floor below once it has dropped there
+      for (const p of plan) p.still = p.over ? p.land + OVER_SLIDE * 0.5 + Math.sqrt((2 * Math.max(0, base[p.cell] - p.over.to)) / GRAV) : p.land;
+      for (const r of pulseRuns) { const m = new THREE.Mesh(pulseGeo, pulseMat); m.visible = false; pulses.add(m); r.mesh = m; }
+      const sunk = Math.max(...plan.map(p => p.t + p.still + LINGER + SINK), ...rollPlan.map(b => b.end));
       // the bell, if it was on a domino that fell: it drops off when that domino goes over, and rings
       const onBell = plan.find(p => p.cell === bellAt);
       // a ball that rolls over the bell knocks it off its hexagon as it passes; otherwise it goes when everything has settled
@@ -1284,7 +1310,7 @@ export function createTable(host) {
       const bellFrom = bellAt >= 0 ? [MID[bellAt][0], MID[bellAt][1]] : null, floor0 = bellAt >= 0 ? base[bellAt] : 0, floor1 = bellMove.to >= 0 ? base[bellMove.to] : 0;
       const bellUp = onBell ? topOf(bellAt) + 0.005 : floor0;                // where it sits: on the domino's top, or on its hexagon
       let ended = false;
-      falling = { stop: () => { ended = true; }, resolve };
+      falling = { stop: () => { ended = true; for (const r of pulseRuns) pulses.remove(r.mesh); }, resolve };
       go(now => {
         if (ended) return false;
         const e = (now - start) / 1000;
@@ -1296,8 +1322,27 @@ export function createTable(host) {
           s.place.rotation.y = s.rest + p.delta * (1 - (1 - turned) ** 2);
           s.hinge.position.z = (p.flip * s.thick) / 2;
           s.mesh.position.z = (-p.flip * s.thick) / 2;
-          let th = p.v0 * t + 0.5 * A * t * t;
-          if (th >= Math.PI / 2) {
+          if (!p.lit) { p.lit = true; if (floorOf(p.cell) !== active) { s.mesh.material = matsFor(s.kind, s.mod, 0); s.mesh.castShadow = true; } }
+          let th = p.v0 * t + 0.5 * A * t * t, lie = base[p.cell];
+          const [hx, hz] = heading(p.way), [x0, z0] = MID[p.cell];
+          if (p.hop) {
+            // a spring's throw: lifted as it goes over, landing a hexagon on
+            const u = clamp01(t / p.land);
+            s.place.position.set(x0 + hx * p.hop * ease(u), base[p.cell] + 0.5 * Math.sin(Math.PI * u), z0 + hz * p.hop * ease(u));
+            if (u > 0 && u < 1 && !p.sprung) { p.sprung = true; spark(x0, base[p.cell] + 0.1, z0, "#ffd36a", 4, 0.6); }
+          }
+          if (p.over && t >= p.land) {
+            // over the brink: off the edge, nose down, and down to the floor below
+            const tau = t - p.land, slide = clamp01(tau / OVER_SLIDE), dropT = Math.max(0, tau - OVER_SLIDE * 0.5);
+            lie = Math.max(p.over.to, base[p.cell] - 0.5 * GRAV * dropT * dropT);
+            th = Math.PI / 2 + 0.5 * ease(clamp01(tau / (OVER_SLIDE + 0.3)));
+            s.place.position.set(x0 + hx * 0.5 * slide, lie, z0 + hz * 0.5 * slide);
+            if (lie <= p.over.to && !p.landed) {
+              p.landed = true;
+              spark(x0 + hx * 0.9, p.over.to + 0.05, z0 + hz * 0.9, skin.enamel[current.cells[p.cell]] || "#ffffff", 5, 0.9);
+              thump(x0 + hx * 0.9, z0 + hz * 0.9, 1.1);
+            }
+          } else if (th >= Math.PI / 2) {
             // on the table: a small bounce, then still
             const b = clamp01((t - p.land) / 0.09);
             th = Math.PI / 2 - 0.1 * Math.sin(Math.PI * b) * (1 - b);
@@ -1311,16 +1356,27 @@ export function createTable(host) {
           s.hinge.rotation.x = p.flip * th;
           s.hinge.position.y = th > 1.5 ? 0.002 : 0;
           // lying a moment, then sinking into the wood
-          const gone = t - p.land - LINGER;
+          const gone = t - p.still - LINGER;
           if (gone > 0) {
             const u = clamp01(gone / SINK);
-            s.place.position.y = base[p.cell] - 0.3 * u * u;
+            s.place.position.y = (p.over ? p.over.to : base[p.cell]) - 0.3 * u * u;
             if (u >= 1 && !p.sunk) { p.sunk = true; s.place.visible = false; }
           }
         }
         for (const b of rollPlan) {
           const t = e - b.t0;
           if (t >= 0 && b.mesh.visible) placeBall(b, reached(b, t), t);
+        }
+        // a stair's or a portal's glow, from the domino that fell on one end to the one it brings down at the other
+        for (const r of pulseRuns) {
+          const u = (e - r.at) / (r.until - r.at), m = r.mesh;
+          m.visible = u >= 0 && u <= 1;
+          if (u >= 0 && !r.left) { r.left = true; spark(MID[r.from][0], base[r.from] + 0.1, MID[r.from][1], "#ffe39a", 5, 0.7); }
+          if (u > 1 && !r.came) { r.came = true; spark(MID[r.to][0], base[r.to] + 0.1, MID[r.to][1], "#ffe39a", 6, 0.8); }
+          if (!m.visible) continue;
+          const [ax, az] = MID[r.from], [bx, bz] = MID[r.to], k = ease(u), span = Math.hypot(bx - ax, bz - az);
+          m.position.set(ax + (bx - ax) * k, base[r.from] + (base[r.to] - base[r.from]) * k + 0.25 + 0.35 * Math.sqrt(span) * Math.sin(Math.PI * u), az + (bz - az) * k);
+          m.scale.setScalar(0.8 + 0.4 * Math.sin(Math.PI * u));
         }
         if (onBell) {
           const t = e - onBell.t - 0.05;
@@ -1343,6 +1399,7 @@ export function createTable(host) {
           if (u >= 1 && !bellMove.landed) { bellMove.landed = true; spark(x1, 0.2, z1, "#ffd36a", 6, 0.8); }
         }
         if (e > (fly >= 0 ? Math.max(sunk + 0.05, fly + 0.82) : sunk + 0.05)) {
+          for (const r of pulseRuns) pulses.remove(r.mesh);
           falling = null;
           resolve();
           return false;

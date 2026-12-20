@@ -7,7 +7,7 @@
 // marked) with its points; let go to push, or back where the finger started to think again. A pinch, the wheel or a
 // double tap on the bare table brings it closer; closer, a drag on the bare table moves it, and at its whole size tilts
 // it a little, as a watch dial does. The rules are topple-engine.js's; this file plays each move out and keeps the game.
-// Two modes (the menu's Mode): Classic, the game as it has always been, and Levels (topple-levels.js), fourteen tables each
+// Two modes (the menu's Mode): Classic, the game as it has always been, and Levels (topple-levels.js), nine tables each
 // adding a thing to the last, each beaten at a goal score. Levels press nothing: a level can be left and come back to as
 // it was, replayed, or skipped back to, beating one only opens the next, and the only word of it is a line at the first win.
 // A table of several floors (a stream that goes over an edge, a gallery, a cave) shows one floor whole and the others faint; a
@@ -34,19 +34,27 @@ const $ = id => document.getElementById(id);
 const SVG = "http://www.w3.org/2000/svg";
 // RUN, BEST: Classic's game and best, as they have always been kept. MODE: "classic" or "levels". CAMP: { at (the level
 // being played, 0 on), stars (the most stars won in each) }. RUNS: the game of each level begun, by its number (1 on).
-// CAMP2, RUNS2: the fourteen tables' (the eighteen before them left theirs under topple:camp and topple:lruns, which are let go of). FLOOR: the floor in play.
+// CAMP3, RUNS3: the nine tables' (20 Dec 2026). The fourteen before them kept theirs under topple:camp2 and topple:lruns2: the stars of
+// the nine kept from them move across (CUT_FROM), their games under way are let go (four tables have new deals). FLOOR: the floor in play.
 // HELP: the features already explained to this player (ids from topple-help.js), so each is explained once.
-const RUN = "topple:run", BEST = "topple:best", SEEN = "topple:seen", HELP = "topple:help", SEL = "topple:sel", MODE = "topple:mode", CAMP = "topple:camp2", RUNS = "topple:lruns2", FLOOR = "topple:floor";
+const RUN = "topple:run", BEST = "topple:best", SEEN = "topple:seen", HELP = "topple:help", SEL = "topple:sel", MODE = "topple:mode", CAMP = "topple:camp3", RUNS = "topple:lruns3", FLOOR = "topple:floor";
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
 // KNOCKED: set by the first knock ever made. Until then the knock is offered plain, without Skip, and what turning is comes after it.
 const KNOCKED = "topple:knocked";
-for (const old of ["topple:camp", "topple:lruns"]) try { localStorage.removeItem(old); } catch { /* private mode */ }
+/** Which of the fourteen tables each of the nine was (their numbers, 0 on), for the stars won before the cut. */
+const CUT_FROM = [0, 3, 4, 5, 6, 10, 11, 12, 13];
+if (!IN_FRAME && localStorage.getItem("topple:camp2") && !localStorage.getItem(CAMP)) {
+  const old = read("topple:camp2", null), was = CUT_FROM.indexOf(old?.at);
+  write(CAMP, { at: was >= 0 ? was : 0, stars: CUT_FROM.map(k => old?.stars?.[k] || 0) });
+}
+if (!IN_FRAME) for (const old of ["topple:camp", "topple:lruns", "topple:camp2", "topple:lruns2"]) try { localStorage.removeItem(old); } catch { /* private mode */ }
 const fmt = n => n.toLocaleString("en-GB");
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 let S = null;            // the game (topple-engine.js's), as saved
-let mode = read(MODE, "classic") === "levels" ? "levels" : "classic";
+// A first game is level 1 (Korbi, 20 Dec 2026: "all level games, when first started, start on level 1"); Classic is chosen in the menu.
+let mode = read(MODE, localStorage.getItem(RUN) ? "classic" : "levels") === "classic" ? "classic" : "levels";   // (a Classic game under way from before plays on)
 let camp = readCamp();   // Levels: { at, stars }, as kept
 let playing = false;     // a move being played out
 let epoch = 0;           // which game is on the table: a new one or another level's makes what a fall left to do (its points, its score) void

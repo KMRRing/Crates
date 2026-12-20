@@ -22,6 +22,7 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 
 const { createFlat } = await import("../topple-flat.js");
 const { newGame, rulesOf, lay, moves, CELLS } = await import("../topple-engine.js");
+const { LEVELS } = await import("../topple-levels.js");
 
 let bad = 0;
 const check = (ok, what) => { console.log(`${ok ? "ok  " : "FAIL"} ${what}`); if (!ok) bad++; };
@@ -51,7 +52,7 @@ const show = (view, g) => { view.terrain(rulesOf(g)); view.set({ cells: g.cells,
 // ---------- a level's table, then Classic's again on the same view ----------
 {
   const host = new El("div"), view = createFlat(host), svg = host.kids[0];
-  show(view, newGame(5, 2));
+  show(view, newGame(5, LEVELS.findIndex(l => l.name === "Archipelago")));
   check(has(svg, "tp-flat-water").length > 0, "a level's table draws its water");
   show(view, newGame(5, -1));
   check(has(svg, "tp-flat-water").length === 0 && has(svg, "tp-flat-frame").length === 1, "and Classic's after it draws a plain table again");
@@ -60,12 +61,12 @@ const show = (view, g) => { view.terrain(rulesOf(g)); view.set({ cells: g.cells,
 // ---------- every level draws something ----------
 {
   let ok = true;
-  for (let n = 0; n < 14; n++) {
+  for (let n = 0; n < LEVELS.length; n++) {
     const host = new El("div"), view = createFlat(host), svg = host.kids[0], g = newGame(7, n);
     show(view, g);
     if (!has(svg, "tp-flat-frame").length && !has(svg, "tp-flat-birch").length) ok = false;
   }
-  check(ok, "all fourteen levels draw a table on a fresh view");
+  check(ok, "every level draws a table on a fresh view");
 }
 
 console.log(bad ? `${bad} problems` : "topple flat: every check passed");

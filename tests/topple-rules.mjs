@@ -1,5 +1,5 @@
 // Topple's newer rules (topple-engine.js, topple-levels.js): the mixed colours, heavy dominoes and gates, springs, marsh,
-// hedges, links, drops between floors, cups, tables of several floors and the fourteen levels' own data. Run: node tests/topple-rules.mjs
+// hedges, links, drops between floors, cups, tables of several floors and the nine levels' own data. Run: node tests/topple-rules.mjs
 import { crossing, CELLS, SIZE, AXES, at, next, newGame, lay, knock, moves, cover, coverFor, fitsAnywhere, chain, cascade, group, knockOn, kin, gateMod, HEAVY, BALL, floorOf, nbr, dirIn, hitsOf, reachBy, rulesOf, migrate, CUP } from "../topple-engine.js";
 import { LEVELS, MIXES, RAINBOW, FLOOR, ROCK, WATER, VOID, CUP_SCORE, levelRules, custom, FREE } from "../topple-levels.js";
 import { roundTrip } from "./rtdb.js";
@@ -103,8 +103,8 @@ const PLAIN = lv({ colours: [0, 1, 2, 3, 4, 5, 6, 7, 8] });
   // laying on a floor
   const c1 = cover(new Array(two.n).fill(-1), "0,0", 0, 0, two, false, 1), c0 = cover(new Array(two.n).fill(-1), "0,0", 0, 0, two, false, 0), off = cover(new Array(two.n).fill(-1), "0,0", 3, 0, two, false, 1);
   check(c1 && c1[0] === hex(0, 0, 1) && c0[0] === hex(0, 0, 0) && off === null, "a piece is laid on the floor asked for, and not on a hexagon its floor does not have");
-  const g = newGame(5, 6);
-  check(g.cells.length === levelRules(6).n && g.ax.length === g.cells.length && moves(g).some(m => m.floor === 1) && moves(g).some(m => m.floor === 0), "a game on a two-floor level has cells for both, and moves on both");
+  const wf = LEVELS.findIndex(l => l.name === "Waterfall"), g = newGame(5, wf);
+  check(g.cells.length === levelRules(wf).n && g.ax.length === g.cells.length && moves(g).some(m => m.floor === 1) && moves(g).some(m => m.floor === 0), "a game on a two-floor level has cells for both, and moves on both");
   const m1 = moves(g).find(m => m.floor === 1), after = lay(g, m1.slot, m1.q, m1.r, 1);
   check(after.laid.every(i => floorOf(i) === 1) && after.state.cells.filter(c => c >= 0).length >= 1 && g.cells.every(c => c === -1), "laying on the upper floor puts the dominoes there and leaves the game it was given alone");
   check(JSON.stringify(roundTrip(after.state)) === JSON.stringify(after.state) && JSON.stringify(JSON.parse(JSON.stringify(after.state))) === JSON.stringify(after.state), "a game of floors keeps through JSON and the database");
@@ -137,8 +137,8 @@ const PLAIN = lv({ colours: [0, 1, 2, 3, 4, 5, 6, 7, 8] });
   const k = knockOn(t.cells, t.ax, hex(0, 0), 0, -1, cupped, 0, t.mod);
   check(k.rolls.length === 1 && k.rolls[0].end === hex(3, 0) && k.cups === 1 && k.gain === 10 * 2 * k.steps + CUP_SCORE, `a ball that rolls into a cup scores ${CUP_SCORE} (a flat sum on top)`);
   check(cover(new Array(cupped.n).fill(-1), "0,0", 3, 0, cupped) === null && cupped.terrain[hex(3, 0)] === 4, "nothing is laid on a cup");
-  const g = { ...newGame(4, 10), cells: new Array(SIZE).fill(-1), ax: new Array(SIZE).fill(-1) };
-  const rules = levelRules(10);
+  const cupLevel = LEVELS.findIndex(l => l.name === "The cup"), g = { ...newGame(4, cupLevel), cells: new Array(SIZE).fill(-1), ax: new Array(SIZE).fill(-1) };
+  const rules = levelRules(cupLevel);
   const cup = CELLS.map((_, i) => i).find(i => rules.terrain[i] === 4);
   const a = next(cup, 0) >= 0 ? next(cup, 0) : next(cup, 3), dir = next(cup, 0) >= 0 ? 3 : 0;
   const b = next(a, dir);
@@ -150,38 +150,40 @@ const PLAIN = lv({ colours: [0, 1, 2, 3, 4, 5, 6, 7, 8] });
   }
 }
 
-// ---------- the fourteen levels ----------
+// ---------- the nine levels ----------
 {
-  check(LEVELS.length === 14 && new Set(LEVELS.map(l => l.name)).size === 14 && LEVELS.every(l => l.about.length > 30), "fourteen levels, each its own name and a line on what it adds");
+  check(LEVELS.length === 9 && new Set(LEVELS.map(l => l.name)).size === 9 && LEVELS.every(l => l.about.length > 30), "nine levels, each its own name and a line on what it adds");
   const R = LEVELS.map((_, k) => levelRules(k));
   check(R.every(r => r.n === r.layers * SIZE && r.terrain.length === r.n && r.height.length === r.n && r.gilded.length === r.n && r.nb.length === r.n * 6 && r.tall.length === 10), "every table's arrays are as long as its floors");
   check(R.every(r => r.colours.length >= 5 && r.colours.every(c => c >= 0 && c <= 8) && new Set(r.colours).size === r.colours.length), "every level has five to nine colours of the nine, none twice");
-  check(R[0].colours.join() === "0,1,2,3,4" && R[0].plain && R[1].colours.includes(5) && R[2].colours.includes(6) && R[4].colours.includes(7) && R[6].colours.includes(8), "level 1 is the five colours on a plain table; orange comes with level 2, green 3, purple 5, grey 7");
+  check(R[0].colours.join() === "0,1,2,3,4" && R[0].plain && R[1].colours.includes(5) && R[1].colours.includes(6) && R[2].colours.includes(7) && R[4].colours.includes(8) && R[6].wild > 0 && R.slice(0, 6).every(r => !r.wild), "level 1 is the five colours on a plain table; orange and green come with level 2, purple 3, grey 5, the rainbow 7");
   check(R.every(r => r.start.every(s => r.terrain[s.i] === FLOOR && !(r.hedge.length === 0 && false))), "every domino a table starts with stands on floor");
-  check(R[3].start.length === 3 && R[3].start.every(s => s.mod === "heavy") && R[5].start.length === 2 && R[5].start.every(s => s.mod === "gate") && R[12].start.length === 2, "heavy dominoes at the start of level 4, gates at the start of 6 and 13");
-  const g4 = newGame(1, 3), g6 = newGame(1, 5);
+  check(R[1].start.length === 3 && R[1].start.every(s => s.mod === "heavy") && R[3].start.length === 2 && R[3].start.every(s => s.mod === "gate") && R[7].start.length === 2, "heavy dominoes at the start of level 2, gates at the start of 4 and 8");
+  const g4 = newGame(1, 1), g6 = newGame(1, 3);
   check(g4.mod && g4.cells.filter(c => c >= 0).length === 3 && g4.mod.filter(m => m === HEAVY).length === 3 && g6.mod.filter(m => m >= 10).length === 2 && newGame(1, 0).mod === undefined, "a game starts with them standing, and one without such tiles keeps no record of them");
   // each level has the floor it says: the spiral's cave under a quadrant, the waterfall's drops
-  const spiral = R[12];
+  const spiral = R[7];
   check(spiral.layers === 2 && [...Array(SIZE).keys()].filter(i => spiral.terrain[SIZE + i] !== VOID).length > 8, "the spiral has a cave floor of several hexagons");
   const mouth = [...spiral.nb].filter((v, i) => v >= 0 && floorOf(v) !== floorOf(Math.floor(i / 6))).length;
   check(mouth >= 6, `the cave opens onto the road at its foot (${mouth} edges between the floors)`);
-  const heights = R[12].height;
+  const heights = R[7].height;
   check(Math.max(...heights) === 4 && [0, 1, 2, 3, 4].every(h => heights.slice(0, SIZE).includes(h)), "the spiral's road climbs through five heights, up to four");
-  check(R[6].layers === 2 && [...R[6].nb].some((v, i) => v >= 0 && floorOf(Math.floor(i / 6)) === 1 && floorOf(v) === 0), "the waterfall has a drop from its upper floor to the lower");
-  check(R[11].layers === 2 && R[11].links && R[13].layers === 2 && R[13].links, "two floors and the grand table are joined by stair links");
-  check(R[7].links && R[7].bridges > 0 && R[8].bridges > 0 && R[8].twins > 0 && R[9].hedged && R[9].wild > 0 && R[10].balls === 3, "bridges and portals on level 8, twins and marsh on 9, hedges and the rainbow on 10, balls on 11");
+  check(R[4].layers === 2 && [...R[4].nb].some((v, i) => v >= 0 && floorOf(Math.floor(i / 6)) === 1 && floorOf(v) === 0), "the waterfall has a drop from its upper floor to the lower");
+  check(R[6].layers === 2 && R[6].links && R[8].layers === 2 && R[8].links, "two floors and the grand table are joined by stair links");
+  check(R[5].balls === 3 && R[6].wild > 0 && R[8].links.some((l, i) => l.some(j => floorOf(j) === floorOf(i))) && R.every(r => !r.bridges && !r.twins && !r.hedged && !r.marsh.some(Boolean)), "balls on The cup, the rainbow on Two floors, a pair of portals on the Grand table; no level has bridges, twins, hedges or marsh since the cut to nine (the engine keeps them)");
   // a join on the moat: the moat's two fords stay floor
-  check(R[13].terrain[hex(2, 0)] === FLOOR && R[13].terrain[hex(-2, 0)] === FLOOR && R[13].terrain[hex(0, 2)] === WATER, "the grand table's moat has its two fords");
+  check(R[8].terrain[hex(2, 0)] === FLOOR && R[8].terrain[hex(-2, 0)] === FLOOR && R[8].terrain[hex(0, 2)] === WATER, "the grand table's moat has its two fords");
 }
 
 // ---------- every level is a game that deals, lays and ends ----------
 {
   let ok = true, why = "";
-  for (let k = 0; k < LEVELS.length; k++) {
+  const dealtIn = [];
+  for (let k = 0; k < LEVELS.length; k++) for (const seed of [0, 1, 2].map(n => levelRules(k).deal + n)) {
+    // its own deal and two more: nine colours may not all come up in one short game of simple moves
     const rules = levelRules(k);
-    let g = newGame(11 + k, k);
-    const dealt = new Set();
+    let g = newGame(seed, k);
+    const dealt = (dealtIn[k] ??= new Set());
     for (let step = 0; step < 400 && !g.over; step++) {
       for (const h of g.hand) if (h) { dealt.add(h.colour); if (h.mod) dealt.add(`mod${h.mod}`); }
       if (g.due) {
@@ -198,7 +200,7 @@ const PLAIN = lv({ colours: [0, 1, 2, 3, 4, 5, 6, 7, 8] });
       if (g.cells.length !== rules.n) { ok = false; why = `${k + 1}: cells changed length`; break; }
     }
     if (!ok) break;
-    const wanted = [...rules.colours].every(c => dealt.has(c) || g.sets < 6);
+    const wanted = seed < rules.deal + 2 || [...rules.colours].every(c => dealt.has(c) || g.sets < 6);
     if (!wanted) { ok = false; why = `${k + 1}: a colour that is never dealt`; break; }
   }
   check(ok, ok ? "each level plays out by simple moves with no hand stuck and no knock due on an empty table, its own colours dealt" : why);
@@ -215,7 +217,7 @@ if (bad) process.exitCode = 1;
   const { labPiece, labShapes, newGame: ng, lay: ly, knock: kn, rulesOf: ro, moves: mv, PIECES: PC } = await import("../topple-engine.js");
   const specs = [["plain", "plain"], ["rainbow", "rainbow"], ["bridge", "bridge"], ["twin", "twin"], ["heavy", "heavy"], ["gate", "gate"]];
   let ok = true, why = "";
-  for (let level = -1; level < 14 && ok; level++) for (const [kind] of specs) {
+  for (let level = -1; level < LEVELS.length && ok; level++) for (const [kind] of specs) {
     const shapes = labShapes(kind), piece = shapes[0];
     const s = ng(7, level, { piece, kind, colour: ro({ level }).colours[0], colour2: ro({ level }).colours.at(-1) });
     const rules = ro(s), h = labPiece(s.lab, rules);

@@ -1,5 +1,5 @@
 // Topple's feature help (topple-help.js): every entry's scenes run on the engine and do what the text says, every feature
-// the fourteen levels have has an entry (and a level that comes later cannot bring one that has none), the ids are
+// the levels have has an entry (and a level that comes later cannot bring one that has none), the ids are
 // unique, and the numbers in the texts are the engine's. The dialog itself (topple-help-ui.js) is the page's, looked at in a
 // browser. Run: node tests/topple-help.mjs
 import { newGame, lay, knock, moves, knockOn, worth, BELL, BALL, HEAVY, gateMod, SIZE, at, rulesOf } from "../topple-engine.js";
@@ -119,7 +119,7 @@ const ids = FEATURES.map(f => f.id);
   check(featuresOfRules(FREE).length === 0 && featuresOfRules(levelRules(0)).length === 0, "Classic and the first level have nothing to explain");
 }
 
-// ---------- the fourteen levels: no feature without an entry ----------
+// ---------- the levels: no feature without an entry ----------
 {
   /** What a level has, worked out from its spec as written (LEVELS), not from the rules compiled from it: a second way to the same answer. */
   function expected(L) {
@@ -153,9 +153,12 @@ const ids = FEATURES.map(f => f.id);
     if (lost.length) { ok = false; why += `${k + 1}: no entry for ${lost.join(" ")}. `; }
     if (got.join() !== ORDER.filter(id => got.includes(id)).join()) { ok = false; why += `${k + 1}: not in teaching order. `; }
   });
-  check(ok, ok ? "each of the fourteen levels' features, found two ways (its rules, its spec), has an entry, in teaching order" : why);
+  check(ok, ok ? "each of the levels' features, found two ways (its rules, its spec), has an entry, in teaching order" : why);
   const all = new Set(LEVELS.flatMap((_, k) => featuresOfRules(levelRules(k))));
-  check(ids.every(id => all.has(id)), `every entry is a feature some level has (${ids.filter(id => !all.has(id)).join(" ") || "none left over"})`);
+  // bridges, twins, marsh and hedges: no level has them since the cut to nine (20 Dec 2026), but the engine keeps them (the Lab
+  // deals bridges and twins as blocks) and the help explains them wherever a table has them
+  for (const id of ["bridge", "twin", "marsh", "hedge"]) all.add(id);
+  check(ids.every(id => all.has(id)), `every entry is a feature some level has, or one the engine keeps for tables to come (${ids.filter(id => !all.has(id)).join(" ") || "none left over"})`);
   // a rule the help was not taught cannot slip in: every key a level's rules carry is read by it or listed as no feature
   const known = new Set([...RULE_KEYS.read, ...RULE_KEYS.passed]), keys = new Set([...Object.keys(FREE), ...LEVELS.flatMap((_, k) => Object.keys(levelRules(k)))]);
   check([...keys].every(k => known.has(k)), `every key of a level's rules is one help reads or knowingly passes by (${[...keys].filter(k => !known.has(k)).join(", ") || "none new"})`);
