@@ -261,7 +261,7 @@ check(METALS.length === 4 && METALS.every(m => m.metalness > 0 && m.roughness > 
   check(/choice\("View", \[\["3d", "3D"\], \["flat", "Flat"\]\]/.test(js) && !/Play in 2D/.test(js), "the menu's Settings has the View row, 3D or Flat, as every game with a 3D view (23 Nov 2026)");
   check(/IN_FRAME \? false/.test(js), "a watching frame keeps the flat plate");
   const v3 = fs.readFileSync(root + "shunt-view-3d.js", "utf8");
-  check(/webglcontextlost/.test(v3) && /onLost/.test(v3) && /prefers-reduced-motion/.test(v3) && /Math\.min\(devicePixelRatio \|\| 1, 2\)/.test(v3), "it falls back when the context is lost, respects reduced motion and caps the pixel ratio at 2");
+  check(/webglcontextlost/.test(v3) && /onLost/.test(v3) && /from "\.\/motion\.js"/.test(v3) && /Math\.min\(devicePixelRatio \|\| 1, 2\)/.test(v3), "it falls back when the context is lost, respects reduced motion and caps the pixel ratio at 2");
   check(/shadow\.mapSize\.set\(1024, 1024\)/.test(v3), "a shadow map of 1024");
   check(/onCam\?\.\(custom \?/.test(v3) && /: null\);/.test(v3) && /cam: readCam\(kp\), onCam: c => write\(CAM, c\)/.test(js), "the camera is kept under shunt:cam when the player moves it, and the home view is handed over as null, never a default");
   check(!/dragT/.test(v3) && /sh-level/.test(v3) && /lastTap/.test(v3) && /"wheel"/.test(v3), "a drag no longer feeds the spring; there is a Level button, a double tap and a wheel zoom");

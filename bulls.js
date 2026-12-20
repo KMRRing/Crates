@@ -23,6 +23,7 @@ import { leaderboard } from "./standings.js";
 import { BODIES, bodySheet, skyMarkup } from "./bulls-bodies.js";
 import { spinBodies } from "./bulls-lit.js";
 import { defaultIs3D } from "./mode3d.js";
+import { calm } from "./motion.js";
 
 const $ = id => document.getElementById(id);
 const RUN = "bulls:run", PREFS = "bulls:prefs", STATS = "bulls:stats", LOCKS = "bulls:locks", DUELS = "bulls:duels", TODAY = "bulls:count", TABLE = "bulls:table";
@@ -69,7 +70,7 @@ const cpuNow = () => ramp("bulls", Object.keys(LEVELS), { id: "duel", start: OLD
 const lockNow = () => ramp("bulls", Object.keys(LOCK_LEVELS), { id: "lock", start: OLD.lock });
 const keepPrefs = () => write(PREFS, prefs);
 document.body.insertAdjacentHTML("afterbegin", bodySheet());   // the bodies, drawn once; every peg re-uses them
-$("board").insertAdjacentHTML("afterbegin", skyMarkup(matchMedia("(prefers-reduced-motion: reduce)").matches));
+$("board").insertAdjacentHTML("afterbegin", skyMarkup(calm()));
 // the lit bodies, turning (6 Dec 2026, Korbi: they should be "actually 3d renderings when in 3D mode"); the flat ones show until each
 // is ready, and stay under Settings' 2D mode (battery saver)
 const spin = defaultIs3D() ? spinBodies({ paused: isPaused }) : null;

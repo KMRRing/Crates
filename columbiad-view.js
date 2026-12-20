@@ -9,6 +9,7 @@
 import { direction, targetAt, ringAt, bodyAt, worldOf, isMoving, padAt } from "./columbiad-engine.js";
 import { createGlobe, loadEarth, warm, sunOf } from "./columbiad-globe.js";
 import { defaultIs3D } from "./mode3d.js";
+import { calm } from "./motion.js";
 
 const INK = "233,223,198", BRASS = "217,164,65", BRASS_HI = "240,213,138", GOOD = "127,194,168", BAD = "232,128,111";
 const ION = "126,196,255", ION_HI = "206,236,255";            // a target's plasma: the glow of an ionised cloud
@@ -46,7 +47,7 @@ export function frameOf(lvl) {
 export function createView(canvas, hooks = {}) {
   const ctx = canvas.getContext("2d");
   let W = 1, H = 1, dpr = 1, u = 1;                                   // css pixels, device ratio, the page's rem over 16
-  const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduced = () => calm();
   const cam = { x: 0, y: 0, k: 100 }, goal = { x: 0, y: 0, k: 100 };
   let lvl = null, aim = { angle: 90, charge: 0 }, cone = null, coneAlpha = 1, ghosts = [], model = null, rope = null, won = false, hitAt = null, flare = 0, passed = 0, pings = [];
   let frame = null, coneBox = null, fresh = false;

@@ -41,7 +41,7 @@ html[data-mode="night"] { --yd-in: #8DB4DC; --yd-good: #7FC2A8; --yd-bad: #E8806
 .yd-index::before { content: ""; position: absolute; left: -.4rem; top: 0; border-style: solid; border-width: .5rem .4rem 0; border-color: var(--ink) transparent transparent; }
 .yd-them { position: absolute; inset: 0; pointer-events: none; }
 .yd-index.them::before { border-top-color: var(--who, var(--p1)); top: .62rem; border-width: 0 .32rem .42rem; border-color: transparent transparent var(--who, var(--p1)); left: -.32rem; }
-@media (prefers-reduced-motion: reduce) { .yd-index { transition: none; } }
+html.calm .yd-index { transition: none; }
 
 /* ---------- what's found: one line under the gauge (tap for them all), and the chart beside it ---------- */
 .yd-found-row { display: flex; gap: .45rem; }
@@ -75,7 +75,7 @@ html[data-mode="night"] { --yd-in: #8DB4DC; --yd-good: #7FC2A8; --yd-bad: #E8806
 @keyframes yd-caret { 50% { opacity: 0; } }
 .yd-word.shake { animation: yd-shake .32s ease; }
 @keyframes yd-shake { 20% { transform: translateX(-.5rem); } 45% { transform: translateX(.45rem); } 70% { transform: translateX(-.25rem); } }
-@media (prefers-reduced-motion: reduce) { .yd-word.shake, .yd-word::after { animation: none; } }
+html.calm .yd-word.shake, html.calm .yd-word::after { animation: none; }
 .yd-line { display: flex; justify-content: center; align-items: center; gap: .4rem; height: 1.6rem; margin: 0; font-size: .86rem; font-weight: 700; color: var(--ink-soft);
   text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .yd-line.good { color: var(--yd-good); }
@@ -112,7 +112,7 @@ html[data-mode="night"] { --yd-in: #8DB4DC; --yd-good: #7FC2A8; --yd-bad: #E8806
 .yd-star.down .disc { fill: color-mix(in srgb, var(--ink) 16%, var(--tile)); }
 .yd-board.off .yd-star { cursor: default; }
 .yd-board.off .yd-star text { fill: color-mix(in srgb, var(--ink) 45%, transparent); }
-@media (prefers-reduced-motion: reduce) { .yd-shadow, .yd-star .halo, .yd-star .disc { transition: none; } }
+html.calm .yd-shadow, html.calm .yd-star .halo, html.calm .yd-star .disc { transition: none; }
 
 
 .yd-keys { display: grid; grid-template-columns: 1fr auto 1fr; gap: .6rem; align-items: center; margin-top: .5rem; }

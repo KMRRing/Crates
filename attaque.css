@@ -83,7 +83,8 @@ html[data-theme="office"][data-mode="night"] { --at-field: #2A3644; --at-field-h
 .at-pc.target .at-top { box-shadow: 0 0 0 2.5px var(--at-good), 0 0 .5rem color-mix(in srgb, var(--at-good) 60%, transparent); }
 .at-pc.tipf .at-top { box-shadow: 0 0 0 3px var(--at-hint), 0 1px 2px rgba(0, 0, 0, .45); }
 .at-pc.last::before { content: ""; position: absolute; left: -10%; top: -10%; z-index: 2; border-style: solid; border-width: .42rem .42rem 0 0; border-color: var(--at-brass) transparent transparent transparent; }
-@media (prefers-reduced-motion: reduce) { .at-pc { transition: none !important; } .at-sq.clash::before { animation: none; } }
+html.calm .at-pc { transition: none !important; }
+html.calm .at-sq.clash::before { animation: none; }
 
 /* the attack just made: the two pieces face to face for a moment, over the board's top */
 .at-clash { position: absolute; left: 50%; top: 6%; z-index: 4; display: flex; align-items: center; gap: .5rem; padding: .45rem .7rem; border-radius: 5px; background: var(--plate); color: var(--plate-ink); font-weight: 800; font-size: .85rem; white-space: nowrap;

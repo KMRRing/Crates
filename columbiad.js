@@ -20,6 +20,7 @@ import { levelOn } from "./playlog.js";
 import { PROOFS } from "./columbiad-proofs.js";
 import { OWNER, waysOf } from "./columbiad-hint.js";
 import { busy } from "./loading.js";
+import { calm as calmNow } from "./motion.js";
 
 const $ = id => document.getElementById(id);
 // CAMP: { at (the level being played, 0 on), stars (the most won in each), bull (whether the ring's inner third was struck) }.
@@ -395,7 +396,7 @@ function fire() {
   if (aim.charge < 0.1) { say("Pull back to add power"); return; }
   sound.unlock();
   touched();
-  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, ms = calm ? 220 : CHARGE_MS;
+  const calm = calmNow(), ms = calm ? 220 : CHARGE_MS;
   const shot = apply(lvl, S, { angle: aim.angle, charge: aim.charge, t: stamp() });     // all of it, ahead: the engine, the preview of the path, the flight's arrays
   phase = "charge";
   render();

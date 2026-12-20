@@ -19,10 +19,11 @@ import { createLook, drawn, ADD, DOUBLE } from "./pipes-3d-look.js";
 import { createParts } from "./pipes-3d-parts.js";
 import { createMarks } from "./pipes-3d-marks.js";
 import { shapeOf, CELL } from "./pipes-gear-shapes.js";
+import { calm } from "./motion.js";
 
 const FRAME_MS = 1000 / 30;
 const WAVE_MS = 70, RUN_MS = 20000;
-const reduced = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
+const reduced = () => calm();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = k => 1 - Math.pow(1 - k, 3);
 

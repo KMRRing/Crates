@@ -122,7 +122,7 @@
 .ig-hint[data-dir="down"] svg { rotate: 180deg; }
 .ig-hint[data-dir="left"] svg { rotate: 270deg; }
 @keyframes ig-nudge { 50% { opacity: .55; } }
-@media (prefers-reduced-motion: reduce) { .ig-hint { animation: none; } }
+html.calm .ig-hint { animation: none; }
 
 /* under the board: a line, the two tools; at the end, how it went and New game, in the same room */
 .ig-side { display: grid; grid-template-rows: auto auto; gap: .4rem; min-height: 5.4rem; align-content: start; }

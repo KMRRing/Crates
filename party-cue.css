@@ -17,7 +17,7 @@ html:not([data-theme="office"]) .pcu-card { box-shadow: inset 0 0 0 4px var(--sh
 .pcu-card.ding::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
   background: color-mix(in srgb, var(--pa-in) 15%, transparent); box-shadow: inset 0 0 0 4px var(--pa-in); animation: pcu-ding .9s ease-out; }
 @keyframes pcu-ding { 0%, 25% { opacity: 1; } to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .pcu-card.ding::before { animation: none; } }
+html.calm .pcu-card.ding::before { animation: none; }
 
 .pcu-dial { display: flex; align-items: center; gap: .7rem; min-height: 2rem; }
 .pcu-num { min-width: 2.6rem; font-size: 1.6rem; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }

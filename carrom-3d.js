@@ -13,6 +13,7 @@ import * as THREE from "./vendor/three.js";
 import { defaultIs3D } from "./mode3d.js";
 import { startSim, stepSim, firstContact, baseY, L, R, RS, PC, XR, MEN, STRIKER } from "./carrom-engine.js";
 import { createTouch } from "./carrom-gesture.js";
+import { calm } from "./motion.js";
 
 const S = 0.01, DEG = Math.PI / 180, FOV = 30 * DEG;
 const FRAME = 0.5, FRAME_H = 0.16, MAN_H = 0.14, STRIKER_H = 0.15, BASE_Y = -0.4;
@@ -442,7 +443,7 @@ export function createScene(host, hooks = {}) {
   const B = { x: new Float64Array(MEN + 1), y: new Float64Array(MEN + 1), on: new Uint8Array(MEN + 1), fall: new Int32Array(MEN + 1).fill(-1), pocket: new Uint8Array(MEN + 1), pop: new Float64Array(MEN + 1).fill(-1e9) };
   let state = null;                                   // the last state drawn (px, py, st)
   let play = null;                                    // a shot being replayed: { sim, from, to, acc, at, done }
-  const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduced = () => calm();
 
   function put(st, now, popIds = []) {
     state = st;

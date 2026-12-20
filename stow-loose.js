@@ -9,6 +9,7 @@ import { part, action } from "./menu.js";
 import { levelGrid, gridOf } from "./campaign-ui.js";
 import { scale } from "./wide.js";
 import { roundOver } from "./random.js";
+import { calm } from "./motion.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const RUN = "stow:run", PROGRESS = "stow:progress";
@@ -291,7 +292,7 @@ export function createLoose(ctx) {
   /** A move in a hold, shown as it happens: the piece lowered from over the hatch to where it rests, then each wave of
    *  the clearing: the lines lit and gone, and the crates over them settling down, which may fill more. */
   function lower(before, tintBefore, idx, colour, waves, cleared = []) {
-    const ease = t => 1 - (1 - t) * (1 - t), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const ease = t => 1 - (1 - t) * (1 - t), still = calm();
     const withPiece = [...before], tint = [...tintBefore];
     for (const i of idx) { withPiece[i] = 1; tint[i] = colour; }
     const low = Math.min(...[...idx].map(layerOf)), rise = (F.decks || 1) + 0.6 - low;

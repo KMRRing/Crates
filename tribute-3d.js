@@ -12,6 +12,7 @@ import { courtArt } from "./court-art.js";
 import { createParallax, planeOffset } from "./table3d.js";
 import { SIDEWAYS } from "./wide.js";
 import * as E from "./tribute-engine.js";
+import { calmQuery } from "./motion.js";
 
 const FACE = ["", "", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"];
 const PLACE = ["1st", "2nd", "3rd", "4th"];
@@ -115,7 +116,7 @@ export function levelHtml({ level, levels, us, declarer, tail = "", cardClass })
 }
 
 // ---------- the view ----------
-const still = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
+const still = calmQuery;
 /**
  * The view, given what it reads of tribute.js: the hand on the table (G(), S()), your seat (me()), a name (nameOf), the
  * seat the computer is thinking for (busy()), the hand's identity (handId()), the plays of the trick in hand (acts()),

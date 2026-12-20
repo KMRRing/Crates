@@ -11,13 +11,14 @@ import { part, choice, toggle, action, line, onPause, todayPart, volume } from "
 import { IN_FRAME, today, arrivedForToday } from "./suite.js";           // a partner watching's frame: it writes nothing
 import { roundOver } from "./random.js";
 import { wants3D } from "./mode3d.js";
+import { calm } from "./motion.js";
 
 const $ = id => document.getElementById(id);
 // VIEW: "3d" (the watch movement) or "2d" (the flat plate), kept only when the player picks one; with none the suite's 2D-mode setting decides (mode3d.js).
 const KEY = { prefs: "pipes:prefs", best: "pipes:best", view: "pipes:view", tilt: "pipes:tilt" };
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const write = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* private mode */ } };
-const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reduced = () => calm();
 
 // ---------- the boards ----------
 /** 4 November 2026, Korbi: "Let's park the 3d mode for now, but trust it's coming later and in detail." Set true to bring the Cube

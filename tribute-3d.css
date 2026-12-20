@@ -232,11 +232,9 @@ html[data-theme="office"] .t3-n { border-color: var(--rule); }
 }
 html[data-mode="night"] .t3-mat { --t3-cloth: #1D3B59; --t3-lit: #345F88; }
 html[data-mode="night"] #app.tb3 .tb-table { background: radial-gradient(ellipse 100% 80% at 50% 105%, color-mix(in srgb, var(--tb-in) 16%, var(--yard)), color-mix(in srgb, var(--yard) 88%, #000) 70%); }
-@media (prefers-reduced-motion: reduce) {
-  .t3-plate.on .t3-med, .t3-plate.thinking .t3-info::after { animation: none; }
-  #app.tb3 .tb-table.go .t3-mat { animation: none; }
-  #app.tb3 .tb-hand .tb-card { transition: none; }
-}
+html.calm .t3-plate.on .t3-med, html.calm .t3-plate.thinking .t3-info::after { animation: none; }
+html.calm #app.tb3 .tb-table.go .t3-mat { animation: none; }
+html.calm #app.tb3 .tb-hand .tb-card { transition: none; }
 
 /* ---------- a short phone: the plate's room, the plane's, given up first ---------- */
 @media (max-height: 640px) and (orientation: portrait) {

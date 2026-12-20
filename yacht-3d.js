@@ -10,6 +10,7 @@
 import * as THREE from "./vendor/three.js";
 import { CanvasTexture, SRGBColorSpace } from "./vendor/three-tex.js";
 import { DIE, ROW_Z, SCATTER, GAP, heldSpot, scatterSpots, keyNumber, FACES, PIP_AT } from "./yacht-3d-geo.js";
+import { calm as calmNow } from "./motion.js";
 
 const PCF = 1;                                                              // THREE.PCFShadowMap (the soft one is not in the bundle)
 const NEAR = 1, FAR = 120, FOV = 30 * Math.PI / 180, ELEV = 54 * Math.PI / 180, TARGET_Z = 0.3;
@@ -19,7 +20,7 @@ const TOP = { hw: 4.35, z0: -3.75, z1: 3.85, r: 0.42, wood: 0.12, band: 0.1, edg
 const DROP = TOP.wood + TOP.band + TOP.edge;
 const FIT = [[-TOP.hw, 0, TOP.z0], [TOP.hw, 0, TOP.z0], [-TOP.hw, -DROP, TOP.z1 + 0.35], [TOP.hw, -DROP, TOP.z1 + 0.35], [-3.4, 1.4, -2.9], [3.4, 1.4, -2.9]];   // what the camera must keep in view
 const clamp01 = u => Math.max(0, Math.min(1, u));
-const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const calm = () => calmNow();
 
 const V = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 /** A box with rounded edges and corners. */
@@ -273,7 +274,7 @@ export function createYacht3d(host, { onTap = () => {}, onLost = () => {} } = {}
   /** A die tossed from where it is to its place, tumbling, bouncing, landing on `value`. */
   function toss(d, spot, value, delay) {
     const end = showing(value, spot.yaw);
-    if (calm()) { calmPlace(d, spot, value); return; }
+    if (calmNow()) { calmPlace(d, spot, value); return; }
     const token = d.token = {}, p0 = d.p.clone(), t0 = performance.now() + delay, T = 950 + Math.random() * 160;
     const axis = new THREE.Vector3(Math.random() - 0.5, 0.35 + Math.random() * 0.3, Math.random() - 0.5).normalize(), turns = (3 + Math.random() * 1.6) * Math.PI * 2, whirl = new THREE.Quaternion();
     go(t => {
@@ -289,7 +290,7 @@ export function createYacht3d(host, { onTap = () => {}, onLost = () => {} } = {}
   /** A die lifted and set down in another place (held, or let go), keeping its face. */
   function hop(d, spot, value) {
     const end = showing(value, spot.yaw);
-    if (calm()) { calmPlace(d, spot, value); return; }
+    if (calmNow()) { calmPlace(d, spot, value); return; }
     const token = d.token = {}, p0 = d.p.clone(), q0 = d.q.clone(), t0 = performance.now(), T = 380;
     go(t => {
       if (d.token !== token) return false;

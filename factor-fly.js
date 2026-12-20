@@ -6,9 +6,10 @@
 // With reduced motion, a hidden page or a pause nothing flies: the page has already drawn the counts as they are.
 // The page tells `where(point, flight)` (the centre of a place on screen, { x, y }) and `land(flight)` (a card arrived).
 import { resFace, devFace, cardBack } from "./factor-icons.js";
+import { calmQuery } from "./motion.js";
 
 export const FLY_MS = 380, STAGGER = 80, EASE = "cubic-bezier(.3, .7, .2, 1)";
-const still = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
+const still = calmQuery;
 
 export function createFlights({ where, land = () => {} }) {
   const fx = document.createElement("div");

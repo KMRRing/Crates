@@ -73,7 +73,7 @@ html[data-mode="night"] { --mr-in: #7CC4CC; --mr-good: #7FC2A8; --mr-bad: #E8806
 .mr-svg.solved .mr-c.barge .mr-deck { animation: mr-wave .8s ease-out var(--d, 0ms) both; }
 /* every keyframe written out: an implicit one took SVG's default fill while a barge waited for its turn */
 @keyframes mr-wave { 0% { fill: var(--mr-deck); } 40% { fill: var(--mr-gilt); } 100% { fill: var(--mr-gilt); } }
-@media (prefers-reduced-motion: reduce) { .mr-svg.solved .mr-c.barge .mr-deck { animation: none; fill: var(--mr-gilt); } }
+html.calm .mr-svg.solved .mr-c.barge .mr-deck { animation: none; fill: var(--mr-gilt); }
 
 /* the 3D view: the harbour (moor-3d.js) over the board's place, played the same way; the counts are labels of the page laid over the quay */
 .mr-model { position: absolute; inset: .5rem; overflow: hidden; border-radius: 4px; background: var(--mr-tile); }

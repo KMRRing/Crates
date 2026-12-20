@@ -12,6 +12,7 @@ import * as THREE from "./vendor/three-run.js";
 import { SHAPES } from "./drift-shapes.js";
 import { WATER, EMPTY, MOORED, SEALED } from "./drift-engine.js";
 import { sound } from "./drift-sound.js";
+import { calm } from "./motion.js";
 
 const DECK = 0.36, DX = [0, 1, 0, -1], DZ = [-1, 0, 1, 0];
 const HALF = [0.32, 0.35, 0.25, 0.28, 0.26], TOP = [0.64, 0.7, 0.5, 0.52];       // a good's half height and height (a rock's half is last)
@@ -459,7 +460,7 @@ export function create3D(box_, opts = {}) {
     return new Promise(done => { tweens.push({ ms, fn, at: 0, done }); invalidate(); });
   }
   const finish = () => { const t = tweens; tweens = []; for (const w of t) { w.fn(1); w.done(); } paint(); invalidate(); };
-  const ambientOn = () => !disposed && !paused && !document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const ambientOn = () => !disposed && !paused && !document.hidden && !calm();
   function invalidate() {
     if (disposed) return;
     if (tweens.length) { if (timer) { clearTimeout(timer); timer = 0; } if (!raf) raf = requestAnimationFrame(frame); }

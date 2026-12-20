@@ -50,7 +50,7 @@ html[data-theme="office"][data-mode="night"] { --ml-in: #479EF5; }
 .ml-next { display: block; width: min(9rem, 80%); height: .3rem; border-radius: 2px; background: var(--rule); overflow: hidden; }
 .ml-next i { display: block; height: 100%; background: var(--ml-in); transform-origin: left; animation: ml-fuse linear forwards; }
 @keyframes ml-fuse { from { transform: scaleX(1); } to { transform: scaleX(0); } }
-@media (prefers-reduced-motion: reduce) { .ml-next i { animation: none; } }
+html.calm .ml-next i { animation: none; }
 
 /* ---------- your cards and your buttons ---------- */
 .ml-side { display: flex; flex-direction: column; gap: .35rem; padding-top: .45rem; }

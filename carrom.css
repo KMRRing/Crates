@@ -58,7 +58,7 @@ html[data-theme="office"][data-mode="night"] { --ca-in: #479EF5; }
 .ca-go.nudge { flex: 0 0 3.2rem; font-size: 1.3rem; line-height: 1; }
 .ca-dots::after { content: "…"; animation: ca-dots 1.2s steps(4, end) infinite; display: inline-block; width: 1em; overflow: hidden; vertical-align: bottom; }
 @keyframes ca-dots { from { width: 0; } to { width: 1em; } }
-@media (prefers-reduced-motion: reduce) { .ca-dots::after { animation: none; } }
+html.calm .ca-dots::after { animation: none; }
 
 .ca-sheet p { line-height: 1.45; }
 .ca-rules h3 { margin: .9rem 0 .2rem; font-size: .8rem; text-transform: var(--caps); letter-spacing: calc(.12em * var(--track)); color: var(--brass-lo); }

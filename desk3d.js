@@ -17,6 +17,7 @@
 //   range:    degrees of parallax each way (default 3.2)
 //   askMotion: on iOS, ask for motion permission at the first tap on the board (a system prompt; off by default)
 import { defaultIs3D, wants3D, onDefaultChange } from "./mode3d.js";
+import { calmQuery } from "./motion.js";
 
 const REST_X = 17, FIT = 0.95;                                   // the slab's rest tilt (deg) and the scale that keeps its near edge on the desk (match desk3d.css)
 
@@ -36,7 +37,7 @@ export function deskView(game) {
 export function desk3d(stage, host, opts = {}) {
   const root = opts.root || stage.closest("#app") || document.body;
   const pressSel = opts.press || ".dg-c", range = opts.range ?? 3.2;
-  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const calm = calmQuery;
   const world = document.createElement("div"), desk = document.createElement("div");
   world.className = "d3-world";
   desk.className = "d3-desk";

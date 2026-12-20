@@ -19,6 +19,7 @@ import { SEA, LAND } from "./nurikabe-engine.js";
 import { works, plotsOf, outward } from "./nurikabe-works.js";
 import { createScenery, paintBackdrop } from "./nurikabe-scene.js";
 import { scale } from "./wide.js";
+import { calm } from "./motion.js";
 
 const DEG = Math.PI / 180;
 export const MIN_EL = 32 * DEG, MAX_EL = 84 * DEG, FOV = 30 * DEG;
@@ -528,7 +529,7 @@ export function createModel(host, opts = {}) {
   let zoom = 1;
   const pan = { x: 0, z: 0 };
   const LOOK = new THREE.Vector3(0, LOOK_Y, 0), V = new THREE.Vector3(), G = new THREE.Vector3();
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const still = calm();
   function pose() {
     LOOK.set(pan.x, LOOK_Y, pan.z);
     camera.position.set(Math.sin(az) * Math.cos(el) * dist, Math.sin(el) * dist, Math.cos(az) * Math.cos(el) * dist).add(LOOK);

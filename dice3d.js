@@ -12,13 +12,14 @@ import * as THREE from "./vendor/three.js";
 import { CanvasTexture, SRGBColorSpace } from "./vendor/three-tex.js";
 import { FACES, FRAME, PIP_AT, ATLAS, cellOf, faceAt, atlasUV, keyNumber, tumble, diffDice, seeded, mix } from "./dice3d-geo.js";
 import { flatMode } from "./mode3d.js";
+import { calm as calmNow } from "./motion.js";
 
 export { FACES, PIP_AT, keyNumber, scatter } from "./dice3d-geo.js";
 const PCF = 1;                                                       // the plain PCF shadow map (the soft one is not in the bundle)
 const NEAR = 1, FAR = 400;
 const clamp01 = u => Math.max(0, Math.min(1, u));
 const ease = u => u * u * (3 - 2 * u);
-const calm = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
+const calm = () => calmNow();
 const V = new THREE.Vector3(), W = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), AX = new THREE.Vector3(1, 0, 0);
 
 // ---------- geometry ----------
@@ -402,7 +403,7 @@ export function createDiceStage(host, o = {}) {
     /** A tumble from where the die is to its rest, landing on its value. */
     function toss(d, delay = 0, from = null) {
       const r = d.rest, end = showing(d.value, r.yaw);
-      if (calm()) { settle(d); return; }
+      if (calmNow()) { settle(d); return; }
       const tb = tumble(mix(keyNumber(String(d.id)), d.value)), s = r.size;
       const p0 = from ? new THREE.Vector3(from.x, s * (from.y ?? 0.5), from.z) : d.p.clone(), t0 = performance.now() + delay, ms = tb.ms * (from ? 0.9 : 0.62);
       const axis = new THREE.Vector3(tb.ax, tb.ay, tb.az).normalize(), whirl = new THREE.Quaternion();
@@ -421,7 +422,7 @@ export function createDiceStage(host, o = {}) {
       const r0 = d.rest, p0 = d.p.clone(), q0 = d.q.clone(), far = Math.hypot(rest.x - p0.x, rest.z - p0.z) / rest.size;
       d.rest = rest;
       const end = showing(d.value, rest.yaw);
-      if (calm()) { settle(d); return; }
+      if (calmNow()) { settle(d); return; }
       const t0 = performance.now(), ms = far < 1.7 ? 200 : 420, rise = far < 1.7 ? 0 : 0.9 * rest.size;
       animate(d, t => {
         const u = clamp01((t - t0) / ms), e = ease(u);
@@ -434,7 +435,7 @@ export function createDiceStage(host, o = {}) {
     /** Turned over to show its face: it hops and spins a half turn. */
     function turn(d, delay = 0) {
       const r = d.rest, end = showing(d.value, r.yaw);
-      if (calm()) { settle(d); return; }
+      if (calmNow()) { settle(d); return; }
       const t0 = performance.now() + delay, ms = 560, flipper = new THREE.Quaternion(), s = r.size;
       d.sc = 1;
       animate(d, t => {
@@ -447,7 +448,7 @@ export function createDiceStage(host, o = {}) {
     }
     /** Appears: grows from nothing with a small hop (or flies in from `from`). */
     function appear(d, from) {
-      if (calm()) { settle(d); return; }
+      if (calmNow()) { settle(d); return; }
       if (from) { toss(d, 0, from); return; }
       const r = d.rest, t0 = performance.now(), ms = 300, s = r.size, end = showing(d.value, r.yaw);
       animate(d, t => {
@@ -460,7 +461,7 @@ export function createDiceStage(host, o = {}) {
     }
     function leave(d, to) {
       d.leaving = true;
-      if (calm()) { live.delete(d.id); return; }
+      if (calmNow()) { live.delete(d.id); return; }
       const t0 = performance.now(), ms = 300, p0 = d.p.clone(), s = d.rest.size;
       animate(d, t => {
         const u = clamp01((t - t0) / ms), e = ease(u);
@@ -476,7 +477,7 @@ export function createDiceStage(host, o = {}) {
     function setDice(list, { snap = false, to = null } = {}) {
       const after = list.map(e => ({ ...e, size: e.size || 1 }));
       const diff = diffDice(before, after);
-      const instant = snap || first || calm() || (performance.now() - resized < 250 && !diff.born.length && !diff.gone.length);
+      const instant = snap || first || calmNow() || (performance.now() - resized < 250 && !diff.born.length && !diff.gone.length);
       const byId = new Map(after.map(e => [e.id, e]));
       const apply = (d, e) => {
         d.style = e.style; d.gold = !!e.gold; d.dashed = !!e.dashed; d.ring = !!e.ring; d.dot = !!e.dot; d.liftTo = e.lift ? 0.32 : 0; d.size = e.size;

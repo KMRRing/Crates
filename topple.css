@@ -38,7 +38,7 @@ html[data-mode="night"] { --tp-yellow: #E2B544; --tp-red: #D06A58; --tp-blue: #4
   text-transform: var(--caps); letter-spacing: calc(.1em * var(--track)); color: var(--ink-soft); }
 .tp-bar { position: relative; flex: 1 1 0; height: .5rem; border: 1px solid var(--rule); border-radius: 2px; background: var(--yard); }
 .tp-bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--tp-in); transition: width .45s ease-out; }
-@media (prefers-reduced-motion: reduce) { .tp-bar i { transition: none; } }
+html.calm .tp-bar i { transition: none; }
 .tp-bar u { position: absolute; top: -1px; bottom: -1px; width: 1px; background: var(--brass); }
 .tp-bar u:nth-of-type(1) { left: 33.33%; }
 .tp-bar u:nth-of-type(2) { left: 66.67%; }

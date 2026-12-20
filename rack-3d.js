@@ -12,6 +12,7 @@ import { CanvasTexture, SRGBColorSpace } from "./vendor/three-tex.js";
 import { speaker, audible } from "./volume.js";
 import { createGesture } from "./moor-gesture.js";
 import { SIZE, CELLS, premiumAt, valueOf } from "./rack-rules.js";
+import { calm } from "./motion.js";
 
 const DEG = Math.PI / 180;
 const FOV = 30 * DEG, FAR = 400, MIN_EL = 18 * DEG, TOP_EL = 89.4 * DEG;
@@ -426,7 +427,7 @@ export function createBoard3d(host, opts = {}) {
 
   // ---------- drawing: a frame only when something moved ----------
   let shown = false, held = false, frameId = 0, lastFrame = 0, lostTimer = 0, skinStale = false;
-  const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const still = calm();
   /** Advances the glide and the drops to `now`; says whether more frames are due. */
   function step(now) {
     let more = false;

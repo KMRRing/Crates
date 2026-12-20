@@ -10,6 +10,7 @@
 import { solidBoard, AREA_TO_SIZE } from "./mines-solid.js";
 import { probeIn, readPalette, flagGlyph, mineGlyph, startGlyph, css, mix, alpha } from "./mines-draw.js";
 import { scale } from "./wide.js";
+import { calm } from "./motion.js";
 
 // ---------- turns: quaternions [w, x, y, z], from the solid's own frame to the view's (x right, y up, z to you) ----------
 const qmul = (a, b) => [
@@ -64,7 +65,7 @@ const SHADES = 16;                                        // steps of sunlight a
 // (it still faces you at nine-tenths: well inside fair)
 const TILT = qmul(qaxis([0, 1, 0], -20 * Math.PI / 180), qaxis([1, 0, 0], 16 * Math.PI / 180));
 /** The phone asks for less motion: a turn to a cell happens at once, and a flick doesn't spin on. */
-const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const still = () => calm();
 
 export function createSolidView(host) {
   const canvas = document.createElement("canvas");

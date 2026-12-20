@@ -6,11 +6,12 @@
 import { linesOf, coordsOf, cellAt } from "./survey-engine.js";
 import { skinNow } from "./survey-skin.js";
 import { plateOf, plateShape, plateText } from "./survey-plate.js";
+import { calm as calmNow } from "./motion.js";
 
 const GAP = 0.55;                 // between slices, in cubes
 const MAX_ZOOM = 4, PAD = 0.3;    // the zoom; the edge round the whole, in cubes
 const CHIP_MS = 240, STRIKE_MS = 420, MARK_MS = 180;
-const calm = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
+const calm = () => calmNow();
 
 // ---------- where things are (pure: tests/survey-flat.mjs) ----------
 const FIT = 0.95;                 // a plate (a plain one is 0.86 of a cube) may use this much of the room it is given, so two never touch
@@ -149,7 +150,7 @@ export function createFlat(host) {
     let order = 0;
     for (let i = 0; i < n ** 3; i++) {
       const s = stateOf(i, gone, shown), m = s === 0 && marked.has(i) ? 1 : 0;
-      if (animate && !first && !calm()) {
+      if (animate && !first && !calmNow()) {
         if (s !== st[i] && s === 1) anims.set(i, { kind: "chip", t0: now + order++ * 45, was: st[i] });
         else if (s !== st[i] && s === 2) anims.set(i, { kind: "strike", t0: now });
         else if (m && !mk[i]) anims.set(i, { kind: "mark", t0: now });

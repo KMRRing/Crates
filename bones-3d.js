@@ -17,6 +17,7 @@ import {
   DEG, DIST, TILE_T, RIM, RAIL, START_ELEV, MAX_YAW, planTable, viewIn, groundAt, pixelOf, nearestPlace, worldOf, flight, pileSpot, handOrigin,
   clampElev, clampYaw, clampZoom,
 } from "./bones-3d-geo.js";
+import { calm } from "./motion.js";
 
 const PCF = 1;                                                 // the shadow map type 'PCF' (not in the bundle's exports); its radius softens it
 const MAX_TILE = 2.6;                                          // rem: a tile's short side at most, as the flat table's cap
@@ -316,7 +317,7 @@ export function createTable(host, opts = {}) {
   }
 
   // ---------- the tiles ----------
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduce = calm();
   let model = null, L = null, pose = Array.from({ length: COUNT }, () => null);        // pose: where each tile is now (null: not on the table)
   let ghosts = [];                                                                     // the pending places: { end, x, z, yaw }
   const mat = new THREE.Matrix4(), pos = new THREE.Vector3(), quat = new THREE.Quaternion(), qa = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);

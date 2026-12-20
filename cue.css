@@ -30,7 +30,7 @@ html:not([data-theme="office"]) .cu-stage { box-shadow: inset 0 0 0 4px var(--sh
   border-radius: 50%; border: 3px solid var(--cu-in); opacity: 0; pointer-events: none; }
 .cu-stage.burst::after { animation: cu-burst .55s ease-out; }
 @keyframes cu-burst { from { transform: scale(.35); opacity: .7; } to { transform: scale(2.3); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .cu-word.pop, .cu-stage.burst::after { animation: none; } }
+html.calm .cu-word.pop, html.calm .cu-stage.burst::after { animation: none; }
 
 /* the countdown under the word: an empty ring for the second to read it, then the numeral and an arc of enamel that
    runs out with the three seconds; at nought the ring and numeral take the enamel and the card flashes once. Sized to
@@ -54,7 +54,7 @@ html[data-theme="office"] .cu-ticks { display: none; }
   background: color-mix(in srgb, var(--cu-in) 15%, transparent); box-shadow: inset 0 0 0 4px var(--cu-in); }
 .cu-stage.ding::before { animation: cu-ding .9s ease-out; }
 @keyframes cu-ding { 0%, 25% { opacity: 1; } to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .cu-num.tick, .cu-stage.ding::before { animation: none; } }
+html.calm .cu-num.tick, html.calm .cu-stage.ding::before { animation: none; }
 
 .cu-foot { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.75rem; padding-top: .3rem; }
 .cu-back { min-height: 2.75rem; font-size: .95rem; }

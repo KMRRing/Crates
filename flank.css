@@ -70,7 +70,7 @@ html[data-theme="office"][data-mode="night"] { --fk-in: #479EF5; }
 .fk-face.d::after { inset: 33%; background: var(--fk-pip); }
 .fk-face.l { background: radial-gradient(circle at 34% 30%, var(--fk-light-hi), var(--fk-light) 66%); border: 2px solid var(--fk-light-edge); transform: rotateY(180deg); -webkit-transform: rotateY(180deg); box-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
 .fk-face.l::after { inset: 24%; border: 2px solid var(--fk-ring); }
-@media (prefers-reduced-motion: reduce) { .fk-disc, .fk-coin { transition: none !important; } }
+html.calm .fk-disc, html.calm .fk-coin { transition: none !important; }
 
 /* marks: the squares you may play (quiet), the move just made, the coach's choice, and a lesson's verdicts */
 .fk-dot { position: absolute; left: 36%; top: 36%; width: 28%; height: 28%; border-radius: 50%; border: 2px solid var(--fk-mark); box-sizing: border-box; display: none; pointer-events: none; }

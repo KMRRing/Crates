@@ -17,6 +17,7 @@ import * as THREE from "./vendor/three.js";
 import { CanvasTexture, SRGBColorSpace } from "./vendor/three-tex.js";
 import { seatSpots, stacks, stackAt, STACK } from "./party-coup-table.js";
 import { paintEmblem, NAMES } from "./party-coup-art.js";
+import { calm, calmQuery } from "./motion.js";
 
 const DEG = Math.PI / 180;
 const FOV = 34 * DEG, EL = 58 * DEG;
@@ -294,7 +295,7 @@ export function createTable(host, { onLost = () => {}, onRestored = () => {}, on
   const dyn = new THREE.Group();
   scene.add(dyn);
   let skin = skinNow(), data = null, spots = [], coinSlots = [], width = 1, height = 1, aspect = 1.6, rx = 3, rz = 2, shown = false, held = false, frameId = 0, lastDraw = 0, dirty = true;
-  let still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let still = calm();
   const born = new Map();                                                 // uid → coins last drawn, and when each new one fell
   const tags = new Map(), VA = new THREE.Vector3(), MA = new THREE.Matrix4(), QA = new THREE.Quaternion(), VB = new THREE.Vector3();
   let claimTag = null, deckTag = null, mineBox = null;
@@ -562,9 +563,9 @@ export function createTable(host, { onLost = () => {}, onRestored = () => {}, on
 
   new ResizeObserver(resize).observe(host);
   new MutationObserver(applySkin).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-mode"] });
-  const dark = matchMedia("(prefers-color-scheme: dark)"), calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const dark = matchMedia("(prefers-color-scheme: dark)"), quiet = calmQuery;
   dark.addEventListener?.("change", () => { applySkin(); wake(); });
-  calm.addEventListener?.("change", () => { still = calm.matches; dirty = true; wake(); });
+  quiet.addEventListener("change", () => { still = quiet.matches; dirty = true; wake(); });
   document.addEventListener("visibilitychange", wake);
   document.fonts?.ready.then(() => { place(); dirty = true; wake(); });
   canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); onLost(); });

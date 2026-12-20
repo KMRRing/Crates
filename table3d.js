@@ -18,6 +18,7 @@
 // what is `quiet` (a partner's watching frame shows no motion).
 import { cardHtml, backHtml } from "./cards.js";
 import { flatMode } from "./mode3d.js";
+import { calmQuery } from "./motion.js";
 
 export const ASPECT = 1.4;                                       // a card's height over its width (cards.css: 2.5em by 3.5em)
 export const TILT = 20;                                          // the plane's tilt, degrees
@@ -146,7 +147,7 @@ export function settle(el) {
   if (!el?.animate || still?.matches) return;
   el.animate([{ scale: 1.14, translate: "0 -.28em", boxShadow: "0 .6em .9em -.1em rgba(0, 0, 0, .42)" }, { scale: .97, translate: "0 0", offset: .6 }, { scale: 1 }], { duration: 300, easing: "ease-out" });
 }
-const still = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
+const still = calmQuery;
 const LIFT = 48;                                                 // px toward you: a card in the air clears the plates standing on the cloth
 /**
  * The move, in the cloth's own plane (px across and down it, and `z` toward you), that puts `el`'s centre at the screen point `p`.

@@ -70,7 +70,7 @@ html[data-mode="night"] { --lan-in: #6FBFCC; --lan-good: #7FC2A8; --lan-bad: #E8
 .lan-svg.solved .lan-c.lit .lan-cell { animation: lan-wave .8s ease-out var(--d, 0ms) both; }
 /* every keyframe written out: an implicit one took SVG's default fill while a cell waited for its turn */
 @keyframes lan-wave { 0% { fill: var(--lan-glow); } 40% { fill: var(--lan-gilt); } 100% { fill: color-mix(in srgb, var(--lan-gilt) 55%, var(--lan-tile)); } }
-@media (prefers-reduced-motion: reduce) { .lan-svg.solved .lan-c.lit .lan-cell { animation: none; fill: color-mix(in srgb, var(--lan-gilt) 55%, var(--lan-tile)); } }
+html.calm .lan-svg.solved .lan-c.lit .lan-cell { animation: none; fill: color-mix(in srgb, var(--lan-gilt) 55%, var(--lan-tile)); }
 
 /* the 3D view: the sea (lanterns-3d.js) over the flat board's place, played the same way; the numbers are chips of the page laid over its rocks */
 .lan-model { position: absolute; inset: .5rem; overflow: hidden; border-radius: 4px; background: var(--lan-tile); }

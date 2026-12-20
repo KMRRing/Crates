@@ -30,7 +30,7 @@ check(/board3d\?\.hold\(true\)/.test(page) && /board3d\?\.hold\(false\)/.test(pa
 check(/settings:flat/.test(page), "the main menu's battery saver setting reaches an open game");
 check(/marks: \(\) => false/.test(three), "no drag begins a stroke: a drag only turns the view");
 check(/opts\.onTap\?\.\(pt\)/.test(three) && /createGesture/.test(three), "a tap on a point is the page's tap");
-check(/prefers-reduced-motion/.test(three) && /webglcontextlost/.test(three) && /document\.hidden/.test(three), "reduced motion, a lost context and a hidden tab are listened to");
+check(/from "\.\/motion\.js"/.test(three) && /webglcontextlost/.test(three) && /document\.hidden/.test(three), "reduced motion, a lost context and a hidden tab are listened to");
 check(/devicePixelRatio \|\| 1, 2/.test(three), "WebGL's pixel ratio is capped at 2");
 check(!/\bfilter\s*:/.test(css.split("/* 3D:")[1] || ""), "no CSS filter on the 3D picture");
 check(!/(alert|confirm|prompt)\s*\(/.test(three), "no native pop-ups");

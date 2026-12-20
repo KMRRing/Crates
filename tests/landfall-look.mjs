@@ -83,7 +83,7 @@ const root = new URL("../", import.meta.url).pathname;
   const page = fs.readFileSync(root + "landfall.js", "utf8"), scene = fs.readFileSync(root + "landfall-scene.js", "utf8"), stage = fs.readFileSync(root + "landfall-stage.js", "utf8");
   check(/wants3D\(read\(KEY\.view, null\), "3d"\)/.test(page) && /setView\("3d", false\)/.test(page), "the view is the suite's default (mode3d.js) until the player picks one");
   check(/if \(remember\) write\(KEY\.view, v\)/.test(page) && /read\(KEY\.view, null\) == null/.test(page), "the choice is written only when the player makes it, and the setting still moves a game with none");
-  check(/prefers-reduced-motion/.test(page) && /reduced\(\)/.test(scene), "the roll, the spray and the flag stand still under reduced motion");
+  check(/from "\.\/motion\.js"/.test(page) && /reduced\(\)/.test(scene), "the roll, the spray and the flag stand still under reduced motion");
   check(/vendor\/three-run\.js/.test(scene) && /InstancedMesh\(quad, starMat, NSTAR\)/.test(scene), "the stars are one instanced mesh");
   check(/import\("\.\/landfall-stage\.js"\)/.test(page) && !/from "\.\/landfall-stage\.js"/.test(page), "the 3D parts load only when the page goes 3D");
   check(/adapt\(quality/.test(stage), "the resolution adapts to the frame rate");

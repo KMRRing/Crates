@@ -106,7 +106,7 @@ check(!/^import .*crown-3d/m.test(page) && /import\("\.\/crown-3d\.js"\)/.test(p
 check(/!IN_FRAME && !lost3d/.test(page), "a partner's watching frame and a device that lost WebGL draw the flat board");
 check(/onLost: \(\) => \{ lost3d = true/.test(page) && /webglcontextlost/.test(view), "a lost WebGL context sends the page back to the flat board");
 check(/onPause\(\(\) => board3d\?\.hold\(true\)/.test(page) && /hold\(on\)/.test(view), "the menu, the rules and the games screen stand the 3D board still");
-check(/prefers-reduced-motion: reduce/.test(view), "reduced motion plays no hops");
+check(/from "\.\/motion\.js"/.test(view), "reduced motion plays no hops");
 check(/tapSquare/.test(page) && /function tap3d/.test(page) && /canAct\(\)/.test(page.slice(page.indexOf("function tap3d"), page.indexOf("function tap3d") + 200)), "a tap on the 3D board goes through the flat board's own tap, and only when it is your move");
 check(/import \* as THREE from "\.\/vendor\/three\.js"/.test(view), "the model is three.js from the device's own copy");
 check(/crown-3d\.css/.test(html) && /\.cr3 /.test(css), "the page links the 3D stylesheet");

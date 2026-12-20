@@ -5,11 +5,12 @@
 // The model: { lanes: [lane], ports: [{ i, name, lon, lat, lab, value, ring, cls, fill, free, fort, items: [{ kind, n, fill }] }] }.
 import { camera, drawWorld, laneLine, turn, zoom, frame, between, HOME, A_MIN, A_MAX, WATERS } from "./carrack-globe.js";
 import { scale } from "./wide.js";
+import { calm } from "./motion.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const CHAR_W = 5.0, NAME_H = 8.5, TAP = 15, PAD = 30;
-const quiet = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const quiet = () => calm();
 
 /** A name's box beside a dot at (x, y), by the side `at` (e w n s ne nw se sw). */
 function boxAt(x, y, w, at) {

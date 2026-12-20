@@ -10,6 +10,7 @@ import { LINE, CROSS, INSIDE, OUTSIDE, labelOf } from "./slitherlink-engine.js";
 import { normalise, MARGIN, LAND_BASE, edgeEnds, insideCells, insideAt, loopPath, seaCourse, course, harbourOf, landMesh, seaMesh, coastDistance, heightAt, groundPoint, fitDistance, FOV, ELEVATION } from "./slitherlink-3d-geo.js";
 import * as T from "./slitherlink-3d-tex.js";
 import { SEA, shipGeometry, shipMaterial } from "./sea-3d.js";
+import { calm } from "./motion.js";
 
 const BUSY_MS = 1000 / 40;
 const GROW_MS = 150, ERASE_MS = 70;                            // an edge inks in over this long; and fades out
@@ -549,7 +550,7 @@ export function createChart(host, opts = {}) {
   document.addEventListener("visibilitychange", wake);
   canvas.addEventListener("webglcontextlost", e => e.preventDefault());
   canvas.addEventListener("webglcontextrestored", () => { applySkin(); wake(); });
-  still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  still = calm();
   dressDesk();
   applySkin();
   resize();

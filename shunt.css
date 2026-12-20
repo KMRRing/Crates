@@ -67,7 +67,7 @@ html[data-mode="night"] { --sh-wood: #3C2517; --sh-baize: #1D362C; --sh-recess: 
 .sh-btn.plate:disabled { background: var(--sheet); color: var(--ink-soft); border-color: var(--brass); outline: 0; opacity: .5; }
 .sh-btn.hl { border: 2px solid var(--plate); background: color-mix(in srgb, var(--brass) 28%, var(--sheet)); animation: sh-pulse .7s ease-in-out infinite alternate; }
 @keyframes sh-pulse { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--brass) 55%, transparent); } to { box-shadow: 0 0 0 .3rem color-mix(in srgb, var(--brass) 0%, transparent); } }
-@media (prefers-reduced-motion: reduce) { .sh-btn.hl { animation: none; } }
+html.calm .sh-btn.hl { animation: none; }
 
 .sh-toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 1.2rem); transform: translateX(-50%); z-index: 40; width: max-content; max-width: min(92vw, 30rem); margin: 0;
   padding: .55rem .9rem; border-radius: 4px; background: var(--ink); color: var(--yard); font-weight: 650; font-size: .95rem; text-align: center; opacity: 0; pointer-events: none; transition: opacity .18s; }

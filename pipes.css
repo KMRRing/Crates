@@ -46,7 +46,7 @@ html[data-theme="office"][data-mode="night"] { --pi-stone: #5C5C5C; --pi-wall: #
 .pi-board .pick.bad { stroke: var(--pi-bad); stroke-dasharray: none; }
 .pi-board .spill-x { stroke: var(--pi-bad); stroke-width: 5; stroke-linecap: round; pointer-events: none; }
 @keyframes pi-pulse { 50% { opacity: .35; } }
-@media (prefers-reduced-motion: reduce) { .pi-board .next { animation: none; } }
+html.calm .pi-board .next { animation: none; }
 
 /* ---------- under the stage: the line saying what's happening, and the buttons ---------- */
 .pi-bar { display: grid; gap: .45rem; margin-top: .5rem; }
@@ -199,7 +199,7 @@ html[data-mode="night"] { --gr-steel: #B4BEC6; --gr-ruby: #E0506A; --gr-dial: #E
 /* a jam strains every wheel it locks, before and after it (Korbi, 11 Nov 2026): they jitter where they stand, the jam's own loop red, the rest not */
 .pi-board .gear:is(.jam, .locked) .spin { animation: pi-strain .11s linear infinite alternate; }
 @keyframes pi-strain { from { transform: rotate(-2.4deg); } to { transform: rotate(2.4deg); } }
-@media (prefers-reduced-motion: reduce) { .pi-board .gear.jam .g-body, .pi-board .gear:is(.jam, .locked) .spin { animation: none; } }
+html.calm .pi-board .gear.jam .g-body, html.calm .pi-board .gear:is(.jam, .locked) .spin { animation: none; }
 
 /* ---------- Gears 2 (5 November 2026): tooth sizes are metals, layers are shadows, goals carry chips ---------- */
 :root { --gr-rose: #D9967F; --gr-rose-dark: #8E5240; --gr-blue: #8EA3BE; --gr-blue-dark: #3F546F; }

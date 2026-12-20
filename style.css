@@ -212,7 +212,7 @@ dialog.apps {
 dialog.apps::backdrop { background: var(--yard); }
 dialog.apps[open] { animation: apps-in .16s ease-out; }
 @keyframes apps-in { from { opacity: 0; transform: scale(.985); } }
-@media (prefers-reduced-motion: reduce) { dialog.apps[open] { animation: none; } }
+html.calm dialog.apps[open] { animation: none; }
 .apps-inner { max-width: 46rem; height: 100%; margin: 0 auto; display: flex; flex-direction: column; }
 dialog.apps .pick-head h2 { font-size: 1.4rem; font-weight: 800; font-stretch: var(--wide); letter-spacing: calc(.14em * var(--track)); text-transform: var(--caps); }
 .apps-actions { display: flex; gap: .45rem; }
@@ -309,7 +309,7 @@ dialog.apps .app-tile { position: relative; }
   .find-body { grid-template-columns: minmax(0, 1fr) 10rem 10rem; }
   .find-field { grid-column: auto; }
 }
-@media (prefers-reduced-motion: reduce) { .apps-find, .apps-find.on { transition: none; } }
+html.calm .apps-find, html.calm .apps-find.on { transition: none; }
 .apps-none { text-align: center; color: var(--ink-soft); padding: 1.25rem 0; }
 .apps-none[hidden] { display: none; }
 .apps-none p { margin: 0 0 .6rem; }
@@ -659,10 +659,7 @@ dialog.sheet::backdrop { background: rgba(10, 18, 24, .45); }
 .pick-list .st { color: var(--ink-soft); }
 .stats { color: var(--ink-soft); margin: 0 0 .6rem; }
 .link { background: none; border: 0; color: var(--ink-soft); text-decoration: underline; padding: 0; cursor: pointer; }
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
-}
+html.calm *, html.calm *::before, html.calm *::after { animation: none !important; transition: none !important; }
 
 /* rooms.js: choosing which player to carry on as */
 .seat-list { display: grid; gap: .5rem; margin: .8rem 0 .4rem; }
@@ -764,7 +761,7 @@ html[data-theme="office"] .coop-leave { border-radius: 12px; font-stretch: 100%;
 dialog.menu-sheet { border-radius: 10px 10px 0 0; padding: 0 1.1rem calc(1rem + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -8px 30px rgba(0, 0, 0, .18); }
 dialog.menu-sheet[open] { animation: menu-up .22s cubic-bezier(.2, .8, .2, 1); }
 @keyframes menu-up { from { transform: translateY(1.5rem); opacity: .4; } }
-@media (prefers-reduced-motion: reduce) { dialog.menu-sheet[open] { animation: none; } }
+html.calm dialog.menu-sheet[open] { animation: none; }
 @media (min-width: 640px) { dialog.menu-sheet { margin: auto; border-radius: 10px; border: 1.5px solid var(--brass); max-width: 30rem; box-shadow: 0 16px 48px rgba(0, 0, 0, .25); } }
 dialog.menu-sheet .pick-head { align-items: center; padding: .9rem 0 .5rem; }
 dialog.menu-sheet .pick-head h2 { font-size: 1rem; }
@@ -815,14 +812,12 @@ html.busy .cx-load.on { animation-delay: 0s; }
 /* Reduce Motion stops every animation (the global rule above), and a phone with it on showed a mark that never turned, or
    none at all while a page loaded. The turning is the progress indicator, not decoration, so the mark keeps it, and its fade-in
    (which is what keeps it from flashing on a page that is ready at once). The rest of the stage's motion still goes. */
-@media (prefers-reduced-motion: reduce) {
-  .cx-load .m { animation: cx-turn linear infinite !important; }
-  .cx-load .a { animation-duration: 3s !important; }
-  .cx-load .r { animation-duration: 6s !important; animation-direction: reverse !important; }
-  .cx-load .b, .cx-load .d { animation-duration: 1.5s !important; animation-direction: reverse !important; }
-  html:not(.ready) .cx-load.on, html.busy .cx-load.on, html:not(.ready) body::after, html.busy body::after { animation: busy-in .2s .35s both !important; }
-  html.busy .cx-load.on, html.busy body::after { animation-delay: 0s !important; }
-}
+html.calm .cx-load .m { animation: cx-turn linear infinite !important; }
+html.calm .cx-load .a { animation-duration: 3s !important; }
+html.calm .cx-load .r { animation-duration: 6s !important; animation-direction: reverse !important; }
+html.calm .cx-load .b, html.calm .cx-load .d { animation-duration: 1.5s !important; animation-direction: reverse !important; }
+html.calm:not(.ready) .cx-load.on, html.calm.busy .cx-load.on, html.calm:not(.ready) body::after, html.calm.busy body::after { animation: busy-in .2s .35s both !important; }
+html.calm.busy .cx-load.on, html.calm.busy body::after { animation-delay: 0s !important; }
 html.joining:not(.ready) body::after { content: var(--busy-say, ""); }
 html.busy body[data-busy-step]::before, html.joining:not(.ready) body::before {
   content: attr(data-busy-step); position: fixed; z-index: 2147483001; left: 50%; top: calc(50vh + min(23vw, 6.5rem) + 2.6rem);
@@ -837,10 +832,8 @@ html.busy body[data-busy-step]::before, html.joining:not(.ready) body::before {
 }
 html.joining:not(.ready) body::before { content: var(--busy-step, ""); pointer-events: none; animation: busy-in .2s .35s both, busy-glint 1.8s .35s linear infinite; }
 @keyframes busy-glint { from { background-position: -67% 0, 0 0, 0 0; } to { background-position: 167% 0, 0 0, 0 0; } }
-@media (prefers-reduced-motion: reduce) {
-  html:not(.ready) body::before { display: none; }
-  html.busy body::before { animation: none; transition: none; }
-}
+html.calm:not(.ready) body::before { display: none; }
+html.calm.busy body::before { animation: none; transition: none; }
 /* a picture on its way (pics.js): the small mark turns where it will appear, until the painting covers it */
 img.pic { background: url("loader-small.svg") center / 2.2rem no-repeat; }
 /* the small mark, before the words of a short wait */
@@ -899,11 +892,10 @@ img.pic { background: url("loader-small.svg") center / 2.2rem no-repeat; }
 .turning .cx .cx-r { animation: cx-turn 6s linear infinite reverse; }
 .turning .cx .cx-b, .turning .cx .cx-d { animation: cx-turn 1.5s linear infinite reverse; }
 @keyframes cx-turn { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) {   /* the mark's turning is kept under Reduce Motion, as the loader's is (above) */
-  .turning .cx .cx-a { animation: cx-turn 3s linear infinite !important; }
-  .turning .cx .cx-r { animation: cx-turn 6s linear infinite reverse !important; }
-  .turning .cx .cx-b, .turning .cx .cx-d { animation: cx-turn 1.5s linear infinite reverse !important; }
-}
+/* the mark's turning is kept under Reduce Motion, as the loader's is (above) */
+html.calm .turning .cx .cx-a { animation: cx-turn 3s linear infinite !important; }
+html.calm .turning .cx .cx-r { animation: cx-turn 6s linear infinite reverse !important; }
+html.calm .turning .cx .cx-b, html.calm .turning .cx .cx-d { animation: cx-turn 1.5s linear infinite reverse !important; }
 
 /* the partner pill in a game's title: plain lettering (not the title's capitals), and the room the header now has */
 .partner-pill { text-transform: none; letter-spacing: 0; font-family: inherit; max-width: 42vw; font-size: .68rem; flex: 0 1 auto; min-width: 0; }

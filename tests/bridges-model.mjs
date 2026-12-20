@@ -280,7 +280,7 @@ const cell = (sea, r, c) => (r + sea.margin) * sea.w + (c + sea.margin);
   check(hold === hold3 && /opts\.press\?\.\(link, "tap"\)/.test(d3) && /opts\.press\?\.\(g\.link, "hold"\)/.test(d3) && /e\.button === 2/.test(d3) && /contextmenu/.test(d3), `a tap, a hold (${hold3} ms, as on the chart) and a right click reach the page's press`);
   check(/Math\.hypot\(e\.clientX - g\.x0, e\.clientY - g\.y0\) <= SLIP/.test(d3) && /clearTimeout\(g\.timer\)/.test(d3), "a finger that strays turns the board and builds nothing");
   check(/class="brg3-zoom"|brg3-zoom/.test(d3) && /\.brg3-zoom button/.test(css) && /wheel/.test(d3) && /MAX_ZOOM/.test(d3) && /pinch or scroll to zoom/.test(js) && /pinch to zoom/.test(html), "the board zooms by the wheel, two fingers and a pair of buttons, and the hint under it and the board's label say so");
-  check(/model\?\.hold\(true\)/.test(js) && /document\.hidden/.test(d3) && /prefers-reduced-motion/.test(d3), "the model stands still while the menu is open or the tab hidden, and for a player who asks for less motion");
+  check(/model\?\.hold\(true\)/.test(js) && /document\.hidden/.test(d3) && /from "\.\/motion\.js"/.test(d3), "the model stands still while the menu is open or the tab hidden, and for a player who asks for less motion");
   check(/seaOf\(/.test(d3) && /createFleet\(/.test(d3) && !/buoysOf|routesOf|laneRuns|laneParts|shipAt|\.brg-reef|\.brg-lane|\.brg-wave|brg3-reef/.test(d3 + js + css), "the model sails its ships through the sea of the marks; no reef, lane or buoy of the old rules is left in the page");
 }
 

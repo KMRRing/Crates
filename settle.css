@@ -39,7 +39,7 @@ html[data-mode="night"] { --st-danger: #E8806F; }
 .st-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .st-foundry.shake { animation: st-shake .28s; }
 @keyframes st-shake { 25% { transform: translateX(-.25rem); } 50% { transform: translateX(.25rem); } 75% { transform: translateX(-.15rem); } }
-@media (prefers-reduced-motion: reduce) { .st-foundry.shake { animation: none; } }
+html.calm .st-foundry.shake { animation: none; }
 
 /* under the crucibles: the line (the level's tip, what a pour did), the three controls; at the end, how it went */
 .st-side { display: grid; gap: .45rem; margin-top: .45rem; }

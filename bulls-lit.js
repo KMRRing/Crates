@@ -5,6 +5,7 @@
 // tests them; `spinBodies` (browser only, 3D mode) turns them on the pegs, on small 2D canvases (no WebGL: nothing to lose a
 // context, and the same on every phone). Without a canvas, or in 2D mode, the pegs keep bulls-bodies.js's flat drawings.
 
+import { calm } from "./motion.js";
 const norm = v => { const l = Math.hypot(...v); return v.map(x => x / l); };
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
@@ -276,7 +277,7 @@ export const renderBody = (i, n, rot = 0.5) => prepareBody(i, n).paint(rot);
 const FRAME = 96;                                                // pixels to a body's picture: a peg is at most 48 CSS pixels
 const TURN = [24, 40, 14, 30, 18, 12, 28, -50];                  // seconds a turn, by colour (Venus turns backwards)
 export function spinBodies({ paused = () => false } = {}) {
-  const painters = [], pictures = [], pegs = new Set(), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const painters = [], pictures = [], pegs = new Set(), still = calm();
   let clock = 0, last = 0, poked = performance.now(), running = false;
   const ready = d => {
     const p = painterOf(d), cv = document.createElement("canvas");

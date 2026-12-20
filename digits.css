@@ -69,7 +69,7 @@ html[data-mode="night"] { --dg-block: #070C10; --dg-block-ink: #E9C47C; --dg-bad
 /* a unit finished: a sweep of light along it */
 .dg-c.flash::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--brass) 45%, transparent); opacity: 0; animation: dg-sweep .7s ease-out calc(var(--k, 0) * 40ms) both; pointer-events: none; }
 @keyframes dg-sweep { 30% { opacity: 1; } to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .dg-c.flash::after { animation: none; } }
+html.calm .dg-c.flash::after { animation: none; }
 /* the game stands still: the digits behind a plate, so the stopped clock buys no thinking */
 .dg-veil { position: absolute; inset: 0; display: none; place-items: center; background: var(--sheet); color: var(--brass-lo); font-size: calc(var(--cell) * .42); font-weight: 800;
   font-stretch: var(--wide); letter-spacing: calc(.16em * var(--track)); text-transform: var(--caps); z-index: 3; }

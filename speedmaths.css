@@ -140,7 +140,8 @@ dialog.sm-sheet { max-height: 86vh; max-height: 86svh; overflow-y: auto; overscr
 .sm-toast { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 4.2rem); transform: translateX(-50%); z-index: 20; max-width: min(92vw, 30rem); margin: 0;
   padding: .55rem .9rem; border-radius: 4px; background: var(--ink); color: var(--yard); font-weight: 650; font-size: .92rem; text-align: center; opacity: 0; pointer-events: none; transition: opacity .18s; }
 .sm-toast.show { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .sm-gain.pop, .sm-typed.no, #app.speed.sm-live .sm-typed::after { animation: none; } .sm-bar i { transition: none; } }
+html.calm .sm-gain.pop, html.calm .sm-typed.no, html.calm #app.speed.sm-live .sm-typed::after { animation: none; }
+html.calm .sm-bar i { transition: none; }
 
 /* ---------- held sideways: the sum and the answer on the left; the dials and the pad beside them ---------- */
 @media (orientation: landscape) and (min-width: 700px) {

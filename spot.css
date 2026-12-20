@@ -102,7 +102,7 @@ html[data-mode="night"] { --sp-or: #E8805A; --sp-field: #0B1218; --sp-good: #7FC
   max-width: min(92vw, 30rem); margin: 0; padding: .55rem .9rem; border-radius: 4px; background: var(--ink); color: var(--yard);
   font-weight: 650; font-size: .95rem; text-align: center; opacity: 0; pointer-events: none; transition: opacity .18s; }
 .sp-toast.show { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .sp-token.new, .sp-token.bad, .sp-burst, .sp-life.hit { animation: none; } }
+html.calm .sp-token.new, html.calm .sp-token.bad, html.calm .sp-burst, html.calm .sp-life.hit { animation: none; }
 
 /* at a table (README, Spot at a table). The line under the header: everyone else in their seat's colour, Versus with
    their score as they play */

@@ -23,6 +23,7 @@ import * as THREE from "./vendor/three.js";
 import { createGesture } from "./moor-gesture.js";
 import { cluesOf } from "./moor-engine.js";
 import { SEA, water, shoreField, ringGeometry, shipGeometry, bargeGeometry, shipMaterial, lighthouseGeometry, rockGeometry } from "./sea-3d.js";
+import { calm } from "./motion.js";
 
 const DEG = Math.PI / 180;
 const MIN_EL = 14 * DEG, MAX_EL = 86 * DEG, FOV = 30 * DEG, FAR = 420;
@@ -760,7 +761,7 @@ export function createModel(host, opts = {}) {
 
   // ---------- drawing ----------
   let shown = false, held = false, frameId = 0, last = 0, busyUntil = 0;
-  const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const still = calm();
   function project(c) {
     V.copy(c.p).applyMatrix4(camera.matrixWorldInverse);
     if (V.z > -0.5) { c.el.style.display = "none"; return; }

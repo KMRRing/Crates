@@ -132,7 +132,7 @@ html[data-theme="office"] .bd-pl-n { color: rgba(22, 26, 31, .75); }
 #app.bd3 .bd-box .bd-bid:disabled { --bc-face: linear-gradient(180deg, #55606B, #444E58); --bc-ink: #AEB6BE; }
 #app.bd3 .bd-box .bd-bid .bd-s { color: inherit !important; }
 #app.bd3 .bd-box.wait { opacity: .62; }
-@media (prefers-reduced-motion: reduce) { .bd3 .bd-box .btn { transition: none; } }
+html.calm .bd3 .bd-box .btn { transition: none; }
 
 /* ---------- your hand: each card lifted when it may be played, with its shadow lengthening ---------- */
 .cr-hand .cd.ok, .bd-dummy .cd.ok { box-shadow: var(--cd-thick), 0 .5em .6em -.12em rgba(28, 42, 52, .38); }

@@ -57,7 +57,7 @@ html[data-theme="office"][data-mode="night"] { --sh-in: #479EF5; }
 .sh-row > .cd + .cd { margin-left: calc(var(--cd-step, 1.6em) - 2.5em); }
 .sh-row > .cd.sel { transform: translateY(-.5rem); background: color-mix(in srgb, var(--sh-in) 18%, var(--cd-face)); border-color: var(--sh-in); box-shadow: 0 0 0 1.5px var(--sh-in); z-index: 1; }
 .sh-none { margin: auto; color: var(--ink-soft); text-align: center; }
-@media (prefers-reduced-motion: reduce) { .sh-row > .cd { transition: none; } }
+html.calm .sh-row > .cd { transition: none; }
 .sh-bar { display: grid; gap: .4rem; }
 .sh-bar .row { display: flex; gap: .4rem; }
 .sh-bar .btn { flex: 1 1 0; min-width: 0; min-height: 2.7rem; padding: .3rem .4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

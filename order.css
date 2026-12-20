@@ -50,7 +50,7 @@
 .or-item.wrong b { color: #C0392B; }
 .or-item.fresh { animation: or-in .35s ease-out; }
 @keyframes or-in { from { transform: scale(.96); opacity: .3; } }
-@media (prefers-reduced-motion: reduce) { .or-item.fresh { animation: none; } }
+html.calm .or-item.fresh { animation: none; }
 .or-sum { font-size: 1.1rem; }
 .or-toast { position: fixed; left: 50%; bottom: calc(1.2rem + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); max-width: 90vw; background: var(--ink); color: var(--sheet); padding: .5rem .9rem; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .or-toast.on { opacity: 1; }

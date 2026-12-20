@@ -30,6 +30,7 @@ import { onPause } from "./menu.js";
 import { IN_FRAME } from "./suite.js";
 import { scale, sideways } from "./wide.js";
 import { waitMark } from "./loading.js";
+import { calm } from "./motion.js";
 
 const KEY = "lexicon:sky", LIT_KEY = "lexicon:sky:lit";
 const DUST = 520, DUST_AT = 430;                    // faint stars far behind the chart, for the feel of a night sky: they belong to no thing and cannot be chosen
@@ -41,7 +42,7 @@ const RGB = SUBJECT_IDS.map(id => { const h = COLOURS[id]; return [1, 3, 5].map(
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const write = (k, v) => { if (IN_FRAME) return; try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reduced = () => calm();
 const night = () => { const m = document.documentElement.dataset.mode; return m ? m === "night" : matchMedia("(prefers-color-scheme: dark)").matches; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;

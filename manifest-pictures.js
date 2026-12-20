@@ -18,6 +18,7 @@ import { onPause } from "./menu.js";
 import { deckAt } from "./manifest-harbour.js";
 import { defaultIs3D } from "./mode3d.js";
 import { load3d } from "./loading.js";
+import { calm } from "./motion.js";
 
 // three.js is 580 KB: the game waits for it (the page asks `ready` before it draws a picture) but not for long, and a
 // device that can't run it plays the flat drawing from the start, never one that turns 3D halfway through
@@ -37,7 +38,7 @@ function warm() {
 export const is3d = () => !!GL?.alive;
 
 const node = (tag, cls) => { const n = document.createElement(tag); if (cls) n.className = cls; return n; };
-const REDUCED = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const REDUCED = () => calm();
 /** How long the shipping takes: the pieces go up the crane's ropes aboard the cog, then the cog sails (a tap ends it). The intro is the drop's own time. */
 export const OUT_MS = 1150;
 const FX_MS = { away: OUT_MS, fade: 500, appear: 350 };

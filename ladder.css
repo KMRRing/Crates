@@ -96,7 +96,7 @@ html[data-mode="night"] { --ld-in: #6FA0D2; --ld-good: #7FC2A8; --ld-bad: #E8806
 @keyframes ld-in { from { opacity: 0; transform: translateY(-.5rem); } }
 .ld-ladder.won .ld-t { border-color: var(--ld-good); }
 .ld-ladder.won .ld-rung:not(.end) .ld-t { background: color-mix(in srgb, var(--ld-good) 14%, var(--tile)); }
-@media (prefers-reduced-motion: reduce) { .ld-rung.new, .ld-rung.bad { animation: none; } }
+html.calm .ld-rung.new, html.calm .ld-rung.bad { animation: none; }
 
 /* under the ladder: what to do or what happened, the tools and the keys; at the end, how it went and the way on */
 /* the keys and the result share one place, so the ladder keeps its size when it's done */

@@ -52,7 +52,7 @@ html:not([data-theme]) .cw-grid { box-shadow: 0 0 0 1px var(--brass), 0 0 0 3px 
 html:not([data-theme]) .cw-win.zoomed { box-shadow: 0 0 0 1px var(--brass), 0 0 0 3px var(--yard), 0 0 0 4px var(--brass); }
 .cw-win.zoomed > .cw-grid { position: absolute; left: 0; top: 0; box-shadow: none; }
 .cw-grid.glide { transition: transform .18s ease-out; }
-@media (prefers-reduced-motion: reduce) { .cw-grid.glide { transition: none; } }
+html.calm .cw-grid.glide { transition: none; }
 .cw-cell { position: relative; width: var(--cell, 1.6rem); height: var(--cell, 1.6rem); background: var(--tile); box-sizing: border-box; }
 .cw-cell.black { background: var(--cw-black); }
 .cw-cell.word { background: var(--cw-word); }

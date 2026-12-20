@@ -16,12 +16,13 @@ import { CanvasTexture, SRGBColorSpace } from "./vendor/three-tex.js";
 import { DEG, DIST, S, FRAME, RIM_Y, BASE_Y, CARD_W, CARD_H, LEAN, FITTED, clampElev, clampYaw, clampZoom, viewIn, isFitted, outlineOf, posOf, pickAt, boardPoint, onBoard, screenOf } from "./attaque-cam.js";
 import { NAMES, FLAG, SPY, SCOUT, MINER, BOMB, MARSHAL } from "./attaque-board.js";
 import { scale as pageScale } from "./wide.js";
+import { calm as calmNow } from "./motion.js";
 
 const NEAR = 10, FAR = 100;
 // a card leans back in its stand (LEAN), turning its face up toward the eye: upright, the camera saw it at a slant and the rank was
 // hard to read on a phone
 const THICK = 0.1, BEV = 0.016, STAND_H = 0.06;
-const calm = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const calm = () => calmNow();
 const ease = u => u * u * (3 - 2 * u), clamp01 = u => Math.max(0, Math.min(1, u)), easeOut = u => 1 - (1 - u) * (1 - u);
 const slideTime = d => 230 + 70 * Math.min(d, 8);                  // ms for a card to slide d squares
 
@@ -506,7 +507,7 @@ export function createBoard(host, { onTap = () => false, onLost = () => {} } = {
     lifting = false;
     const k = 1 - Math.exp(-dt / 55);
     for (const rec of recs.values()) {
-      if (calm()) rec.lift = rec.liftTo;
+      if (calmNow()) rec.lift = rec.liftTo;
       if (rec.lift !== rec.liftTo) {
         rec.lift += (rec.liftTo - rec.lift) * k;
         if (Math.abs(rec.liftTo - rec.lift) < 0.002) rec.lift = rec.liftTo; else lifting = true;
@@ -516,7 +517,7 @@ export function createBoard(host, { onTap = () => false, onLost = () => {} } = {
   }
   /** A card slid from where it stands to `to` (part of the way: `share`), starting after `delay` ms; then `done`. */
   function slide(rec, to, delay = 0, share = 1, done = null) {
-    const from = rec.p.clone(), end = from.clone().lerp(to, share), d = Math.hypot(to.x - from.x, to.z - from.z), T = calm() ? 0 : slideTime(d), t0 = clock + delay;
+    const from = rec.p.clone(), end = from.clone().lerp(to, share), d = Math.hypot(to.x - from.x, to.z - from.z), T = calmNow() ? 0 : slideTime(d), t0 = clock + delay;
     rec.busy = true;
     go(now => {
       const u = now === Infinity || !T ? 1 : clamp01((now - t0) / T), e = ease(u);
@@ -533,7 +534,7 @@ export function createBoard(host, { onTap = () => false, onLost = () => {} } = {
   function fall(rec, delay = 0) {
     rec.busy = true;
     const t0 = clock + delay;
-    if (calm()) { world.remove(rec.g); return; }
+    if (calmNow()) { world.remove(rec.g); return; }
     go(now => {
       if (now === Infinity) { world.remove(rec.g); return false; }
       if (now < t0) return true;
@@ -549,7 +550,7 @@ export function createBoard(host, { onTap = () => false, onLost = () => {} } = {
   }
   /** A hidden card shown: it spins round once on its stand, the tag appearing as its back comes round. */
   function spin(rec, pc, delay = 0) {
-    if (calm()) { dress(rec, pc); return; }
+    if (calmNow()) { dress(rec, pc); return; }
     const t0 = clock + delay, base = facing(rec.side);
     let dressed = false;
     go(now => {
@@ -598,7 +599,7 @@ export function createBoard(host, { onTap = () => false, onLost = () => {} } = {
   /** The page's view of the board: the cards placed (sliding, spinning and falling when an attack is the one just seen), then the markers. */
   function set(v) {
     lastView = v;
-    const flip = v.flip ? 1 : 0, snap = first || !!v.still || flip !== bottom || calm();
+    const flip = v.flip ? 1 : 0, snap = first || !!v.still || flip !== bottom || calmNow();
     first = false;
     if (snap || (v.fight && v.fight.key !== lastFight)) settle();
     if (flip !== bottom) { bottom = flip; for (const r of recs.values()) world.remove(r.g); recs.clear(); }
@@ -695,7 +696,7 @@ export function createBoard(host, { onTap = () => false, onLost = () => {} } = {
   function resetView() {
     if (isFitted(arranged)) return;
     const from = { yaw: pose.yaw, elev: pose.elev, zoom: pose.zoom, px: arranged.px, py: arranged.py }, to = viewIn(FITTED, outline, width, height);
-    const me = drift = {}, t0 = clock, T = calm() ? 0 : 380;
+    const me = drift = {}, t0 = clock, T = calmNow() ? 0 : 380;
     go(now => {
       if (drift !== me) return false;
       const u = T && now !== Infinity ? ease(clamp01((now - t0) / T)) : 1, mix = (a, b) => a + (b - a) * u;

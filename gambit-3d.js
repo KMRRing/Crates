@@ -9,6 +9,7 @@
 // else where the ray meets the board (gambit-3d-geo.js, tested in Node). Throws where there is no WebGL (the page keeps the flat board).
 import * as THREE from "./vendor/three.js";
 import * as geo from "./gambit-3d-geo.js";
+import { calm } from "./motion.js";
 
 const DEG = Math.PI / 180, FOV = 34 * DEG;
 const MIN_EL = 36 * DEG, MAX_EL = 78 * DEG, MAX_TURN = 32 * DEG;     // how far a drag may tilt and turn the camera from the player's side
@@ -109,7 +110,7 @@ export function createScene(host, hooks = {}) {
   let ghosts = [];                            // captured men fading: { type, white, x, z, t0, dur }
   let model = null, white = true, held = null, selected = null;
   const worldOfSq = sq => geo.worldOf(sq);
-  const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduced = () => calm();
 
   function spawn(sq, code, now, pop) {
     const [x, z] = worldOfSq(sq), p = { code, type: code[1].toLowerCase(), white: code[0] === "w", sq, x, z, y: 0, s: pop ? 0 : 1, anim: null, pop: pop ? { t0: now, dur: 200 } : null, hide: false };

@@ -99,7 +99,8 @@ html[data-mode="night"] { --bu-in: #E8806F; --bu-good: #7FC2A8; --bu-bad: #E8806
 .bu-shield.opening .code .bu-peg:nth-child(2) { animation-delay: .06s; } .bu-shield.opening .code .bu-peg:nth-child(3) { animation-delay: .12s; }
 .bu-shield.opening .code .bu-peg:nth-child(4) { animation-delay: .18s; } .bu-shield.opening .code .bu-peg:nth-child(5) { animation-delay: .24s; }
 @keyframes bu-reveal { from { transform: scale(.5); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .bu-shield.opening::after { display: none; } .bu-shield.opening .code .bu-peg, .bu-peg.settle svg { animation: none; } }
+html.calm .bu-shield.opening::after { display: none; }
+html.calm .bu-shield.opening .code .bu-peg, html.calm .bu-peg.settle svg { animation: none; }
 
 /* the rows: as many as the board has, sized to the room (bulls.js sets --bu-rowh), scrolling only where the room is short */
 .bu-rows { list-style: none; margin-top: 0; margin-bottom: 0; padding: 0; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; }
@@ -296,6 +297,4 @@ html.bu-spin4 .bu-peg.body[data-c="4"] svg, html.bu-spin5 .bu-peg.body[data-c="5
 @keyframes bu-keyin { from { transform: scale(0); opacity: 0; } }
 /* the menu or the rules open: the sky and the glows stand still; so with reduced motion */
 #app.still *, #app.still *::before, #app.still *::after { animation-play-state: paused !important; }
-@media (prefers-reduced-motion: reduce) {
-  #app:not(.classic) .bu-entry .bu-peg, #app:not(.classic) .bu-slot .bu-peg.empty, .bu-row.lockin, .bu-row.lockin .bu-peg, .bu-row.lockin .bu-key { animation: none !important; }
-}
+html.calm #app:not(.classic) .bu-entry .bu-peg, html.calm #app:not(.classic) .bu-slot .bu-peg.empty, html.calm .bu-row.lockin, html.calm .bu-row.lockin .bu-peg, html.calm .bu-row.lockin .bu-key { animation: none !important; }

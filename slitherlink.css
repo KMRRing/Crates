@@ -55,7 +55,7 @@ html[data-mode="night"] { --slk-in: #A3A8EA; --slk-good: #7FC2A8; --slk-bad: #E8
 .slk-svg.solved .slk-e.ln .slk-seg { animation: slk-wave .8s ease-out var(--d, 0ms) both; }
 /* every keyframe written out: an implicit one took SVG's default stroke while an edge waited for its turn */
 @keyframes slk-wave { 0% { stroke: var(--slk-in); } 40% { stroke: var(--slk-gilt); } 100% { stroke: var(--slk-gilt); } }
-@media (prefers-reduced-motion: reduce) { .slk-svg.solved .slk-e.ln .slk-seg { animation: none; stroke: var(--slk-gilt); } }
+html.calm .slk-svg.solved .slk-e.ln .slk-seg { animation: none; stroke: var(--slk-gilt); }
 
 /* under the board: a line of what to do or what happened, three tools; at the end, how it went and the way on, in the
    same room. The line keeps three lines' height, so a long hint never moves the board. */
@@ -164,7 +164,7 @@ html[data-mode="night"] { --slk-ink: #1d1710; --slk-vellum: #9a8e70; --slk-land:
 .slk-rail { fill: none; stroke: var(--brass); stroke-width: .05; stroke-linecap: round; }
 .slk-svg.solved .slk-deck { animation: slk-deck .8s ease-out 0ms both; }
 @keyframes slk-deck { 0% { stroke: var(--slk-ink); } 40% { stroke: var(--slk-gilt); } 100% { stroke: var(--slk-gilt); } }
-@media (prefers-reduced-motion: reduce) { .slk-svg.solved .slk-deck { animation: none; stroke: var(--slk-gilt); } }
+html.calm .slk-svg.solved .slk-deck { animation: none; stroke: var(--slk-gilt); }
 
 /* the ladder in the menu: chapters, two levels to a row */
 #menuBody .slk-chap { margin: .9rem 0 .35rem; font-size: .66rem; font-weight: 800; font-stretch: var(--wide); text-transform: var(--caps); letter-spacing: calc(.12em * var(--track)); color: var(--brass); }

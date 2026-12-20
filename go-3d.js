@@ -12,6 +12,7 @@
 import { speaker, audible } from "./volume.js";
 import * as THREE from "./vendor/three.js";
 import { createGesture } from "./moor-gesture.js";
+import { calm } from "./motion.js";
 
 const DEG = Math.PI / 180;
 const FOV = 30 * DEG, FAR = 400, MIN_EL = 16 * DEG, TOP_EL = 89.4 * DEG;
@@ -500,7 +501,7 @@ export function createBoard3d(host, opts = {}) {
 
   // ---------- drawing: a frame only when something moved ----------
   let shown = false, held = false, frameId = 0, last = 0, lostTimer = 0, skinStale = false;
-  const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const still = calm();
   /** Advances the glide and the stones' animations to `now`; says whether more frames are due. */
   function step(now) {
     let more = false;

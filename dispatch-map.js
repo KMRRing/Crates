@@ -6,6 +6,7 @@
 // numbered dots on a dotted track. Between meetings the chart flies from the last place to the next, drawing back for a long hop
 // (at once for reduced motion). Strokes keep their width at any zoom (non-scaling-stroke); the land is one path, drawn three times
 // by <use> for the water-lining.
+import { calm } from "./motion.js";
 const NS = "http://www.w3.org/2000/svg";
 const make = (tag, attrs = {}, parent = null) => {
   const n = document.createElementNS(NS, tag);
@@ -29,7 +30,7 @@ const GRID = (() => {
   return d;
 })();
 const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
-const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const still = () => calm();
 let made = 0;
 
 /** A wax seal: a blot with a scalloped edge, a ring pressed in it, and a number or a dot. */

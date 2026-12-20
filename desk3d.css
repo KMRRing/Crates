@@ -126,11 +126,9 @@ html[data-theme="office"] .d3-on {
 @keyframes d3-sweep { 0% { opacity: 0; transform: translateX(0) skewX(-20deg); } 14%, 84% { opacity: 1; } 100% { opacity: 0; transform: translateX(520%) skewX(-20deg); } }
 @keyframes d3-set { from { transform: scale(1.28); opacity: .55; } to { transform: none; opacity: 1; } }
 @keyframes d3-glow { 0%, 100% { opacity: 0; } 40% { opacity: .8; } }
-@media (prefers-reduced-motion: reduce) {
-  .d3-on .d3-world { will-change: auto; }
-  .d3-shine .d3-glint { left: 10%; width: 80%; transform: skewX(-20deg); animation: d3-glow 1.2s ease-in-out both; }
-  :root .d3-on .dg-c.entered .dg-v { animation: none; }
-}
+html.calm .d3-on .d3-world { will-change: auto; }
+html.calm .d3-shine .d3-glint { left: 10%; width: 80%; transform: skewX(-20deg); animation: d3-glow 1.2s ease-in-out both; }
+html.calm .d3-on .dg-c.entered .dg-v { animation: none; }
 
 /* ---------- the digit grid on the slab (digits.js: Nonet, Calcudoku, Tally) ---------- */
 :root .d3-on .dg { background: var(--d3-paper), var(--sheet); border-radius: 2px; box-shadow: inset 0 0 0 1px var(--d3-groove), inset 2px 3px 7px rgb(0 0 0 / .3); }

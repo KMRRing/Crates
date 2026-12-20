@@ -95,7 +95,8 @@ html[data-mode="night"] .tr-pay.down { color: #E8806F; }
 .tr-next { display: block; width: min(9rem, 80%); height: .3rem; border-radius: 2px; background: var(--rule); overflow: hidden; }
 .tr-next i { display: block; height: 100%; background: var(--tr-in); transform-origin: left; animation: tr-fuse linear forwards; }
 @keyframes tr-fuse { from { transform: scaleX(1); } to { transform: scaleX(0); } }
-@media (prefers-reduced-motion: reduce) { .tr-next i { animation: none; } .tr-calls .cd  }
+html.calm .tr-next i { animation: none; }
+html.calm .tr-calls .cd { transition: none; }
 
 /* ---------- your cards and your buttons ---------- */
 .tr-side { display: flex; flex-direction: column; gap: .3rem; padding-top: .4rem; }

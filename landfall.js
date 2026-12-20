@@ -36,6 +36,7 @@ import "./pwa.js";
 import { part, choice, toggle, action, line, onPause, volume, todayPart } from "./menu.js";
 import { sure } from "./sure.js";
 import { IN_FRAME, today, arrivedForToday } from "./suite.js";             // a partner watching's frame: it draws a copy, runs no clock and writes nothing
+import { calm } from "./motion.js";
 
 const $ = id => document.getElementById(id);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -1204,7 +1205,7 @@ $("menuBtn").addEventListener("click", () => { menuChapter = 0; openMenu(); });
 $("menuClose").addEventListener("click", () => $("menuDlg").close());
 
 // ---------- the deck in 3D ----------
-const reducedMotion = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
+const reducedMotion = () => calm();
 let worldKey = "", dialSec = -1, deskH = 0;
 /** What the scene is told every frame: the sky as the true ship sees it, the weather, the ship's heading and what is picked. */
 function pushWorld(now) {

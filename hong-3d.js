@@ -13,6 +13,7 @@
 import * as E from "./hong-engine.js";
 import { slabSvg, SLAB_H, TILE_W } from "./hong-tiles.js";
 import { load3d } from "./loading.js";
+import { calmQuery } from "./motion.js";
 
 // ---------- the geometry (pure) ----------
 // Everything on the plane is laid out in px of the plane from a handful of ratios: a wall stack's width p is the unit
@@ -180,7 +181,7 @@ export function movesSince(G, from) {
 }
 
 // ---------- the view ----------
-const still = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
+const still = calmQuery;
 const FLY_MS = 440, EASE = "cubic-bezier(.3, .7, .2, 1)", MOST_FLIGHTS = 6;
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
 const signed = n => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");

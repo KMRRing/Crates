@@ -67,7 +67,7 @@ html[data-theme="office"] .ast-space { border-radius: .85rem; }
 .ast-svg.solved .ast-c.s1 .ast-star { animation: ast-wave .8s ease-out var(--d, 0ms) both; }
 /* every keyframe written out: an implicit one took SVG's default fill while a star waited for its turn */
 @keyframes ast-wave { 0% { fill: var(--ast-star); } 40% { fill: var(--ast-bad); } 100% { fill: var(--ast-star); } }
-@media (prefers-reduced-motion: reduce) { .ast-svg.solved .ast-c.s1 .ast-star { animation: none; } }
+html.calm .ast-svg.solved .ast-c.s1 .ast-star { animation: none; }
 
 /* under the board: a line of what to do or what happened, three tools; at the end, how it went and the way on, in the
    same room. The line keeps three lines' height, so a long hint never moves the board. */

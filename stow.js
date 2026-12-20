@@ -19,6 +19,7 @@ import { sure } from "./sure.js";
 import { today, noteStars, IN_FRAME } from "./suite.js";
 import { roundOver } from "./random.js";
 import { busy, waitMark, load3d } from "./loading.js";
+import { calm } from "./motion.js";
 
 const $ = id => document.getElementById(id);
 const LOOK = "stow:look", MODE = "stow:mode", RUN = "stow:plan", PLANS = "stow:plans", DAILY = "stow:daily", DAYPLAN = "stow:dayplan", TURNED = "stow:view";
@@ -335,7 +336,7 @@ let turning = null, queued = 0;
 function turnBy(dir) {
   const scene = current().scene;
   if (turning || current().busy || !scene) return;
-  const from = view.az, to = from + 45 * dir, t0 = performance.now() - (matchMedia("(prefers-reduced-motion: reduce)").matches ? 1e6 : 0);
+  const from = view.az, to = from + 45 * dir, t0 = performance.now() - (calm() ? 1e6 : 0);
   const step = now => {
     const k = Math.min(1, (now - t0) / 260), e = k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k);
     view = { ...view, az: Math.round((((from + (to - from) * e) % 360) + 360) % 360) };

@@ -85,7 +85,7 @@ html[data-theme="office"] :is(.ln-ch li button, .ln-opt) { border-radius: 4px; }
 .lc-hand.still .cd { cursor: default; }
 .lc-hand .cd.sel { transform: translateY(-.45rem); background: color-mix(in srgb, var(--ln-in) 18%, var(--cd-face)); border-color: var(--ln-in); box-shadow: 0 0 0 1.5px var(--ln-in); }
 .lc-hand.done .cd { cursor: default; }
-@media (prefers-reduced-motion: reduce) { .lc-hand .cd { transition: none; } }
+html.calm .lc-hand .cd { transition: none; }
 
 /* ---------- the dice games' stage (course-dice.js): cups lifted and down, bids, a bid to set ---------- */
 .ldi { --ldi-die: 2.4rem; gap: .5rem; }

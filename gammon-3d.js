@@ -10,11 +10,12 @@ import * as THREE from "./vendor/three.js";
 import { R, TH, FIELD, BAR, TRAY, BOARD, FRAME_TOP, FELT_Y, RAIL, DIE, CUBE, spot, slotOf, countsOf, reconcile, diceSpots, cubeSpot, OUTLINE } from "./gammon-geom.js";
 import { DEG, FITTED, clampElev, wrapYaw, viewIn, isFitted, encode, decode, pickAt, screenOf, DIST } from "./gammon-cam.js";
 import { scale as pageScale } from "./wide.js";
+import { calm as calmNow } from "./motion.js";
 
 const PCF = 1;                                                              // THREE.PCFShadowMap (a soft one is not in the bundle)
 const NEAR = 20;
 const ease = u => u * u * (3 - 2 * u), clamp01 = u => Math.max(0, Math.min(1, u));
-const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const calm = () => calmNow();
 
 // ---------- the surfaces, worked out in the shader: wood grain, felt weave ----------
 const NOISE = `
@@ -376,7 +377,7 @@ export function createBoard(host, { view: saved = null, onView = () => {}, onTap
   };
   function fly(s, rec, delay) {
     const to = slotOf(s, rec.loc, rec.k), p1 = new THREE.Vector3(to.x, to.y, to.z), q1 = (to.edge ? Y_EDGE : Y_FLAT).clone();
-    if (calm()) { rec.p.copy(p1); rec.q.copy(q1); return; }
+    if (calmNow()) { rec.p.copy(p1); rec.q.copy(q1); return; }
     const p0 = rec.p.clone(), q0 = rec.q.clone(), dist = p0.distanceTo(p1), T = Math.min(620, 300 + 22 * dist), H = Math.min(1.8, 0.8 + 0.07 * dist), t0 = performance.now() + delay, token = rec.token = {};
     go(t => {
       if (rec.token !== token) return false;                               // a newer move took over
@@ -413,7 +414,7 @@ export function createBoard(host, { view: saved = null, onView = () => {}, onTap
       const die = dice[k], sp = spots[k], end = showing(value, sp.yaw), rest = FELT_Y + DIE / 2;
       die.on = true;
       die.token = {};
-      if (first || calm()) { die.p.set(sp.x, rest, sp.z); die.q.copy(end); return; }
+      if (first || calmNow()) { die.p.set(sp.x, rest, sp.z); die.q.copy(end); return; }
       const token = die.token, dir = v.myDice ? 1 : -1, t0 = performance.now() + k * 80, axis = new THREE.Vector3(Math.random() - 0.5, 0.3, Math.random() - 0.5).normalize();
       const turns = (2.5 + Math.random() * 1.5) * Math.PI * 2, T = 1000, whirl = new THREE.Quaternion();
       const from = [sp.x + (k - (many.length - 1) / 2) * 0.6, sp.z + dir * (FIELD.z + 3)];
@@ -440,7 +441,7 @@ export function createBoard(host, { view: saved = null, onView = () => {}, onTap
     const first = cubeKey === null;
     cubeKey = 1;
     cube.visible = true;
-    if (first || calm() || (cubeRec.p.x === BAR.x && cubeRec.p.z === sp.z)) { cubeRec.p.set(sp.x, y, sp.z); cube.position.copy(cubeRec.p); return; }
+    if (first || calmNow() || (cubeRec.p.x === BAR.x && cubeRec.p.z === sp.z)) { cubeRec.p.set(sp.x, y, sp.z); cube.position.copy(cubeRec.p); return; }
     const p0 = cubeRec.p.clone(), t0 = performance.now(), T = 520, token = cubeRec.token = {};
     go(t => {
       if (cubeRec.token !== token) return false;
@@ -574,7 +575,7 @@ export function createBoard(host, { view: saved = null, onView = () => {}, onTap
   function resetView() {
     if (isFitted(arranged)) return;
     const to = viewIn(FITTED, OUTLINE, width, height), from = { yaw: pose.yaw, elev: pose.elev, zoom: pose.zoom, px: arranged.px, py: arranged.py };
-    const me = drift = {}, dYaw = wrapYaw(to.yaw - from.yaw), t0 = performance.now(), T = calm() ? 0 : 360;
+    const me = drift = {}, dYaw = wrapYaw(to.yaw - from.yaw), t0 = performance.now(), T = calmNow() ? 0 : 360;
     go(t => {
       if (drift !== me) return false;
       const u = T ? ease(clamp01((t - t0) / T)) : 1;

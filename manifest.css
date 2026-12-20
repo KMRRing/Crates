@@ -191,7 +191,9 @@ button.mf-row-head { cursor: pointer; }   /* the review's questions light what t
   max-width: min(92vw, 30rem); margin: 0; padding: .55rem .9rem; border-radius: 4px; background: var(--ink); color: var(--yard);
   font-weight: 650; font-size: .95rem; text-align: center; opacity: 0; pointer-events: none; transition: opacity .18s; }
 .mf-toast.show { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .mf-timer.run i { animation-duration: 0.01s; } .cube.drop { animation-duration: 0.01s; } .mf-panel.away svg, .mf-panel.fade svg, .mf-panel.appear svg { animation-duration: 0.01s; } }
+html.calm .mf-timer.run i { animation-duration: 0.01s; }
+html.calm .cube.drop { animation-duration: 0.01s; }
+html.calm .mf-panel.away svg, html.calm .mf-panel.fade svg, html.calm .mf-panel.appear svg { animation-duration: 0.01s; }
 
 /* questions come one at a time: those behind are answered or passed, those ahead show only their kind and price */
 .mf-row.done { opacity: .7; }

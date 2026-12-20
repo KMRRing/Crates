@@ -124,7 +124,7 @@ html[data-mode="night"] { --pt-turf: #6FB28E; --pt-turf-ink: #0E1A14; --pt-win: 
   opacity: 0; pointer-events: none; transition: opacity .18s;
 }
 .pt-toast.show { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .pt-toast { transition: none; } }
+html.calm .pt-toast { transition: none; }
 
 /* vertical room for the question (a painting must never need scrolling inside the slip): the stages and difficulties
    are in the menu, and an empty question marker takes no space */

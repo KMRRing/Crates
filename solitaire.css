@@ -78,10 +78,8 @@ html[data-mode="night"] { --so-in: #7FC2A8; --so-good: #7FC2A8; --so-bad: #E8806
 /* a game won: the cards lift and fall in turn */
 .so-board.won .cd { animation: so-hop .9s ease-in-out both; animation-delay: calc(var(--n, 0) * 18ms); }
 @keyframes so-hop { 0%, 100% { margin-top: 0; } 35% { margin-top: -.5em; } }
-@media (prefers-reduced-motion: reduce) {
-  .so-board .cd { transition: none; }
-  .so-board .cd.hint-from, .so-board .cd.bad, .so-board.won .cd { animation: none; }
-}
+html.calm .so-board .cd { transition: none; }
+html.calm .so-board .cd.hint-from, html.calm .so-board .cd.bad, html.calm .so-board.won .cd { animation: none; }
 
 /* under the table: a line of what to do or what happened, three tools; at the end, how it went and the way on. The line
    keeps its height, so a long hint never moves the table. */

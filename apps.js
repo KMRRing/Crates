@@ -3,6 +3,7 @@
 // in the same room (rooms.js).
 import { hardUpdate } from "./pwa.js";
 import { flatMode, setFlatMode } from "./mode3d.js";
+import { calm, setCalm } from "./motion.js";
 import { waitMark } from "./loading.js";
 import { sure, typed, notice } from "./sure.js";
 import { soloCode, duoCode, startSolo, chooseSolo, codesLink, link, unlink, cleanCode, bestOf, comparableOf, RANKED, MARKS, markOf, today, shareBests, watchBests, watchPartner, watchDuoRecords, ask, duoHref, soloHref, watchHref, DUO_GAMES, IN_FRAME, resetGame } from "./suite.js";
@@ -490,6 +491,7 @@ function openSettings(host) {
     }),
     toggle("2D mode (battery saver)", flatMode(), setFlatMode),       // on this device; games listen for settings:flat (mode3d.js)
     line("Every game opens flat unless you chose 3D in it."),
+    toggle("Reduce motion", calm(), setCalm),                      // Codex's own (motion.js), not the phone's Reduce Motion
     topicsPart(),
     picturesPart(sheet),
     playLog(),

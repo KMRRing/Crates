@@ -28,6 +28,7 @@ import { createTogether } from "./together.js";
 import { roomInAddress, joiningWords } from "./rooms.js";
 import { busy, waitMark } from "./loading.js";
 import "./pwa.js";
+import { calm } from "./motion.js";
 
 const $ = id => document.getElementById(id);
 const RUN = "origin:run", BEST = "origin:best", DAILY = "origin:daily";
@@ -85,7 +86,7 @@ function turnTo(id, keepZoom) {
   cancelAnimationFrame(turning);
   if (flat()) { fview = clampView(viewOf(id, 14, true), ...size()); redraw(); return; }
   const to = keepZoom ? { ...viewOf(id), a: undefined } : viewOf(id);
-  const from = { ...view }, t0 = performance.now(), still = matchMedia("(prefers-reduced-motion: reduce)").matches, dLon = ((to.lon - from.lon + 540) % 360) - 180;
+  const from = { ...view }, t0 = performance.now(), still = calm(), dLon = ((to.lon - from.lon + 540) % 360) - 180;
   const step = now => {
     const f = still ? 1 : Math.min(1, (now - t0) / 700), e = f * f * (3 - 2 * f);
     view = { lon: from.lon + dLon * e, lat: from.lat + (to.lat - from.lat) * e, a: to.a === undefined ? from.a : from.a + (to.a - from.a) * e };

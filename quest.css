@@ -84,7 +84,7 @@ html[data-theme="office"][data-mode="night"] { --qs-in: #479EF5; }
   background: var(--brass); color: var(--sheet); animation: qs-speak .3s ease-out; }
 .qs-speak .qs-ico { width: .85em; height: .85em; }
 @keyframes qs-speak { from { transform: translateX(-50%) scale(.3); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .qs-speak { animation: none; } }
+html.calm .qs-speak { animation: none; }
 
 /* ---------- the talk card: what's said of the player tapped, and your word of them ---------- */
 .qs-pop { position: absolute; z-index: 3; width: min(16rem, calc(100% - .5rem)); box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); gap: .35rem; padding: .55rem .6rem .6rem;
@@ -144,7 +144,7 @@ html[data-theme="office"][data-mode="night"] { --qs-in: #479EF5; }
 .qs-card.ok { background: var(--qs-good); }
 .qs-card.bad { background: var(--qs-evil); }
 @keyframes qs-turn { from { transform: rotateY(90deg); } to { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .qs-card { animation: none; } }
+html.calm .qs-card { animation: none; }
 .qs-bar { display: block; width: 8em; height: .3em; margin-top: .2em; border-radius: 2px; background: var(--rule); overflow: hidden; }
 .qs-bar i { display: block; height: 100%; background: var(--qs-in); transform-origin: left; }
 

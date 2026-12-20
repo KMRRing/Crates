@@ -77,7 +77,7 @@ check(/import\("\.\/party-coup-3d\.js"\)/.test(page) && !/^import .*party-coup-3
 check(/three\.broken = true/.test(page) && /lostAt/.test(page) && /flat table/.test(page), "no WebGL, or a lost context, leaves the flat table, and says so");
 check(/viewChoice\?\.\(\)/.test(party) && /part\(body, "settings"\)/.test(party), "Party's menu puts the game's choice in the settings part");
 check(/mn\.onPause\(\(\) => three\.table\?\.hold\(true\)/.test(page), "the picture stands still while the menu is open");
-check(/webglcontextlost/.test(three) && /prefers-reduced-motion/.test(three) && /Math\.min\(devicePixelRatio \|\| 1, 2\)/.test(three), "context loss, reduced motion and a pixel ratio of at most 2 are handled");
+check(/webglcontextlost/.test(three) && /from "\.\/motion\.js"/.test(three) && /Math\.min\(devicePixelRatio \|\| 1, 2\)/.test(three), "context loss, reduced motion and a pixel ratio of at most 2 are handled");
 check(!/filter:|new THREE\.\w*Shadow|castShadow|shadowMap/.test(three), "no filters and no shadow maps (Safari)");
 check(/cp-sr/.test(page) && /\.cp-sr/.test(css), "the flat list stays for a screen reader");
 check(!/\b(alert|confirm|prompt)\(/.test(page + three), "no browser pop-ups");

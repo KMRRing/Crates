@@ -21,6 +21,7 @@ import { coastOf, TAU } from "./bridges-coast.js";
 import { shipGeometry, SEA, water, shoreField } from "./sea-3d.js";
 import { straitLine, boxOf } from "./bridges-lattice.js";
 import { cellXZ, spanOf, frameTurn, labelOf, seaOf, createFleet, shipsFor, piersOf, wallOutline, linkLine, pickLink, pickTolerance, islandRadius, deckProfile, fitDistance, homeElevation } from "./bridges-model.js";
+import { calm } from "./motion.js";
 
 const DEG = Math.PI / 180;
 const DOUBLE_SIDE = 2;                           // THREE.DoubleSide (not in the bundle's exports)
@@ -531,7 +532,7 @@ export function createModel(host, opts = {}) {
   }
 
   // ---------- drawing: only while it is shown and not paused; thirty frames a second while something is being done, fifteen while only the sea moves ----------
-  let shown = false, held = false, frameId = 0, last = 0, busyUntil = 0, t0 = performance.now(), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let shown = false, held = false, frameId = 0, last = 0, busyUntil = 0, t0 = performance.now(), still = calm();
   let drawn = 0, drawMs = 0, calls = 0, shadowCalls = 0;           // frames drawn, what one costs on average, and the draw calls of one without and with the shadows (for tuning: stats)
   function draw(now) {
     if (!lay || !hulls) return;

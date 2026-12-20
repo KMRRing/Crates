@@ -8,6 +8,7 @@ import { slabsEl, mid, flat, heading, yawOf, SH } from "./topple-slab.js";
 import { CELLS, SIZE, BALL } from "./topple-engine.js";
 import { WATER } from "./topple-levels.js";
 import { featureOf, runScene, verdictOf, marksOf } from "./topple-help.js";
+import { calm } from "./motion.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const svgEl = (tag, attrs = {}) => {
@@ -129,7 +130,7 @@ function frameOf(run, still) {
 export function createHelp({ dialog, seen, mark, allowed }) {
   const $ = id => dialog.querySelector(`#${id}`), stage = $("tpHelpStage");
   let queue = [], at = 0, timer = 0, stopped = true, frames = [];
-  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const still = () => calm();
 
   /** Stops the scene playing: its timers, its falls. */
   function stop() {

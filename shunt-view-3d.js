@@ -24,13 +24,14 @@ import {
 import * as G from "./shunt-3d-geo.js";
 import { dialNormals, grainNormals } from "./shunt-3d-tex.js";
 import { sound } from "./shunt-sound.js";
+import { calm } from "./motion.js";
 
 const DEG = Math.PI / 180;
 const FRAME_MS = 1000 / 30;
 const CAP = 28, SPARKS = 30, JEWELS = 8;
 const RACK_Y = 0.045;                                       // the top of the rack's pad, where the queue's gears lie
 const DOUBLE = 2, ADD = 2;                                  // THREE.DoubleSide and AdditiveBlending (not in the bundle's exports)
-const reduced = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
+const reduced = () => calm();
 const ease = k => 1 - Math.pow(1 - k, 3);
 const back = k => { const c = 1.1, x = k - 1; return 1 + (c + 1) * x * x * x + c * x * x; };   // a small overshoot, then rest
 const clamp01 = k => Math.max(0, Math.min(1, k));

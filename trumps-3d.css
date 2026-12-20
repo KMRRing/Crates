@@ -78,7 +78,7 @@
 .tr3-now { margin-right: .25rem; padding: 0 .3rem; border-radius: .2rem; font-style: normal; font-size: .72rem; font-weight: 800; letter-spacing: .04em;
   background: var(--tk-gilt); color: #1E2730; box-shadow: 0 0 .5rem .05rem color-mix(in srgb, var(--tk-gilt) 70%, transparent); animation: tr3-now 1.6s ease-in-out infinite; }
 @keyframes tr3-now { 50% { box-shadow: 0 0 .9rem .2rem color-mix(in srgb, var(--tk-gilt) 80%, transparent); } }
-@media (prefers-reduced-motion: reduce) { .tr3-now { animation: none; } }
+html.calm .tr3-now { animation: none; }
 /* Korbi, 29 Nov 2026: held sideways the trick was tiny (trumps.js fitTrick3d). The player across stands as a row, medallion, name
    and backs side by side, and you nearer the table's front edge, so the trick has the height between you */
 @media (orientation: landscape) and (min-width: 700px) {

@@ -65,7 +65,7 @@ html[data-mode="night"] { --nk-in: #D2A06A; --nk-good: #7FC2A8; --nk-bad: #E8806
 .nk-svg.solved .nk-c.sea .nk-cell { animation: nk-wave .8s ease-out var(--d, 0ms) both; }
 /* every keyframe written out: an implicit one took SVG's default fill while a cell waited for its turn */
 @keyframes nk-wave { 0% { fill: var(--nk-sea); } 40% { fill: var(--nk-wave); } 100% { fill: color-mix(in srgb, var(--nk-wave) 22%, var(--nk-sea)); } }
-@media (prefers-reduced-motion: reduce) { .nk-svg.solved .nk-c.sea .nk-cell { animation: none; fill: color-mix(in srgb, var(--nk-wave) 22%, var(--nk-sea)); } }
+html.calm .nk-svg.solved .nk-c.sea .nk-cell { animation: none; fill: color-mix(in srgb, var(--nk-wave) 22%, var(--nk-sea)); }
 
 /* the 3D view (nurikabe-3d.js), over the flat board's place and played the same way; the numbers are plates of the page laid over their blocks */
 .nk-model { position: absolute; inset: .5rem; overflow: hidden; border-radius: 4px; background: var(--nk-paper, #EFE8D4); }

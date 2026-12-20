@@ -10,6 +10,7 @@
 import * as THREE from "./vendor/three.js";
 import { geometry, lens, deckField, cellsOf, reachFor, frameOf, turnArrow, f3, RAD } from "./stow-3d.js";
 import * as G from "./stow-goods.js";
+import { calm } from "./motion.js";
 
 const PCF_SOFT = THREE.PCFSoftShadowMap;
 const dpr = () => Math.min(2, window.devicePixelRatio || 1);
@@ -234,7 +235,7 @@ export function holdScene3D(svg, fieldIn) {
   let canvas = renderer.domElement, cam = null, L = null, raf = 0, last = null, goneKey = "", goneT0 = 0, dead = false;
   const st = new Stage(Math.max(field.n * 2, 64) + 8, true);
   st.cap = Math.max(field.n * 12, 256);
-  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const still = () => calm();
   const frame = frameOf(field, 0.8);
   canvas.style.cssText = "position:absolute;pointer-events:none;display:block;border-radius:6px;background:var(--sheet)";
   svg.classList.add("deep");

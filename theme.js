@@ -9,6 +9,7 @@
     if (t && t !== "office") { try { localStorage.removeItem("suite:theme"); } catch (e) { /* ignore */ } t = null; }
     if (t === "office") { document.documentElement.dataset.theme = "office"; document.documentElement.dataset.mode = "night"; }
     else if (m === "day" || m === "night") document.documentElement.dataset.mode = m;
+    if (localStorage.getItem("settings:calm") === "1") document.documentElement.classList.add("calm");   // motion.js: Codex's Reduce motion, never the phone's
   } catch (e) { /* private mode: Codex, following the phone */ }
 })();
 // The loader's mark, large (style.css, .cx-load): nine pictures stacked, each moving part its own layer, put in here so it

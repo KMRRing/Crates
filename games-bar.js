@@ -4,6 +4,7 @@
 // page never scrolls and closing it moves nothing under your finger (an iPhone has no scroll anchoring: a bar in the
 // list's content that collapsed while you were lower down would jump the tiles).
 import { favourites, setFavourite, listing, FAV, FAVOURITES, PLAYERS, searchable, shows, nothing, pulls } from "./games-find.js";
+import { calm } from "./motion.js";
 
 const STAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.3l2.6 5.5 6 .8-4.4 4.2 1.1 5.9L12 16.8l-5.3 2.9 1.1-5.9-4.4-4.2 6-.8z"/></svg>`;
 /** A tile's star: beside the tile's link, not in it (a button can't be inside a link). */
@@ -150,7 +151,7 @@ export function bindFind({ dlg, list, apps, sections }) {
       list.scrollTop += anchor[0].getBoundingClientRect().top - anchor[1].top;
       setTimeout(() => { settling = false; }, 150);                    // that scroll isn't the person's: it doesn't put the bar away
     }
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+    if (!calm())
       for (const [tile, was] of before) {
         const now = tile.getBoundingClientRect(), dx = was.left - now.left, dy = was.top - now.top;
         if ((dx || dy) && (within(now, box) || within(was, box))) tile.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 220, easing: "ease-out" });

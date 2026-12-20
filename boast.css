@@ -110,7 +110,7 @@ html[data-theme="office"][data-mode="night"] { --bo-in: #479EF5; --bo-die: #E1DF
 .bo-dice.shake .bo-die { animation: bo-shake .55s ease-out; }
 .bo-dice.shake .bo-die:nth-child(2n) { animation-delay: .05s; }
 @keyframes bo-shake { 0% { transform: translateY(-.4rem) rotate(-14deg); } 35% { transform: translateY(.15rem) rotate(9deg); } 70% { transform: rotate(-4deg); } 100% { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .bo-dice.shake .bo-die { animation: none; } }
+html.calm .bo-dice.shake .bo-die { animation: none; }
 .bo-watching { margin: 0; color: var(--ink-soft); text-align: center; }
 .bo-controls { display: grid; gap: .4rem; }
 .bo-status { margin: 0; min-height: 1.3em; text-align: center; color: var(--ink-soft); font-size: .9rem; }

@@ -28,6 +28,7 @@ import { roundOver } from "./random.js";
 import { IN_FRAME } from "./suite.js";
 import { ORDER, featuresOfRules, featuresOfHand, featuresAtCell } from "./topple-help.js";
 import { createHelp } from "./topple-help-ui.js";
+import { calm } from "./motion.js";
 
 const $ = id => document.getElementById(id);
 const SVG = "http://www.w3.org/2000/svg";
@@ -587,7 +588,7 @@ async function commitKnock(i, way) {
 /** The strip's score, brought up to the game's as a fall's points rise: counted up, the number swelling, the meter and stars following. */
 function landScore(from) {
   drawStrip();
-  if (from === S.score || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (from === S.score || calm()) return;
   const to = S.score, t0 = performance.now(), D = 480;
   const tick = now => {
     const u = Math.min(1, (now - t0) / D);

@@ -15,6 +15,7 @@
 //   view.dispose()                          lets go of the board and the tray (the other view takes them over)
 //   view.kind = "2d"
 import { CELLS, N, ENTRIES, STUD, judge, track, legal } from "./shunt-engine.js";
+import { calm } from "./motion.js";
 
 export const D = 50;                                            // the distance between the centres of neighbouring cells, in board units
 const SQ = 0.8660254;
@@ -219,7 +220,7 @@ function plateMarkup(st) {
 
 const NS = "http://www.w3.org/2000/svg";
 const ease = k => 1 - Math.pow(1 - k, 3);
-const reduced = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
+const reduced = () => calm();
 
 export function createView({ board, tray }) {
   ensureDefs();

@@ -23,7 +23,7 @@
 .hl-foot { position: absolute; right: .14em; bottom: .12em; display: flex; flex-direction: column; align-items: flex-start; transform: rotate(180deg); }
 .hl-foot > :first-child { font-size: .6em; letter-spacing: -.04em; }
 .hl-foot > :last-child { font-size: .5em; margin-top: .04em; }
-@media (prefers-reduced-motion: reduce) { .hl-pile .cd, .hl-pile .cd-pip { transition: none; } }
+html.calm .hl-pile .cd, html.calm .hl-pile .cd-pip { transition: none; }
 
 .hl-say { margin: .3rem 0 0; min-height: 1.6rem; text-align: center; font-size: 1.3rem; font-weight: 800; font-stretch: var(--wide);
   letter-spacing: calc(.06em * var(--track)); text-transform: var(--caps); color: var(--ink-soft); }

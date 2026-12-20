@@ -49,4 +49,5 @@ select.dd-native { display: none !important; }
 /* night, set in Settings */
 html[data-mode="night"] .dd { color: var(--ink); }
 html[data-mode="night"] .dd-tick { stroke: var(--dd-edge, var(--brass)); }
-@media (prefers-reduced-motion: reduce) { .dd-list:popover-open { animation: none; } .dd-chev { transition: none; } }
+html.calm .dd-list:popover-open { animation: none; }
+html.calm .dd-chev { transition: none; }

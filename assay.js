@@ -27,6 +27,7 @@ import { roomInAddress, joiningWords, openBranch, branchPath } from "./rooms.js"
 import { getSync } from "./net.js";
 import { busy, whileBusy, waitMark } from "./loading.js";
 import "./pwa.js";
+import { calm } from "./motion.js";
 
 const $ = id => document.getElementById(id);
 const LEX = ENGLISH;                      // the daily's, the team's and the race's
@@ -243,7 +244,7 @@ function finish() {
   save();
   setTimeout(() => { if (S?.over) showDone(); }, revealMs() + 350);
 }
-const revealMs = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : (S?.len || 5) * 110 + 250);
+const revealMs = () => (calm() ? 0 : (S?.len || 5) * 110 + 250);
 const modeKey = s => (s.kind === "daily" ? "daily" : `${s.lang && s.lang !== "en" ? `${s.lang}-` : ""}${s.mode}-${s.len}${s.mode === "boards" ? `x${s.boards}` : ""}-${s.level}`);   // (the weighed games' records, cut 22 Nov 2026, stay under "-w" keys, unshown)
 /** Counts a game of yours the moment it's over: its stats and today's (the daily). */
 function record() {

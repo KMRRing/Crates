@@ -85,4 +85,4 @@ html[data-mode="night"] {
   opacity: 0; pointer-events: none; transition: opacity .18s;
 }
 .d-toast.show { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .d-toast { transition: none; } }
+html.calm .d-toast { transition: none; }

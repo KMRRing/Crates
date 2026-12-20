@@ -13,6 +13,7 @@ import { part, action, line, choice, onPause, isPaused, todayPart } from "./menu
 import { roundOver } from "./random.js";
 import { sure } from "./sure.js";
 import { today, arrivedForToday, IN_FRAME } from "./suite.js";
+import { calm as calmNow } from "./motion.js";
 
 const $ = id => document.getElementById(id);
 const DAILY = "ingot:daily", MODE = "ingot:mode", COMMISSIONS = "ingot:commission", FOUNDRY = "ingot:foundry", LEVEL = "ingot:level";
@@ -49,7 +50,7 @@ const pars = new Map();   // seed -> the search's score, worked out once
 const dayDone = (day = today()) => read(DAILY, {})[day] != null;
 const started = () => !!S && S.moves > 0 && !S.over;
 const save = () => { if (!teach) write(runKey(S.mode || "ingot"), S); };   // (the lesson's boards are never kept)
-const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const calm = () => calmNow();
 
 // ---------- a game ----------
 function newRun(kind = "random") {
@@ -167,7 +168,7 @@ function drawBoard(born = -1, merged = []) {
     if (i === born) animate(t, [{ transform: "translateY(-6%) scale(.82)", opacity: 0 }, { transform: "translateY(0) scale(1)", opacity: 1 }], { duration: POP, easing: "ease-out" });
     else if (merged.includes(i)) {
       animate(t, [{ transform: "scale(1)" }, { transform: "scale(1.1)" }, { transform: "scale(1)" }], { duration: POP, easing: "ease-out" });
-      if (!calm()) t.classList.add("hot");
+      if (!calmNow()) t.classList.add("hot");
     }
   });
   $("board").classList.toggle("over", S.over);
@@ -222,7 +223,7 @@ function render(born, merged) { drawBoard(born, merged); drawStrip(); drawSide()
 
 // ---------- a swipe ----------
 function animate(node, frames, opts) {
-  if (!node?.animate || calm()) return Promise.resolve();
+  if (!node?.animate || calmNow()) return Promise.resolve();
   return node.animate(frames, { fill: "both", ...opts }).finished.catch(() => {});
 }
 /** Every bar that moves slides to its square; a bar that merges slides on under the one it joins. */
@@ -428,7 +429,7 @@ function learned() {
   hideHint();
   $("coachSay").textContent = LESSON[teach.step].done;
   clearTimeout(teachTimer);
-  teachTimer = setTimeout(() => { if (!teach) return; teach.step++; lessonStep(); }, calm() ? 2200 : 1700);
+  teachTimer = setTimeout(() => { if (!teach) return; teach.step++; lessonStep(); }, calmNow() ? 2200 : 1700);
 }
 function quitLesson() {
   if (!teach) return;

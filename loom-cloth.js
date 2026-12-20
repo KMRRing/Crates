@@ -10,6 +10,7 @@ import { YARNS, GOLD_YARN } from "./loom-levels.js";
 import { WARP, WEFT, GOLD, fixed, lineMet } from "./loom-float.js";
 import { threaded, asMarked, NOTE_WARP, NOTE_WEFT } from "./loom-thread.js";
 import { scale } from "./wide.js";
+import { calm as calmNow } from "./motion.js";
 
 export const UNSET = 255;
 const GILT = "#C9A227";
@@ -33,7 +34,7 @@ export function createCloth(host) {
   // clues are always of `cells`, the cloth as it stands, so a finger sliding about can't read the answer off them.
   const view = { cells: null, look: null, notes: null, marks: true, flash: null, hint: null, press: -1, reveal: 1, shuttle: 0, thread: null, anim: null };
   let reserve = 0;                                                                // room kept clear at the bottom, for the page's own controls over the picture
-  const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const calm = () => calmNow();
 
   // The page's own colours, resolved to something a canvas reads.
   const probe = document.createElement("span");
@@ -349,7 +350,7 @@ export function createCloth(host) {
       rounded(x + 1.5, y + 1.5, s - 3, h - 3, Math.max(2, s * .12)); ctx.stroke();
       ctx.setLineDash([]);
       if (kind !== "cut") {
-        const px = x + s / 2, py = y0 + anchor * s + s / 2, rr = Math.max(4, s * .2), beat = kind === "peg" && !calm() ? (performance.now() % 1300) / 1300 : 0;
+        const px = x + s / 2, py = y0 + anchor * s + s / 2, rr = Math.max(4, s * .2), beat = kind === "peg" && !calmNow() ? (performance.now() % 1300) / 1300 : 0;
         if (kind === "peg") {                                                    // the end of the thread, waiting: a ring that opens out from it
           ctx.globalAlpha = .6 * (1 - beat); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px, py, rr * (1.3 + beat * 1.6), 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
         }
@@ -400,7 +401,7 @@ export function createCloth(host) {
       Object.assign(view, v);
       draw();
       cancelAnimationFrame(pulsing); pulsing = 0;
-      if (view.thread?.kind === "peg" && !calm()) {                              // the peg's ring breathes while a thread waits to be ended
+      if (view.thread?.kind === "peg" && !calmNow()) {                              // the peg's ring breathes while a thread waits to be ended
         let last = 0;                                                            // the ring is slow: a redraw of the whole cloth every other frame is plenty
         const beat = now => { if (now - last > 40) { last = now; draw(); } pulsing = view.thread?.kind === "peg" ? requestAnimationFrame(beat) : 0; };
         pulsing = requestAnimationFrame(beat);
@@ -413,7 +414,7 @@ export function createCloth(host) {
     pull({ c, lo, hi, from = "top", was }) {
       cancelAnimationFrame(pulling);
       view.anim = null;
-      if (calm() || !G) { pulling = 0; draw(); return; }
+      if (calmNow() || !G) { pulling = 0; draw(); return; }
       const t0 = performance.now(), ms = Math.min(420, 170 + 24 * (hi - lo + 1));
       view.anim = { c, lo, hi, from, was, t: 0 };
       const step = now => {

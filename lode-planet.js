@@ -9,6 +9,7 @@
 // It answers what the flat view (lode-board.js) answers: set, freeze, clear, trace, path, show.
 import { geometry } from "./lode-engine.js";
 import { createTracer } from "./lode-trace.js";
+import { calm } from "./motion.js";
 
 // ---------- turns: quaternions [w, x, y, z], from the cube's own frame to the view's (x right, y up, z to you), as Mines' ----------
 const qmul = (a, b) => [
@@ -45,7 +46,7 @@ const SUN = unitOf([-0.5, 0.5, 0.7]), EARTH = unitOf([0.62, -0.42, 0.66]);
 const EARTHSTEPS = 5, SHADES = 16;
 // a cube's face turned to you is seen a little from above (16°) and from the right (20°), so the faces there show too
 const TILT = qmul(qaxis([0, 1, 0], -20 * Math.PI / 180), qaxis([1, 0, 0], 16 * Math.PI / 180));
-const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const still = () => calm();
 
 const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
 const css = c => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;

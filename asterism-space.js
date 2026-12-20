@@ -19,6 +19,7 @@
 // anything last happened; then the last frame stands. Hidden pages and the menu or rules (onPause) draw nothing.
 import { STAR, DOT } from "./asterism-engine.js";
 import { SKY as DARK } from "./asterism-solid.js";      // a ball's cells in no constellation
+import { calmQuery } from "./motion.js";
 
 // ---------- the projection (pure maths: Node tests it) ----------
 /** Where the pane rests: turned a little, tilted back 24°. Yaw is about the vertical, pitch tips the top away. */
@@ -129,7 +130,7 @@ export function createSpace(host, hooks = {}) {
   canvas.setAttribute("role", "img");
   host.append(canvas);
   const ctx = canvas.getContext("2d");
-  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const motion = calmQuery;
   const still = () => motion.matches;
 
   let P = null, S = null, N = 0, marks = "", cellsN = 0;

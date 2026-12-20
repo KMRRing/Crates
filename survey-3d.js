@@ -12,13 +12,14 @@ import { defaultIs3D } from "./mode3d.js";   // Settings' 2D mode (battery saver
 import { linesOf, coordsOf } from "./survey-engine.js";
 import { skinNow } from "./survey-skin.js";
 import { plateOf, plateShape, plateText } from "./survey-plate.js";
+import { calm as calmNow } from "./motion.js";
 
 const DEG = Math.PI / 180;
 const BACK = 1;                                   // THREE.BackSide (not in the bundle's exports)
 const MIN_EL = -72 * DEG, MAX_EL = 86 * DEG;      // from below (the plinth steps aside) to nearly overhead (not quite: straight up has no 'up')
 const MIN_ZOOM = 0.55, MAX_ZOOM = 6, HOME = { az: 35 * DEG, el: 34 * DEG, zoom: 1, px: 0, py: 0 };
 const DAMP = 3.4, COAST_MIN = 0.03;                // inertia: the share of speed left falls as e^(-DAMP t); under COAST_MIN rad/s it stops
-const calm = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };   // no coasting, no tween, no spin
+const calm = () => calmNow();   // no coasting, no tween, no spin
 const OFF = 0.1;                                  // how far beyond its face a row's reading floats, in cubes
 const CHIP_MS = 260, STRIKE_MS = 460, MARK_MS = 200, WAVE_MS = 38, SPIN = 0.5;   // animations; the wave of ore at the end (ms a cube later); the slow turn after a win (rad/s)
 const SHARDS = 220, SPARKS = 48, FAULT_GAP = 0.07;   // shards of a chipped cube; glints on ore; half the crack a fault opens (cosmetic: the rules see none)
@@ -290,7 +291,7 @@ export function createBlock(host) {
     const gone = new Set(R.gone), shown = new Set(R.shown), marked = new Set(R.marked), now = performance.now(), count = n ** 3;
     const first = st[0] === -1, ending = R.done && st.some(s => s === 0);
     let wave = 0, chips = 0;
-    const calmer = calm();
+    const calmer = calmNow();
     for (let i = 0; i < count; i++) {
       const s = stateOf(i, gone, shown), m = s === 0 && marked.has(i) ? 1 : 0;
       if (s !== st[i] && animate && !first) {
@@ -342,7 +343,7 @@ export function createBlock(host) {
   for (let k = 0; k < SPARKS; k++) sparks.setMatrixAt(k, HIDE);
   /** `k` glints on the faces of a cube of ore, each after `delay` ms. Nothing in the battery saver or with reduced motion. */
   function glint(i, k, delay = 0) {
-    if (!defaultIs3D() || calm()) return;
+    if (!defaultIs3D() || calmNow()) return;
     for (let j = 0; j < k; j++) {
       const p = sp[sparkAt = (sparkAt + 1) % SPARKS], a = Math.floor(Math.random() * 3), side = Math.random() < 0.5 ? -0.5 : 0.5, c = [Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5];
       c[a] = side;
@@ -432,7 +433,7 @@ export function createBlock(host) {
     const dt = last ? Math.min(0.05, (ts - last) / 1000) : 0.016, now = performance.now();
     last = ts;
     let busy = false;
-    if (spinUntil > now && !calm()) { az += dt * SPIN; fit(); busy = true; }
+    if (spinUntil > now && !calmNow()) { az += dt * SPIN; fit(); busy = true; }
     if (tween) {
       const k = Math.min(1, (now - tween.t0) / tween.ms), e = k * k * (3 - 2 * k);
       az = tween.az0 + (tween.az1 - tween.az0) * e; el = tween.el0 + (tween.el1 - tween.el0) * e; zoom = tween.z0 + (tween.z1 - tween.z0) * e;
@@ -551,7 +552,7 @@ export function createBlock(host) {
   }
   /** A finger lifted: the turn goes on a while at the speed it had, unless it had stopped or motion is reduced. */
   function release(ts = performance.now()) {
-    if (calm() || ts - lastMove > 90) vAz = vEl = 0;
+    if (calmNow() || ts - lastMove > 90) vAz = vEl = 0;
     lastMove = 0;
     if (vAz || vEl) invalidate(); else viewChanged();
   }
@@ -576,7 +577,7 @@ export function createBlock(host) {
   function reset() {
     vAz = vEl = 0;
     const turn = ((HOME.az - az + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
-    if (calm()) { az = HOME.az; el = HOME.el; zoom = 1; px = py = 0; tween = null; fit(); invalidate(); viewChanged(); return; }
+    if (calmNow()) { az = HOME.az; el = HOME.el; zoom = 1; px = py = 0; tween = null; fit(); invalidate(); viewChanged(); return; }
     tween = { t0: performance.now(), ms: 420, az0: az, az1: az + turn, el0: el, el1: HOME.el, z0: zoom, z1: 1, px0: px, py0: py };
     invalidate();
   }

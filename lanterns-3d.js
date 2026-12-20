@@ -17,6 +17,7 @@ import * as THREE from "./vendor/three.js";
 import { groundOf, cellAtOn, wayVec, hexHalf, edgeDistance, fitDistance, homeElevation } from "./lanterns-model.js";
 import { puzzleOf, trace, numberText } from "./lanterns-engine.js";
 import { SEA, shipGeometry, shipMaterial, water, shoreField } from "./sea-3d.js";
+import { calm } from "./motion.js";
 
 const DEG = Math.PI / 180;
 const FOV = 58 * DEG, MIN_EL = 20 * DEG, MAX_EL = 82 * DEG, HOME_AZ = 0;
@@ -484,7 +485,7 @@ export function createModel(host, opts = {}) {
 
   // ---------- drawing: only while it is shown and not paused ----------
   let shown = false, held = false, frameId = 0, winUntil = 0, lastT = performance.now();
-  const t0 = performance.now(), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const t0 = performance.now(), still = calm();
   let drawn = 0;
   function draw(now) {
     if (!world) return;

@@ -10,6 +10,7 @@ import { cellsOf, turned, extent, pieceFor, fieldOf, placedList, occupancy, boar
 import { holdScene, drawPiece, reachFor } from "./stow-3d.js";
 import { scale } from "./wide.js";
 import { gateMarkup } from "./stow-gate.js";
+import { calm } from "./motion.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const f3 = v => (Math.abs(v) < 5e-4 ? "0" : +v.toFixed(3));
@@ -453,7 +454,7 @@ export function createPlan(ctx) {
     void el.offsetWidth;
     el.classList.add("go");
   }
-  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const still = () => calm();
   /** A piece lowered into a hold in decks: from over the hatch to where it rests, then its crates lit a moment. */
   function lower(j, idx, tight) {
     const seated = { cells: new Set(idx) };

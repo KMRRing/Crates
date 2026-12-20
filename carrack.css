@@ -164,7 +164,7 @@ html[data-theme="office"][data-mode="night"] { --cr-in: #479EF5; }
   max-width: min(90vw, 26rem); padding: .55rem .9rem; border-radius: 6px; background: var(--plate); color: var(--plate-ink); font-weight: 700; text-align: center;
   transition: opacity .2s, transform .2s; z-index: 5; }
 .cr-toast.on { opacity: 1; transform: translate(-50%, 0); }
-@media (prefers-reduced-motion: reduce) { .cr-toast { transition: none; } }
+html.calm .cr-toast { transition: none; }
 
 /* held sideways: the map on the left, the tabs beside it */
 @media (orientation: landscape) and (min-width: 700px) {

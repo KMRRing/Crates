@@ -12,6 +12,7 @@ import { HEXES, VERTS, EDGES, PORT_AT, portOut, portVerts, pips } from "./factor
 import { DEG, DIST, LOOK, FITTED, clampElev, clampZoom, wrapYaw, viewIn, isFitted, encode, decode, flick, coasted } from "./factor-camera.js";
 import { placesOf } from "./factor-props.js";
 import { scale as pageScale } from "./wide.js";
+import { calm as calmNow } from "./motion.js";
 
 const SQ3 = Math.sqrt(3);
 const PCF = 1;                                                // THREE.PCFShadowMap (not in the bundle's exports)
@@ -512,7 +513,7 @@ export function createIsland(host, { view: saved = null, onView = () => {} } = {
   const on = (type, fn, opts = {}) => host.addEventListener(type, fn, { ...opts, signal: ac.signal });
   const touches = new Map();                                               // each finger: where it went down, where it is
   let pinch = null, pinchQueued = false, orbit = null, dragged = false, locked = false, lastTap = null, drift = null, wheelTimer = 0;
-  const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const calm = () => calmNow();
   const keep = () => onView(encode(arranged));                              // the camera as the player left it, for this device
   const capture = id => { try { host.setPointerCapture(id); } catch { /* the pointer is gone */ } };   // so a repaint under a finger doesn't lose it
   on("pointerdown", e => {
@@ -564,7 +565,7 @@ export function createIsland(host, { view: saved = null, onView = () => {} } = {
   /** A flick carries on, slowing, until it is nearly still (no loop runs once it is). */
   function coast(vx, vy) {
     const start = flick(vx, vy);
-    if (calm() || !start) return;
+    if (calmNow() || !start) return;
     const me = drift = { ...start };
     let last = performance.now();
     go(t => {
@@ -582,7 +583,7 @@ export function createIsland(host, { view: saved = null, onView = () => {} } = {
   function resetView() {
     if (isFitted(arranged)) return;
     const to = viewIn(FITTED, OUTLINE, width, height), from = { yaw, elev, zoom, px: arranged.px, py: arranged.py };
-    const me = drift = {}, dYaw = wrapYaw(to.yaw - yaw), t0 = performance.now(), T = calm() ? 0 : 360;
+    const me = drift = {}, dYaw = wrapYaw(to.yaw - yaw), t0 = performance.now(), T = calmNow() ? 0 : 360;
     go(t => {
       if (drift !== me) return false;
       const u = T ? ease(clamp01((t - t0) / T)) : 1;

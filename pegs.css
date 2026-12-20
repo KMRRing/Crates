@@ -37,7 +37,7 @@ html[data-theme="office"][data-mode="night"] { --pg-in: #479EF5; }
 .pg-peg { position: absolute; top: 50%; width: .7rem; height: .7rem; margin: -.35rem 0 0 -.35rem; border-radius: 50%; background: var(--brass); box-shadow: 0 0 0 1.5px var(--sheet); transition: left .45s ease; }
 .pg-lane.me .pg-peg { background: var(--pg-in); }
 .pg-peg.back { opacity: .55; width: .55rem; height: .55rem; margin: -.275rem 0 0 -.275rem; }
-@media (prefers-reduced-motion: reduce) { .pg-peg { transition: none; } }
+html.calm .pg-peg { transition: none; }
 
 .pg-mid { flex: 1 1 auto; display: grid; justify-items: center; align-content: center; gap: .5rem; min-height: 0; text-align: center; }
 .pg-play { display: flex; align-items: flex-end; justify-content: center; gap: clamp(.8rem, 5cqw, 2rem); font-size: clamp(.8rem, min(5cqh, 6cqw), 2rem); }
@@ -67,7 +67,7 @@ html[data-theme="office"][data-mode="night"] { --pg-in: #479EF5; }
 .pg-next { display: block; width: min(9rem, 80%); height: .3rem; border-radius: 2px; background: var(--rule); overflow: hidden; }
 .pg-next i { display: block; height: 100%; background: var(--pg-in); transform-origin: left; animation: pg-fuse linear forwards; }
 @keyframes pg-fuse { from { transform: scaleX(1); } to { transform: scaleX(0); } }
-@media (prefers-reduced-motion: reduce) { .pg-next i { animation: none; } }
+html.calm .pg-next i { animation: none; }
 
 /* ---------- your cards and your buttons ---------- */
 .pg-side { display: flex; flex-direction: column; gap: .35rem; padding-top: .45rem; }

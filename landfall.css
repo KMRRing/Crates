@@ -191,7 +191,7 @@
 #app.lf-3d .lf-scope { background: rgba(5, 9, 13, .86); animation: lf-open .55s ease both; }
 #app.lf-3d.lf-day .lf-scope { background: rgba(8, 20, 34, .82); }
 @keyframes lf-open { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { #app.lf-3d .lf-scope { animation: none; } }
+html.calm #app.lf-3d .lf-scope { animation: none; }
 @media (orientation: landscape) and (min-width: 700px) {
   html #app.landfall.lf-3d { grid-template-rows: none; }
   #app.lf-3d > .lf-desk { padding-inline: max(.6rem, calc(50% - 19rem)); }

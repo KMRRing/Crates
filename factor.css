@@ -165,10 +165,8 @@ text.fc-prate { fill: var(--disc-ink); font-weight: 800; font-family: var(--font
 .fc-spot.e .hit { stroke: transparent; stroke-width: .46; stroke-linecap: round; pointer-events: stroke; }
 .fc-spot.e .hit.pad { fill: transparent; stroke: none; pointer-events: fill; }      /* in 3D the strip is a shape of its own */
 polygon.fc-spot.h { fill: color-mix(in srgb, var(--sheet) 22%, transparent); stroke: var(--sheet); stroke-width: .09; stroke-linejoin: round; pointer-events: all; }
-@media (prefers-reduced-motion: no-preference) {
-  .fc-spot.v .ring, .fc-spot.e .ring, polygon.fc-spot.h { animation: fc-beat 1.5s ease-in-out infinite; }
-  @keyframes fc-beat { 50% { opacity: .55; } }
-}
+html:not(.calm) .fc-spot.v .ring, html:not(.calm) .fc-spot.e .ring, html:not(.calm) polygon.fc-spot.h { animation: fc-beat 1.5s ease-in-out infinite; }
+@keyframes fc-beat { 50% { opacity: .55; } }
 
 /* ---------- your cards and your buttons ---------- */
 .fc-side { display: flex; flex-direction: column; gap: .35rem; padding-top: .4rem; }

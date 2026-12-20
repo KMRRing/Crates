@@ -12,11 +12,12 @@ import * as THREE from "./vendor/three.js";
 import { geo as boardGeo } from "./crown-board.js";
 import { DEG, DIST, FRAME, RIM_Y, BASE_Y, TOP, FITTED, clampElev, clampYaw, clampZoom, viewIn, isFitted, isTop, outlineOf, posOf, pickAt, boardPoint, onBoard, screenOf } from "./crown-cam.js";
 import { scale as pageScale } from "./wide.js";
+import { calm as calmNow } from "./motion.js";
 
 const NEAR = 10, FAR = 90;
 const R = 0.385, H = 0.2;                                          // a disc's radius and thickness
 const TOP_Y = 0.03;                                                // the dark squares' top, where the pieces stand
-const calm = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const calm = () => calmNow();
 const ease = u => u * u * (3 - 2 * u), clamp01 = u => Math.max(0, Math.min(1, u)), easeOut = u => 1 - (1 - u) * (1 - u);
 const LEG = 330, STEP = 260;                                       // ms for a jump's hop and a step's glide
 
@@ -413,7 +414,7 @@ export function createBoard(host, { onTap = () => false, onLost = () => {} } = {
     lifting = false;
     const k = 1 - Math.exp(-dt / 55);
     for (const rec of recs.values()) {
-      if (calm()) rec.lift = rec.liftTo;
+      if (calmNow()) rec.lift = rec.liftTo;
       if (rec.lift !== rec.liftTo) {
         rec.lift += (rec.liftTo - rec.lift) * k;
         if (Math.abs(rec.liftTo - rec.lift) < 0.002) rec.lift = rec.liftTo; else lifting = true;
@@ -426,7 +427,7 @@ export function createBoard(host, { onTap = () => false, onLost = () => {} } = {
     going.add(rec);
     rec.busy = true;
     const t0 = clock + delay, y0 = rec.p.y + rec.lift;
-    if (calm()) { world.remove(rec.g); going.delete(rec); return; }
+    if (calmNow()) { world.remove(rec.g); going.delete(rec); return; }
     go(now => {
       const u = clamp01((now - t0) / 520);
       if (now < t0) return true;
@@ -487,7 +488,7 @@ export function createBoard(host, { onTap = () => false, onLost = () => {} } = {
   }
   const taken = new Map();                                                   // pieces that stand in the old position until the move takes them
   function crownPop(rec) {
-    if (calm()) return;
+    if (calmNow()) return;
     const t0 = clock;
     rec.g.scale.setScalar(1);
     go(now => {
@@ -535,7 +536,7 @@ export function createBoard(host, { onTap = () => false, onLost = () => {} } = {
       applyView();
     }
     if (v.board !== prev.board || v.bottom !== prev.bottom) settle();            // a running move ends when the position changes, not when only the markers do
-    const snap = v.bottom !== prev.bottom || prev.board === "" || calm();
+    const snap = v.bottom !== prev.bottom || prev.board === "" || calmNow();
     bottom = v.bottom ?? 0;
     const changed = v.board !== prev.board;
     const mv = changed && !snap && v.move && v.move.before === prev.board && v.move.path?.length > 1 ? v.move : null;
@@ -573,7 +574,7 @@ export function createBoard(host, { onTap = () => false, onLost = () => {} } = {
       if (!r.goal || Math.hypot(r.goal.x - goal.x, r.goal.z - goal.z) > 1e-6) {
         const first = !r.goal;
         r.goal = goal;
-        if (first || calm()) { r.p.copy(goal); }
+        if (first || calmNow()) { r.p.copy(goal); }
         else hopTo(r, goal);
       }
       fadeRec(r, gone.has(sq));
@@ -655,7 +656,7 @@ export function createBoard(host, { onTap = () => false, onLost = () => {} } = {
   /** Moves the arranged view to another over a moment (or at once where motion is not wanted). */
   function glideTo(to) {
     const from = { yaw: pose.yaw, elev: pose.elev, zoom: pose.zoom, px: arranged.px, py: arranged.py };
-    const me = drift = {}, t0 = clock, T = calm() ? 0 : 380;
+    const me = drift = {}, t0 = clock, T = calmNow() ? 0 : 380;
     go(now => {
       if (drift !== me) return false;
       const u = T && now !== Infinity ? ease(clamp01((now - t0) / T)) : 1, mix = (a, b) => a + (b - a) * u;
@@ -725,7 +726,7 @@ export function createBoard(host, { onTap = () => false, onLost = () => {} } = {
       else { lastT = 0; invalidate(); }
     },
     /** How long the move in `mv` takes to play, in milliseconds (the page keeps its input shut that long after the other side's move). */
-    duration(mv) { if (!mv?.path || calm()) return 0; const jump = (mv.caps || []).length > 0; return (mv.path.length - 1) * ((jump ? LEG + 40 : STEP)) + (jump ? 560 : 80); },
+    duration(mv) { if (!mv?.path || calmNow()) return 0; const jump = (mv.caps || []).length > 0; return (mv.path.length - 1) * ((jump ? LEG + 40 : STEP)) + (jump ? 560 : 80); },
     /** The camera in force, for tests. */
     get camera() { return { yaw: pose.yaw, elev: pose.elev, zoom: pose.zoom, arranged: { ...arranged, turn: arranged.turn && { ...arranged.turn } }, size: [width, height], top: isTop(arranged), fitted: isFitted(arranged) }; },
     /** What a tap at a pixel of the box is on: a dark square or -1 (for tests). */

@@ -80,7 +80,7 @@ html[data-mode="night"] { --brg-in: #7DB7DD; --brg-good: #7FC2A8; --brg-bad: #E8
 .brg-ping.soft .brg-ping-glow { fill-opacity: .16; }
 .brg-ping.soft .brg-ping-ring { stroke-opacity: .6; stroke-width: .09; }
 @keyframes brg-ping { from { transform: scale(1); opacity: .9; } to { transform: scale(2.4); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .brg-ping-wave { animation: none; opacity: .5; } }
+html.calm .brg-ping-wave { animation: none; opacity: .5; }
 /* the twists: a number that is only a bound sits on a warm disc; the second realm is copper, its bridges and its discs */
 .brg-i.rng .brg-disc { fill: color-mix(in srgb, var(--brass) 20%, var(--brg-tile)); }
 .brg-i.r0 .brg-disc { stroke: var(--brg-r0); stroke-width: .09; }
@@ -136,7 +136,7 @@ html[data-mode="night"] { --brg-in: #7DB7DD; --brg-good: #7FC2A8; --brg-bad: #E8
 .brg-svg.solved .brg-l .brg-b, .brg-svg.solved .brg-l .brg-piers { animation: brg-wave .8s ease-out var(--d, 0ms) both; }
 /* every keyframe written out: an implicit one took SVG's default stroke while a bridge waited for its turn */
 @keyframes brg-wave { 0% { stroke: var(--brg-in); } 40% { stroke: var(--brg-gilt); } 100% { stroke: var(--brg-gilt); } }
-@media (prefers-reduced-motion: reduce) { .brg-svg.solved .brg-l .brg-b, .brg-svg.solved .brg-l .brg-piers { animation: none; stroke: var(--brg-gilt); } }
+html.calm .brg-svg.solved .brg-l .brg-b, html.calm .brg-svg.solved .brg-l .brg-piers { animation: none; stroke: var(--brg-gilt); }
 
 /* the 3D view: the board as a relief with ships (bridges-3d.js), over the chart's place, played the same way; the numbers are plates of the page laid over its islands */
 .brg-model { position: absolute; inset: .5rem; overflow: hidden; border-radius: 4px; background: var(--brg-tile); }
@@ -178,7 +178,7 @@ html[data-mode="night"] { --brg-in: #7DB7DD; --brg-good: #7FC2A8; --brg-bad: #E8
 .brg3-ping.soft { border-width: .1rem; border-color: color-mix(in srgb, var(--pinger) 60%, transparent); background: color-mix(in srgb, var(--pinger) 16%, transparent); box-shadow: none; }
 .brg3-ping.soft::after { display: none; }
 @keyframes brg3-ping { from { transform: scale(1); opacity: .9; } to { transform: scale(2.4); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .brg3-ping::after { animation: none; opacity: .5; } }
+html.calm .brg3-ping::after { animation: none; opacity: .5; }
 
 /* under the board: a line of what to do or what happened, three tools; at the end, how it went and the way on, in the
    same room. The line keeps three lines' height, so a long hint never moves the board. */

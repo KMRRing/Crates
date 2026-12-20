@@ -46,7 +46,7 @@
 .cb-say { left: calc(50% - var(--ins-r, 0px) / 2); bottom: calc(var(--ins-b, 8rem) + .6rem); transform: translateX(-50%); width: max-content; max-width: calc(100% - var(--ins-r, 0px) - 2rem); padding: .3rem .7rem; border-radius: 4px; background: var(--cb-glass);
   border: 1px solid var(--rule); color: var(--ink); font-size: .85rem; text-align: center; opacity: 0; transition: opacity .18s; }
 .cb-say.show { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .cb-say { transition: none; } }
+html.calm .cb-say { transition: none; }
 
 /* the bottom: the aim in numbers, the power as a gauge, the nudges and Launch, on a glass panel. Its box is fixed, so a hit's words take the same one */
 .cb-bottom { position: absolute; z-index: 3; left: var(--cb-l); right: var(--cb-r); bottom: var(--cb-b); display: grid; box-sizing: border-box; padding: .5rem .6rem .6rem; border: 1.5px solid var(--brass); border-radius: 6px; background: var(--cb-glass);
@@ -81,7 +81,7 @@
 .cb-gauge i::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--f, 0) * 100%); background: repeating-linear-gradient(135deg, var(--cb-in) 0 .24rem, color-mix(in srgb, var(--cb-in) 62%, var(--ink)) .24rem .36rem); }
 .cb-gauge i.tick { animation: cb-tick .22s ease-out; }
 @keyframes cb-tick { from { transform: scaleY(1.7); box-shadow: 0 0 .5rem var(--cb-in); } to { transform: scaleY(1); box-shadow: none; } }
-@media (prefers-reduced-motion: reduce) { .cb-gauge i.tick { animation: none; } }
+html.calm .cb-gauge i.tick { animation: none; }
 
 .cb-pad { display: grid; grid-template-columns: 2.9rem 2.9rem minmax(0, 1fr) 2.9rem 2.9rem; gap: .4rem; min-height: 0; height: 3.1rem; }
 .cb-nudge { display: grid; place-items: center; min-width: 0; min-height: 0; padding: 0; border: 1px solid var(--tile-edge); border-radius: 4px; background: var(--tile); color: var(--ink); cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; }

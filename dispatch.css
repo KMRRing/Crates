@@ -37,7 +37,7 @@ html[data-mode="night"] { --dp-good: #7FC2A8; --dp-miss: #E8806F; --dp-wax-ink: 
 .dp-seal-n { font-size: .62rem; fill: var(--dp-wax-ink); }
 .dp-stamp { transform-box: fill-box; transform-origin: center; animation: dp-stamp .42s cubic-bezier(.3, 1.4, .6, 1) both; }
 @keyframes dp-stamp { from { transform: scale(1.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .dp-stamp { animation: none; } }
+html.calm .dp-stamp { animation: none; }
 .dp-rose path { fill: var(--brass); fill-opacity: .75; }
 .dp-rose-hub { fill: var(--sheet); stroke: var(--brass); stroke-width: 1.2; }
 .dp-rose-n { font-size: .62rem; fill: var(--brass); }

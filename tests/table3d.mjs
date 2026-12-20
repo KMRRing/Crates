@@ -107,7 +107,7 @@ check(typeof T.createParallax === "function" && T.createParallax(null).dispose()
   check(!cardHtml({ rank: "10", suit: 1 }).includes("court") && !cardHtml({ rank: "A", suit: 3 }).includes("cd-ct") && !cardHtml({ joker: "big" }).includes("cd-ct"), "numbers, aces and jokers carry none");
   const cards = readFileSync(new URL("../cards.css", import.meta.url), "utf8");
   check(cards.includes(".cd-ct .court-art") && cards.includes(".cd.back::after"), "the stylesheet sets the courts' figure (court-art.js) and the engraved back");
-  check(css.includes(".tk-surface") && css.includes("::before") && css.includes("prefers-reduced-motion"), "the kit has the flat surface, the cloth layer, and respects reduced motion");
+  check(css.includes(".tk-surface") && css.includes("::before") && css.includes("html.calm"), "the kit has the flat surface, the cloth layer, and respects reduced motion");
 }
 
 console.log(bad ? `\n${bad} FAILED` : "\n3D card table: seats, fan, pile, row, flight, arch and markup");
