@@ -18,6 +18,7 @@ import { wants3D, onDefaultChange } from "./mode3d.js";
 import { roundOver } from "./random.js";
 import { busy, load3d } from "./loading.js";
 import { sure } from "./sure.js";
+import { walk } from "./walk.js";
 
 const $ = id => document.getElementById(id);
 const RUN = "lanterns:run", TIMES = "lanterns:times", PREFS = "lanterns:prefs", SPARES = "lanterns:spares", TRACK = "lanterns:track", CAMP = "lanterns:camp", LRUNS = "lanterns:lruns";
@@ -617,6 +618,47 @@ function render() {
   if (S && !off) { $("undoBtn").disabled = !S.undo.length; $("redoBtn").disabled = !S.redo.length; }
   if (!S) $("board").replaceChildren();
   drawStrip(); drawLine(); drawResult();
+  if (isLevel(S) && S.lv === 0 && !S.done) walkFirst();
+}
+
+// The first level walks a newcomer through it (walk.js; Korbi, 20 Dec 2026: "user should get literally walked through what they
+// need to do step by step"): the rules, a mark, then two cells worked out as a person would (the hint's reasoning, on the board
+// as it then is), then the rest alone.
+/** Where a cell's middle is on the page, in whichever view is shown. */
+function cellOnPage(x) {
+  if (viewShown === "model") return model?.where(x) || null;
+  const m = svg?.getScreenCTM(), xy = P.board.xy[x];
+  return m && xy ? { x: xy[0] * m.a + m.e, y: xy[1] * m.d + m.f } : null;
+}
+/** A walk step that works out the next cells on the board as it stands, the way a hint does, and waits for them to be marked. */
+function reasoned() {
+  let set = [], words = "";
+  return {
+    begin() {
+      const h = hintFor(P, S.marks);
+      set = !h ? [] : h.wrong != null ? [[h.wrong, h.should]] : h.step ? h.step.set.map(([x, v]) => [x, String(v)]) : [[h.reveal, h.should]];
+      words = !h ? "Mark the rest." : h.wrong != null ? "The ringed cell is marked wrong: tap it round to the other mark."
+        : h.step ? `${explain(h.step)} ${set.every(([, v]) => v === DOT) ? "Tap twice for a buoy (no lantern)." : set.every(([, v]) => v === LIGHT) ? "Tap to raise the lighthouse." : "Mark them."}`
+          : h.should === LIGHT ? "The ringed cell holds a lantern: tap it." : "The ringed cell has no lantern: tap twice to buoy it.";
+    },
+    say: () => words,
+    at: () => set.map(([x]) => ({ ...(cellOnPage(x) || {}), r: 20 })),
+    until: () => !!S.done || set.every(([x, v]) => S.marks[x] === v),
+    done: "Worked out, not guessed: every cell can be.",
+  };
+}
+function walkFirst() {
+  const board = () => $(viewShown === "model" ? "model" : "board");
+  walk("lanterns", "first", [
+    { say: "Light the water: every open cell must be lit. A lantern shines along its row and its column, up to a rock, and no lantern may shine on another.", at: board },
+    { say: "A rock's number is how many lanterns stand on the cells beside it: above, below, left and right.", at: board },
+    { say: "Tap a cell to raise a lighthouse. Tap again for a buoy, which marks a cell with no lantern, and again to clear it.", at: board, until: () => /[12]/.test(S.marks),
+      done: "Marked. Now one you can be sure of." },
+    reasoned(),
+    reasoned(),
+    { say: "Stuck later on? Hint shows the next step that can be worked out, for 30 seconds on the clock.", at: () => $("hintBtn") },
+    { say: "Now the rest: every open cell lit, no lantern lit by another, every number met.", at: board, until: () => !!S.done, done: "Solved." },
+  ], { on: () => isLevel(S) && S.lv === 0 });
 }
 
 // ---------- menu and messages ----------

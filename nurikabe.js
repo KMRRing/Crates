@@ -17,6 +17,7 @@ import { wants3D, onDefaultChange } from "./mode3d.js";
 import { roundOver } from "./random.js";
 import { busy, load3d } from "./loading.js";
 import { sure } from "./sure.js";
+import { walk } from "./walk.js";
 import { cellEdit, tallyEdit, onceEdit } from "./board-share.js";
 import nurikabeCoop from "./nurikabe-coop.js";
 
@@ -608,6 +609,48 @@ function render() {
   if (S && !off) { $("undoBtn").disabled = !S.undo.length; $("redoBtn").disabled = !S.redo.length; }
   if (!S) $("board").replaceChildren();
   drawStrip(); drawLine(); drawResult();
+  if (isLevel(S) && S.lv === 0 && !S.done && !coop) walkFirst();
+}
+
+// The first level walks a newcomer through it (walk.js; Korbi, 20 Dec 2026: "user should get literally walked through what they
+// need to do step by step"): the rules, a mark, then two steps worked out as a person would (the hint's reasoning, on the board
+// as it then is), then the rest alone.
+/** Where a cell's middle is on the page, in whichever view is shown. */
+function cellOnPage(x) {
+  if (viewShown === "model") return model?.where(x) || null;
+  const m = svg?.getScreenCTM(), [r, c] = rc(x);
+  return m ? { x: (c + 0.5) * m.a + m.e, y: (r + 0.5) * m.d + m.f } : null;
+}
+/** A walk step that works out the next cells on the board as it stands, the way a hint does, and waits for them to be marked. */
+function reasoned() {
+  let set = [], words = "";
+  const how = v => (v === SEA ? "tap once for sea" : "tap twice for island");
+  return {
+    begin() {
+      const h = hintFor(P, S.marks);
+      set = !h ? [] : h.wrong != null ? [[h.wrong, h.should]] : h.step ? h.step.set.map(([x, v]) => [x, String(v)]) : [[h.reveal, h.should]];
+      words = !h ? "Mark the rest." : h.wrong != null ? `The ringed cell is marked wrong: it is ${h.should === SEA ? "sea" : "island"}. Tap it round.`
+        : h.step ? `${explain(h.step)} Mark ${set.length > 1 ? "them" : "it"}: ${[...new Set(set.map(([, v]) => how(v)))].join(", ")}.`
+          : `The ringed cell is ${h.should === SEA ? "sea" : "island"}: ${how(h.should)}.`;
+    },
+    say: () => words,
+    at: () => set.map(([x]) => ({ ...(cellOnPage(x) || {}), r: 18 })),
+    until: () => !!S.done || set.every(([x, v]) => S.marks[x] === v),
+    done: "Worked out, not guessed: every cell can be.",
+  };
+}
+function walkFirst() {
+  const board = () => $(viewShown === "model" ? "model" : "board");
+  walk("nurikabe", "first", [
+    { say: "Each number is a paddy of exactly that many cells, with one number in it. Everything else is sea, and two paddies never touch side by side.", at: board },
+    { say: "The sea is all one piece, and never pools: no 2×2 square of it anywhere.", at: board },
+    { say: "Tap a cell to make it sea. Tap again to mark it island, and again to clear it.", at: board, until: () => /[12]/.test(S.marks),
+      done: "Marked. Now one you can be sure of." },
+    reasoned(),
+    reasoned(),
+    { say: "Stuck later on? Hint shows the next step that can be worked out, for 30 seconds on the clock.", at: () => $("hintBtn") },
+    { say: "Now the rest: every paddy its number of cells, the sea in one piece with no pool.", at: board, until: () => !!S.done, done: "Solved." },
+  ], { on: () => isLevel(S) && S.lv === 0 && !coop });
 }
 
 // ---------- menu and messages ----------
