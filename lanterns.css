@@ -167,3 +167,8 @@ html[data-theme="office"] .lan-kind { font-stretch: 100%; }
 .lan-lrow span { color: var(--brass); font-size: .66rem; letter-spacing: .1em; white-space: nowrap; }
 .lan-lname { font-size: .62rem; line-height: 1.2; font-weight: 800; font-stretch: var(--wide); text-transform: var(--caps); letter-spacing: calc(.08em * var(--track)); color: var(--ink-soft); overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .lan-lsize { font-size: .62rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* infinite play: a solved level ticked (or not) as a pattern */
+.lan-lgrid button[aria-pressed] { position: relative; }
+.lan-lgrid button[aria-pressed]::after { content: ""; position: absolute; z-index: 2; top: .3rem; right: .3rem; width: .85rem; height: .85rem; box-sizing: border-box; border: 1.5px solid var(--brass); border-radius: 2px; background: var(--sheet); }
+.lan-lgrid button.ticked::after { content: "✓"; display: grid; place-items: center; font-size: .62rem; line-height: 1; color: var(--sheet); background: var(--brass); }
+.lan-lgrid button[aria-pressed="false"] { opacity: .62; }

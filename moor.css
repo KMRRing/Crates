@@ -162,3 +162,8 @@ html[data-theme="office"] .mr-kind { font-stretch: 100%; }
 .mr-lrow span { color: var(--brass); font-size: .66rem; letter-spacing: .1em; white-space: nowrap; }
 .mr-lname { font-size: .58rem; line-height: 1.2; font-weight: 800; font-stretch: var(--wide); text-transform: var(--caps); letter-spacing: calc(.04em * var(--track)); color: var(--ink-soft); overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; min-height: 2.4em; }
 .mr-lsize { font-size: .62rem; line-height: 1.25; color: var(--ink-soft); font-variant-numeric: tabular-nums; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+/* infinite play: a solved level ticked (or not) as a pattern */
+.mr-lgrid button[aria-pressed] { position: relative; }
+.mr-lgrid button[aria-pressed]::after { content: ""; position: absolute; z-index: 2; top: .3rem; right: .3rem; width: .85rem; height: .85rem; box-sizing: border-box; border: 1.5px solid var(--brass); border-radius: 2px; background: var(--sheet); }
+.mr-lgrid button.ticked::after { content: "✓"; display: grid; place-items: center; font-size: .62rem; line-height: 1; color: var(--sheet); background: var(--brass); }
+.mr-lgrid button[aria-pressed="false"] { opacity: .62; }

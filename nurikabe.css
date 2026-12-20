@@ -152,3 +152,8 @@ html[data-theme="office"] .nk-kind { font-stretch: 100%; }
 .nk-lrow span { font-size: .62rem; letter-spacing: .05em; color: var(--nk-gilt); white-space: nowrap; }
 .nk-lname { font-size: .74rem; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
 .nk-lsize { font-size: .64rem; color: var(--ink-soft); }
+/* infinite play: a solved level ticked (or not) as a pattern */
+.nk-lgrid button[aria-pressed] { position: relative; }
+.nk-lgrid button[aria-pressed]::after { content: ""; position: absolute; z-index: 2; top: .3rem; right: .3rem; width: .85rem; height: .85rem; box-sizing: border-box; border: 1.5px solid var(--brass); border-radius: 2px; background: var(--sheet); }
+.nk-lgrid button.ticked::after { content: "✓"; display: grid; place-items: center; font-size: .62rem; line-height: 1; color: var(--sheet); background: var(--brass); }
+.nk-lgrid button[aria-pressed="false"] { opacity: .62; }

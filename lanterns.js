@@ -19,8 +19,11 @@ import { roundOver } from "./random.js";
 import { busy, load3d } from "./loading.js";
 import { sure } from "./sure.js";
 import { walk } from "./walk.js";
+import { createPatterns } from "./campaign.js";
 
 const $ = id => document.getElementById(id);
+// IRUN: infinite play's puzzle (Korbi, 20 Dec 2026): one made like a beaten level ticked as a pattern (campaign.js, `lanterns:patterns`).
+const IRUN = "lanterns:irun";
 const RUN = "lanterns:run", TIMES = "lanterns:times", PREFS = "lanterns:prefs", SPARES = "lanterns:spares", TRACK = "lanterns:track", CAMP = "lanterns:camp", LRUNS = "lanterns:lruns";
 const HINT = 30;                     // seconds a hint adds
 const SAVE_EVERY = 5000;             // ms between saves of a puzzle in play (a partner watching sees it that often)
@@ -140,7 +143,7 @@ const puzzleFor = s => puzzleOf(s.size, s.grid, s.sol, { board: s.board, k: s.re
 
 function save() {
   if (IN_FRAME || !S) return;
-  if (isLevel(S)) write(LRUNS, { ...read(LRUNS, {}), [S.lv]: S }); else write(RUN, S);
+  if (isLevel(S)) write(LRUNS, { ...read(LRUNS, {}), [S.lv]: S }); else write(S.mode === "infinite" ? IRUN : RUN, S);
   savedAt = performance.now();
 }
 const startedRun = r => !!r && !r.done && (/[12]/.test(r.marks) || r.hints > 0);
@@ -154,15 +157,18 @@ function readCamp() {
   return { v: 1, at: Number.isInteger(c?.at) ? Math.max(0, Math.min(c.at, open < 0 ? COUNT - 1 : open)) : 0, stars };
 }
 let camp = readCamp();
+// Infinite play: a puzzle of a beaten level's size, difficulty and twist, new each time; the levels it is made like are those ticked
+const patterns = createPatterns({ game: "lanterns", store: { read: (k, d, ok = () => true) => { const v = read(k, d); return ok(v) ? v : d; }, write },
+  levels: LADDER.map((_, n) => ({ id: `l${n}` })), beaten: n => camp.stars[n] >= 1 });
 /** Whether level n (0 on) is open: the first, and any whose one before is solved. */
 const isOpen = n => n === 0 || camp.stars[n - 1] >= 1;
 // A player with a free puzzle in hand from before levels came carries on with it; anyone else begins on the ladder.
 let track = read(TRACK, null);
-if (track !== "levels" && track !== "free") track = valid(read(RUN, null)) ? "free" : "levels";
+if (!["levels", "free", "infinite"].includes(track)) track = valid(read(RUN, null)) ? "free" : "levels";
 /** The puzzle saved for the way being played (and the level), or null. */
 function savedGame() {
-  const g = track === "levels" ? read(LRUNS, {})[camp.at] : read(RUN, null);
-  return valid(g) && (track === "levels" ? isLevel(g) && g.lv === camp.at : !isLevel(g)) ? g : null;
+  const g = track === "levels" ? read(LRUNS, {})[camp.at] : read(track === "infinite" ? IRUN : RUN, null);
+  return valid(g) && (track === "levels" ? isLevel(g) && g.lv === camp.at : track === "infinite" ? g.mode === "infinite" : !isLevel(g) && g.mode !== "infinite") ? g : null;
 }
 /** What a level says when it is first met: its chapter's idea if it is the chapter's first, else nothing. */
 function introOf(n) {
@@ -175,7 +181,7 @@ function begin(s) {
   S = { v: 1, undo: [], redo: [], ms: 0, hints: 0, done: null, lit: null, ...s };
   P = puzzleFor(S);
   message = isLevel(S) && !started() && !S.done ? introOf(S.lv) : null; clockFrom = null;
-  track = isLevel(S) ? "levels" : "free";
+  track = isLevel(S) ? "levels" : S.mode === "infinite" ? "infinite" : "free";
   if (isLevel(S)) camp.at = S.lv;                                    // a link's level is the one in hand now
   if (!IN_FRAME) { write(TRACK, track); if (isLevel(S)) write(CAMP, camp); history.replaceState(null, "", hashOf(S)); }
   if (viewShown === "model" && modelBlocked()) setView("flat", false);
@@ -192,6 +198,11 @@ async function start(mode, k = chosenKind()) {
     let puzzle;
     try { puzzle = await make(today(), DAILY); } finally { done(); }
     if (puzzle) begin(fromPuzzle("daily", today(), DAILY, puzzle));
+    return;
+  }
+  if (mode === "infinite") {
+    const lv = Math.max(0, patterns.pick(randomSeed())), like = kindOf(lv), got = await nextPuzzle(like);
+    if (got.puzzle) begin(fromPuzzle("infinite", got.seed, like, got.puzzle, { like: lv }));
     return;
   }
   const { seed, puzzle } = await nextPuzzle(k);
@@ -232,10 +243,11 @@ async function playLevel(n) {
 async function resume() {
   const g = savedGame();
   if (g) { begin(g); if (!IN_FRAME && !isLevel(g)) refill(chosenKind()); return; }
-  if (track === "levels") await levelBlock(camp.at); else await start("random");
+  if (track === "levels") await levelBlock(camp.at); else await start(track === "infinite" ? "infinite" : "random");
 }
 async function setTrack(next) {
   if (next === track) return;
+  if (next === "infinite" && !patterns.any) { toast("Infinite play opens once a level is solved."); return; }
   clockPause();
   track = next;
   write(TRACK, track);
@@ -580,7 +592,7 @@ function drawStrip() {
   if (!S) { put("time", "0:00"); put("penalty", ""); put("kind", ""); return; }
   put("time", fmt(elapsed() / 1000 + penalty()));
   put("penalty", penalty() ? `+${penalty()} s` : "");
-  put("kind", `${S.mode === "daily" ? "Today · " : isLevel(S) ? `Level ${S.lv + 1} · ` : ""}${kindText(kindOfRun(S))}`);
+  put("kind", `${S.mode === "daily" ? "Today · " : S.mode === "infinite" ? `Infinite, like ${LADDER[S.like]?.name || "a level"} · ` : isLevel(S) ? `Level ${S.lv + 1} · ` : ""}${kindText(kindOfRun(S))}`);
 }
 /** The rules, in a line: what the plain game says, changed by the twists on this board. */
 function ruleLine() {
@@ -723,7 +735,8 @@ function miniature(L, seed) {
   return `<svg viewBox="${ox} ${oy} ${side} ${side}" aria-hidden="true">${out}</svg>`;
 }
 /** The levels, three to a row under their chapter: each its board in miniature, its number and name and the stars won. Those not open yet are dimmed. */
-function levelList() {
+/** The levels, by chapter. In infinite play (`ticks`) a tap on a solved one ticks or unticks it as a pattern, the rest locked. */
+function levelList(ticks = false) {
   const all = document.createElement("div");
   all.className = "lan-levels";
   CHAPTERS.forEach((ch, c) => {
@@ -735,9 +748,10 @@ function levelList() {
       const L = LADDER[n], won = camp.stars[n], b = document.createElement("button"), map = document.createElement("div"), row = document.createElement("div"),
         num = document.createElement("b"), stars = document.createElement("span"), name = document.createElement("div"), size = document.createElement("div");
       b.type = "button";
-      b.disabled = !isOpen(n);
-      b.className = won ? "done" : "";
-      if (n === camp.at && track === "levels") b.setAttribute("aria-current", "true");
+      b.disabled = ticks ? won < 1 : !isOpen(n);
+      b.className = `${won ? "done" : ""}${ticks && patterns.isTicked(n) ? " ticked" : ""}`;
+      if (n === camp.at && track === "levels" && !ticks) b.setAttribute("aria-current", "true");
+      if (ticks && won) b.setAttribute("aria-pressed", String(patterns.isTicked(n)));
       b.setAttribute("aria-label", `Level ${n + 1}, ${L.name}${won ? `, ${plural(won, "star")}` : ""}${b.disabled ? ", not open yet" : ""}`);
       map.className = "lan-lmap";
       map.innerHTML = miniature(L, seedOf(n));
@@ -750,7 +764,12 @@ function levelList() {
       size.className = "lan-lsize";
       size.textContent = kindText(L);
       b.append(map, row, name, size);
-      b.addEventListener("click", () => { $("menuDlg").close(); playLevel(n); });
+      b.addEventListener("click", () => {
+        if (!ticks) { $("menuDlg").close(); playLevel(n); return; }
+        const on = patterns.toggle(n);
+        b.classList.toggle("ticked", on);
+        b.setAttribute("aria-pressed", String(on));
+      });
       grid.append(b);
     }
     const about = document.createElement("p");
@@ -768,10 +787,15 @@ function openMenu() {
   body.replaceChildren();
   const levels = track === "levels", content = part(body, "content");
   const play = part(body, "play");
-  play.append(action("New puzzle", () => (levels ? confirmLevelBlock() : confirmStart("random")), "primary"));
+  play.append(action("New puzzle", () => (levels ? confirmLevelBlock() : confirmStart(track === "infinite" ? "infinite" : "random")), "primary"));
   if (S && !S.done && started()) play.append(action("Clear the board", clearBoard));
   play.append(action(viewShown === "model" ? "Play in 2D" : "Play in 3D", () => setView(viewShown === "model" ? "flat" : "model"), "link"), action("The rules", showRules, "link"));
-  content.append(choice("Play", [["levels", "Levels"], ["free", "Free play"]], track, v => { setTrack(v); openMenu(); }));
+  content.append(choice("Play", [["levels", "Levels"], ["free", "Free play"], ["infinite", "Infinite"]], track, v => { setTrack(v).then(() => openMenu()); }));
+  if (track === "infinite") {
+    const n = patterns.ticked().length;
+    content.append(line(n ? `A new puzzle every time, made like one of the ${plural(n, "level")} ticked below: its size, difficulty and twist. Tap a solved level to tick it or untick it.`
+      : "Nothing is ticked, so every level you've solved is a pattern. Tap a solved level to tick it."), levelList(true));
+  }
   if (levels) content.append(levelList());
   else {
     content.append(choice("Board", [["square", "Square"], ["hex", "Hex"]], prefs.board, v => { prefs.board = v; savePrefs(); confirmStart("random"); }));
