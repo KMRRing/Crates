@@ -3,16 +3,16 @@
 // shunt-engine.js's, the search that gives the Hint and rates a plate is shunt-bots.js's, the plates are shunt-levels.js's and
 // the picture is shunt-view-2d.js's or, in 3D, shunt-view-3d.js's (the watch movement; the same calls, so this file keeps the game and
 // maps touches to moves, and never draws). Three ways to play: Levels (the campaign: chapters of plates, each bringing one thing, each
-// level opening the next; campaign.js keeps the stars), Endless (after the first chapter: one numbered sequence of plates, the same
-// for everyone, each waiting for the chapter it needs), and today's plate (the same for everyone).
+// level opening the next; campaign.js keeps the stars), infinite play (Korbi, 20 Dec 2026: once a level is beaten, plates made at
+// random like the beaten levels the player ticks, without end; it took the place of Endless's numbered plates), and today's plate.
 // A touch on a lever previews its shove; the same lever again (or Shove) makes it; sliding a finger over the levers shows each in
 // turn. A game is the plate and its list of moves (-1 swaps, e shoves at entry e): that is all that is kept, as `shunt:run` (Levels),
-// `shunt:erun` (Endless) or `shunt:drun` (Daily), so a partner watching draws the same plate from the same keys.
+// `shunt:irun` (infinite play, the plate kept with it) or `shunt:drun` (Daily), so a partner watching draws the same plate from the same keys.
 import { play, swap, shove, judge, goalCheck, starsOf, progress, effect, over, canSwap, legal, legalEntries, ENTRIES } from "./shunt-engine.js";
 import { search } from "./shunt-bots.js";
-import { LEVELS, ENDLESS, CAMPAIGN, COACHED, goalWords, dailyPlate, rating } from "./shunt-levels.js";
-import { createCampaign } from "./campaign.js";
-import { levelGrid, endlessLine } from "./campaign-ui.js";
+import { LEVELS, CAMPAIGN, COACHED, goalWords, dailyPlate, plateLike, rating } from "./shunt-levels.js";
+import { createCampaign, createPatterns } from "./campaign.js";
+import { levelGrid, infiniteLine } from "./campaign-ui.js";
 import { createView as createView2d } from "./shunt-view-2d.js";
 import { sound as sfx } from "./shunt-sound.js";
 import { defaultIs3D } from "./mode3d.js";
@@ -27,9 +27,9 @@ import { IN_FRAME, today, arrivedForToday } from "./suite.js";
 import { KEYS, RUN_KEY, keeper, migrate, readMode, readSeen, readDaily, readSel, readCam, legacyCamp, specOf, savedRun as savedRunOf } from "./shunt-keep.js";
 
 const $ = id => document.getElementById(id);
-// MODE: "levels", "endless" or "daily". The campaign (`shunt:campaign`, `shunt:endless`) is campaign.js's: the level being played, the
-// stars won in each, Endless's place; `shunt:camp` is the campaign from before it, read once. BEST: stars won in all, the figure the
-// games screen shows. RUN, ERUN, DRUN: the game of each mode (plate and moves). DAILY: the stars won on each day's plate, by the day (YYYYMMDD).
+// MODE: "levels", "infinite" or "daily". The campaign (`shunt:campaign`) is campaign.js's: the level being played and the stars won in
+// each; `shunt:patterns` the levels infinite play is made like (campaign.js); `shunt:camp` is the campaign from before it, read once.
+// BEST: stars won in all, the figure the games screen shows. RUN, IRUN, DRUN: the game of each mode (plate and moves). DAILY: the stars won on each day's plate, by the day (YYYYMMDD).
 // SEL: the lever being previewed, so a partner sees it. SEEN: terms already explained.
 // Everything is read through shunt-keep.js, which drops (that key only) what is not a value this build made.
 // CAM: the 3D view's turn, tilt and zoom, kept when the player moves it (null at home, never a default written). VIEW: "3d" or "2d", kept only when the player picks one (with none, the suite's 2D-mode setting decides: mode3d.js). TILT: the case follows the phone's tilt (asked for in the menu, where iOS gets its permission request from a tap).
@@ -52,10 +52,12 @@ let rest = mode === "daily" ? "levels" : mode;
 const keepMode = () => { if (mode !== "daily") rest = mode; write(MODE, mode === "daily" ? rest : mode); };
 const newCampaign = () => createCampaign({ game: "shunt", ...CAMPAIGN, store: kp, legacy: () => legacyCamp(kp) });
 let camp = newCampaign();
+const patternsOf = c => createPatterns({ game: "shunt", store: kp, levels: LEVELS, beaten: i => c.stars(i) >= 1 });
+let patterns = patternsOf(camp);
 // Korbi, 4 November 2026: the menu is the minimum it needs to be; the coach lines are always on.
 let coachOn = true;
 let spec = null;            // the plate being played: stud, jewels, start, deal, goal, stars (+ id, no, name, sol for a level)
-let run = null;             // { kind, id and n (a level) | n (Endless) | day, moves, spec? (the daily's) }
+let run = null;             // { kind, id and n (a level) | day, moves, spec? (the daily's, infinite play's) }
 let S = null;               // the state now (the plate after its moves)
 let pv = null;              // the shove being previewed: { e, before, s, moved, at, swapFirst }
 let done = false, animating = false;
@@ -74,15 +76,15 @@ const keepRun = () => write(keyOf(), { v: 1, ...run, hints, at: Date.now() });
 const keepSel = () => write(SEL, pv ? { e: pv.e, swap: pv.swapFirst ? 1 : 0 } : null);
 
 /** The mode's saved run, or null (and its key dropped) if it is not one this build made and can draw. */
-const savedRun = () => savedRunOf(kp, mode, mode === "endless" ? camp.endless.at : LEVELS[camp.at].id, today());
+const savedRun = () => savedRunOf(kp, mode, LEVELS[camp.at].id, today());
 
 // ---------- the plate in play ----------
 function enter(r, sp) {
   epoch++;
   dropAnimation();
   run = r; spec = sp;
-  levelOn("shunt", r.kind === "level" ? sp.id : r.kind === "endless" ? `e${r.n + 1}` : `d${r.day}`,
-    r.kind === "level" ? `${sp.no} · ${sp.name}` : r.kind === "endless" ? `Endless ${r.n + 1}` : `Daily ${dateWords(r.day)}`);
+  levelOn("shunt", r.kind === "level" ? sp.id : r.kind === "infinite" ? `i:${sp.like}` : `d${r.day}`,
+    r.kind === "level" ? `${sp.no} · ${sp.name}` : r.kind === "infinite" ? `Infinite, like ${likeName(sp)}` : `Daily ${dateWords(r.day)}`);
   hints = r.hints || 0;
   S = play(spec, run.moves);
   pv = null; hintInfo = null; thinking = 0; hintTok++; note = ""; offer = false; undoStreak = 0; pulse = null;
@@ -105,22 +107,23 @@ function playLevel(n) {
   const r = savedRun();
   enter(r || { kind: "level", id: LEVELS[i].id, n: i, moves: [] }, LEVELS[i]);
 }
-/** Endless's next plate, if it is open; else the campaign, and a word on what Endless waits for. */
-function playEndless() {
-  const n = camp.endless.at;
-  if (!camp.endless.isOpen(n)) {
-    const gate = camp.endless.gate(n);
-    toast(n >= ENDLESS.length ? "Every Endless plate so far is beaten." : `Endless ${n + 1} needs chapter ${gate + 1}, ${CAMPAIGN.chapters[gate].name}: beat its last level.`);
-    if (mode === "endless") { mode = "levels"; keepMode(); }
+/** Infinite play: the plate in hand, or (`fresh`, or none) a new one made like a ticked level; the campaign if none is beaten. */
+async function playInfinite(fresh = false) {
+  if (!patterns.any) {
+    toast("Infinite play opens once a level is beaten.");
+    if (mode === "infinite") { mode = "levels"; keepMode(); }
     playLevel(camp.at);
     return;
   }
   write(SEL, null);
-  mode = "endless";
+  mode = "infinite";
   keepMode();
-  const r = savedRun();
-  enter(r || { kind: "endless", n, moves: [] }, ENDLESS[n]);
+  const r = fresh ? null : savedRun();
+  if (r) { enter(r, specOf(r)); return; }
+  const seed = (Math.random() * 2 ** 31) >>> 0, sp = await rated(plateLike(LEVELS[patterns.pick(seed)], seed), "hard");
+  if (sp) enter({ kind: "infinite", spec: sp, moves: [] }, sp);
 }
+const likeName = sp => LEVELS.find(L => L.id === sp.like)?.name || "a level";
 /** A plate rated by the beam search (with the mark showing), then played. */
 async function rated(plate, diffName) {
   const t = ++epoch, finish = busy("Setting the plate");
@@ -140,7 +143,7 @@ async function newDaily() {
 async function resume() {
   const r = savedRun();
   if (mode === "levels") { playLevel(camp.at); return; }
-  if (mode === "endless") { playEndless(); return; }
+  if (mode === "infinite") { await playInfinite(); return; }
   if (r) { enter(r, specOf(r)); return; }
   await newDaily();
 }
@@ -164,7 +167,7 @@ const trainsText = J => (J.sizes.length ? Array.from({ length: K() }, (_, i) => 
 /** How far the trains have come towards three stars: what a shove is said to win or cost. */
 const gain = J => progress(J, K(), spec.stars[1], true);
 const levelNo = () => (run.kind === "level" ? spec.no : 0);
-const nameOf = () => (run.kind === "level" ? `<b>${spec.no}</b> ${spec.name}` : run.kind === "endless" ? `<b>Endless</b> ${run.n + 1}${spec.milestone ? " ✦" : ""}` : `<b>Daily</b> ${dateWords(run.day)}`);
+const nameOf = () => (run.kind === "level" ? `<b>${spec.no}</b> ${spec.name}` : run.kind === "infinite" ? `<b>Infinite</b> like ${likeName(spec)}` : `<b>Daily</b> ${dateWords(run.day)}`);
 const dateWords = d => `${String(d % 100).padStart(2, "0")}/${String(Math.floor(d / 100) % 100).padStart(2, "0")}/${Math.floor(d / 10000)}`;
 const coached = () => run.kind === "level" && COACHED.has(spec.id);
 const DEFS = {
@@ -311,7 +314,7 @@ function render() {
   const sh = $("shoveBtn");
   if (done) {
     const g = goalCheck(S), won = g.ok;
-    sh.textContent = run.kind === "level" ? (won ? (levelNo() < LEVELS.length ? "Next ›" : "Again") : "Replay") : run.kind === "endless" ? (won ? "Next ›" : "Replay") : "Share";
+    sh.textContent = run.kind === "level" ? (won ? (levelNo() < LEVELS.length ? "Next ›" : "Again") : "Replay") : run.kind === "infinite" ? (won ? "Next ›" : "Replay") : "Share";
     sh.disabled = false;
   } else { sh.textContent = "Shove"; sh.disabled = !pv || animating || IN_FRAME; }
   if (IN_FRAME) document.querySelector(".sh-acts").hidden = true;
@@ -379,7 +382,6 @@ function finish() {
     keepBest();
     if (ok) roundOver("shunt");
   } else {
-    if (run.kind === "endless" && ok) camp.endless.passed(run.n);
     if (run.kind === "daily") { const days = readDaily(kp); if (!(days[run.day] >= n)) write(DAILY, { ...days, [run.day]: n }); }
     roundOver("shunt");
   }
@@ -390,7 +392,7 @@ async function primary() {
   if (!done) { commit(); return; }
   const ok = goalCheck(S).ok;
   if (run.kind === "level") { if (ok && levelNo() < LEVELS.length) playLevel(levelNo()); else replay(true); }
-  else if (run.kind === "endless") { if (ok) playEndless(); else replay(true); }
+  else if (run.kind === "infinite") { if (ok) await playInfinite(true); else replay(true); }
   else await share();
 }
 async function replay(quiet = false) {
@@ -500,21 +502,25 @@ function wireTouches() {
 }
 
 // ---------- the menu ----------
-/** `tab`: which of Levels and Endless the menu shows (the way being played, unless the player picked the other there). */
+/** `tab`: which of Levels and Infinite the menu shows (the way being played, unless the player picked the other there). */
 function openMenu(tab = null) {
   const body = $("menuBody");
   body.replaceChildren();
   const play = part(body, "play");
-  play.append(action(run.kind === "level" ? `Replay level ${levelNo()}` : run.kind === "endless" ? `Replay Endless ${run.n + 1}` : "Replay today's plate", () => replay(), "primary"));
+  play.append(action(run.kind === "level" ? `Replay level ${levelNo()}` : run.kind === "infinite" ? "Replay this plate" : "Replay today's plate", () => replay(), "primary"));
   const content = part(body, "content");
   const shown = tab || (mode === "daily" ? rest : mode);
-  content.append(choice("Play", [["levels", "Levels"], ["endless", "Endless"]], shown, v => openMenu(v)));
+  content.append(choice("Play", [["levels", "Levels"], ["infinite", "Infinite"]], shown, v => openMenu(v)));
   if (shown === "levels") content.append(levelGrid(camp, { onPick: i => { $("menuDlg").close(); if (mode !== "levels" || i !== camp.at) playLevel(i); }, about: i => goalWords(LEVELS[i].goal), current: mode === "levels" ? camp.at : -1 }));
-  else content.append(endlessLine(camp, { onPlay: () => { $("menuDlg").close(); playEndless(); }, playing: mode === "endless" && run.kind === "endless" && !done }));
+  else {
+    const playing = mode === "infinite" && run.kind === "infinite";
+    content.append(infiniteLine(camp, patterns, { onPlay: () => { $("menuDlg").close(); playInfinite(playing && done); }, playing }));
+    if (patterns.any) content.append(levelGrid(camp, { ticks: patterns, about: i => goalWords(LEVELS[i].goal) }));
+  }
   const got = readDaily(kp)[today()];
   todayPart(body, {
     done: got != null, result: got != null ? starStr(got) : "", play: () => setMode("daily"), playing: mode === "daily",
-    back: mode === "daily" ? { text: `Back to ${rest === "levels" ? "the levels" : "Endless"}`, fn: () => setMode(rest) } : null,
+    back: mode === "daily" ? { text: `Back to ${rest === "levels" ? "the levels" : "infinite play"}`, fn: () => setMode(rest) } : null,
   });
   const settings = part(body, "settings");
   if (view.kind === "3d") settings.append(volume(v => { if (v) { sfx.unlock(); sfx.play("tick"); } }));
@@ -528,7 +534,7 @@ function openMenu(tab = null) {
   // the view where every game with a 3D one has it: under Settings, 3D or Flat (Korbi, 23 Nov 2026: "standardize things where possible")
   if (!IN_FRAME) settings.append(choice("View", [["3d", "3D"], ["flat", "Flat"]], view.kind === "3d" ? "3d" : "flat", v => setView(v === "3d", true).then(() => openMenu(tab))));
   const t = camp.totals(), about = part(body, "about");
-  about.append(line(`${plural(t.beaten, "level")} of ${t.levels} beaten, ${plural(t.stars, "star")} of ${t.levels * 3}${camp.endless.begun ? `; Endless ${camp.endless.at} beaten` : ""}.`));
+  about.append(line(`${plural(t.beaten, "level")} of ${t.levels} beaten, ${plural(t.stars, "star")} of ${t.levels * 3}.`));
   about.append(line("You never place a gear: the next one of the queue is shoved in from a lever at the edge of the plate, and pushes the gears in its way one step along. Gears of one pitch that touch mesh and turn opposite ways; a chain of three or more is a train. The goal asks for trains of a length (2 trains of 5+), and each star more for a gear more in each. A ring of an odd number of gears jams, and a jammed train doesn't count; a jewel counts under a train that turns. The idler meshes every pitch, a bridge two. The plate is judged when it is full or the queue is out."));
   if (!$("menuDlg").open) $("menuDlg").showModal();
 }
@@ -545,7 +551,7 @@ onPause(() => view.setMotion(false), () => view.setMotion(true));
 
 window.__shunt = {
   get view() { return view; }, setView, get S() { return S; }, get spec() { return spec; }, get run() { return run; }, get pv() { return pv; }, get done() { return done; }, get pulse() { return pulse; }, get camp() { return camp; },
-  preview, commit, doSwap, undo, playLevel, playEndless, newDaily, setMode, runHint, get hintInfo() { return hintInfo; }, get offer() { return offer; }, get mode() { return mode; },
+  preview, commit, doSwap, undo, playLevel, playInfinite, get patterns() { return patterns; }, newDaily, setMode, runHint, get hintInfo() { return hintInfo; }, get offer() { return offer; }, get mode() { return mode; },
 };
 
 (async () => {
@@ -556,7 +562,7 @@ window.__shunt = {
     // a kept value that passed its checks and still broke the page: let go of the runs and start at the first level
     console.warn("Shunt: starting afresh", e);
     for (const k of [...Object.values(RUN_KEY), SEL]) write(k, null);
-    mode = "levels"; keepMode(); camp = newCampaign();
+    mode = "levels"; keepMode(); camp = newCampaign(); patterns = patternsOf(camp);
     await resume();
   }
 })();

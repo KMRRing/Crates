@@ -7,9 +7,11 @@
 // marked) with its points; let go to push, or back where the finger started to think again. A pinch, the wheel or a
 // double tap on the bare table brings it closer; closer, a drag on the bare table moves it, and at its whole size tilts
 // it a little, as a watch dial does. The rules are topple-engine.js's; this file plays each move out and keeps the game.
-// Two modes (the menu's Mode): Classic, the game as it has always been, and Levels (topple-levels.js), nine tables each
+// Three modes (the menu's Mode): Classic, the game as it has always been; Levels (topple-levels.js), nine tables each
 // adding a thing to the last, each beaten at a goal score. Levels press nothing: a level can be left and come back to as
-// it was, replayed, or skipped back to, beating one only opens the next, and the only word of it is a line at the first win.
+// it was, replayed, or skipped back to, beating one only opens the next, and the only word of it is a line at the first win;
+// and Infinite (Korbi, 20 Dec 2026): once a level is beaten, game after game on the tables the player ticks among those beaten
+// (campaign.js's patterns), each with a deal of its own, played to the table's goal and stars and recorded nowhere but its own run.
 // A table of several floors (a stream that goes over an edge, a gallery, a cave) shows one floor whole and the others faint; a
 // press, a drag and a laid piece mean the floor in play, which the buttons at the table's side choose (kept as topple:floor).
 import { labShapes, CELLS, AXES, WAYS, PIECES, VERSION, rulesOf, newGame, migrate, coverFor, colourAt, lay, knock, skip, canSkip, turn as turnDomino, group, knockOn, fitsAnywhere, longest, untilKnock, axesOf, pushes, hitBy, gateOf } from "./topple-engine.js";
@@ -30,6 +32,7 @@ import { ORDER, featuresOfRules, featuresOfHand, featuresAtCell } from "./topple
 import { createHelp } from "./topple-help-ui.js";
 import { calm } from "./motion.js";
 import { walk } from "./walk.js";
+import { createPatterns } from "./campaign.js";
 
 const $ = id => document.getElementById(id);
 const SVG = "http://www.w3.org/2000/svg";
@@ -43,6 +46,8 @@ const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
 // KNOCKED: set by the first knock ever made. Until then the knock is offered plain, without Skip, and what turning is comes after it.
 const KNOCKED = "topple:knocked";
+// IRUN: infinite play's game (its table, `level`, and deal its own). The ticked tables are campaign.js's, `topple:patterns`.
+const IRUN = "topple:irun";
 /** Which of the fourteen tables each of the nine was (their numbers, 0 on), for the stars won before the cut. */
 const CUT_FROM = [0, 3, 4, 5, 6, 10, 11, 12, 13];
 if (!IN_FRAME && localStorage.getItem("topple:camp2") && !localStorage.getItem(CAMP)) {
@@ -55,8 +60,10 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 let S = null;            // the game (topple-engine.js's), as saved
 // A first game is level 1 (Korbi, 20 Dec 2026: "all level games, when first started, start on level 1"); Classic is chosen in the menu.
-let mode = read(MODE, localStorage.getItem(RUN) ? "classic" : "levels") === "classic" ? "classic" : "levels";   // (a Classic game under way from before plays on)
+let mode = (m => (["classic", "levels", "infinite"].includes(m) ? m : "levels"))(read(MODE, localStorage.getItem(RUN) ? "classic" : "levels"));   // (a Classic game under way from before plays on)
 let camp = readCamp();   // Levels: { at, stars }, as kept
+const patterns = createPatterns({ game: "topple", store: { read: (k, d, ok = () => true) => { const v = read(k, d); return ok(v) ? v : d; }, write },
+  levels: LEVELS.map(L => ({ id: L.name })), beaten: n => camp.stars[n] >= 1 });
 let playing = false;     // a move being played out
 let epoch = 0;           // which game is on the table: a new one or another level's makes what a fall left to do (its points, its score) void
 let drag = null;         // a piece in hand: { slot, piece, colour (colours, bridge), id, x0, y0, moved, lift, at (where it would go), float }
@@ -95,15 +102,18 @@ const isOpen = n => n === 0 || camp.stars[n - 1] >= 1;
 /** Whether this player has never made a knock: none noted, no best, no level beaten (anyone from before KNOCKED was kept has one of those). */
 const newcomer = () => !read(KNOCKED, false) && !read(BEST, 0) && !camp.stars.some(Boolean);
 const inLevels = () => mode === "levels";
+const inInfinite = () => mode === "infinite";
+/** A game on a level's table, Levels' or infinite play's: its goal, stars and meter are shown. */
+const onTable = () => (inLevels() || inInfinite()) && S?.level >= 0;
 /** The game saved for the mode being played (and its level), or null. */
 function savedGame() {
-  const g = migrate(inLevels() ? read(RUNS, {})[camp.at + 1] : read(RUN, null));
-  return valid(g) && (inLevels() ? g.level === camp.at : g.level === undefined) ? g : null;
+  const g = migrate(inLevels() ? read(RUNS, {})[camp.at + 1] : read(inInfinite() ? IRUN : RUN, null));
+  return valid(g) && (inLevels() ? g.level === camp.at : inInfinite() ? g.level >= 0 : g.level === undefined) ? g : null;
 }
 function save() {
   if (S.lab) return;                                           // the Lab saves nothing, and leaves the game it came from as it was
   if (inLevels()) write(RUNS, { ...read(RUNS, {}), [camp.at + 1]: S });
-  else write(RUN, S);
+  else write(inInfinite() ? IRUN : RUN, S);
 }
 /** A game begun anew: of the level being played, or Classic's. */
 function newRun() {
@@ -111,7 +121,9 @@ function newRun() {
   drag?.float.remove();
   drag = null;
   setSel(-1);
-  S = newGame(inLevels() ? levelRules(camp.at).deal : Math.floor(Math.random() * 2 ** 31), inLevels() ? camp.at : -1);   // a table's deal is its own, every time
+  const seed = Math.floor(Math.random() * 2 ** 31);
+  // a level's table has its own deal, every time; infinite play a ticked table and a deal of its own; Classic no table
+  S = inLevels() ? newGame(levelRules(camp.at).deal, camp.at) : inInfinite() ? newGame(seed, Math.max(0, patterns.pick(seed))) : newGame(seed, -1);
   save();
   setFloor(0);
   render();
@@ -159,6 +171,7 @@ function walkParlour() {
 }
 function setMode(next) {
   if (next === mode) return;
+  if (next === "infinite" && !patterns.any) { toast("Infinite play opens once a level is beaten."); return; }
   mode = next;
   write(MODE, mode);
   setSel(-1);
@@ -326,7 +339,7 @@ let counting = 0;            // the frame of a score being counted up
  * the dominoes have fallen and not when the finger lifted.
  */
 function drawStrip(shown = { score: S.score, stars: S.stars || 0, best: Math.max(read(BEST, 0), S.score) }) {
-  const levels = inLevels(), L = levels ? levelRules(S.level) : null;
+  const levels = onTable(), L = levels ? levelRules(S.level) : null;
   if (shown.score === S.score) cancelAnimationFrame(counting);
   $("score").textContent = fmt(shown.score);
   $("best").textContent = fmt(shown.best);
@@ -336,7 +349,7 @@ function drawStrip(shown = { score: S.score, stars: S.stars || 0, best: Math.max
   if (levels) {
     $("goal").textContent = fmt(L.goal);
     $("goalBox").classList.toggle("met", shown.stars >= 1);
-    $("lname").textContent = `${S.level + 1}  ${L.name}`;
+    $("lname").textContent = inInfinite() ? `Infinite · ${L.name}` : `${S.level + 1}  ${L.name}`;
     $("fill").style.width = `${(meterAt(L.stars, shown.score) * 100).toFixed(1)}%`;
     $("lstars").textContent = starsWords(shown.stars);
     $("lstars").setAttribute("aria-label", plural(shown.stars, "star"));
@@ -355,10 +368,10 @@ function drawTray() {
   $("tray").hidden = S.over;
   $("result").hidden = !S.over;
   $("levelsBtn").hidden = !inLevels();
-  $("againBtn").textContent = inLevels() ? "Replay" : "New game";
+  $("againBtn").textContent = inLevels() ? "Replay" : inInfinite() ? "Next table" : "New game";
   if (S.over) {
     const best = read(BEST, 0);
-    $("verdict").textContent = inLevels() ? levelVerdict() : `No room: ${fmt(S.score)}${S.score >= best && S.score > 0 ? ", your best" : ""}`;
+    $("verdict").textContent = onTable() ? levelVerdict() : `No room: ${fmt(S.score)}${S.score >= best && S.score > 0 ? ", your best" : ""}`;
     return;
   }
   $("tray").classList.toggle("waiting", S.due);
@@ -391,7 +404,7 @@ function bestWords(best) {
 /** How a finished game of a level reads: what it came to, and whether it beat the level. */
 function levelVerdict() {
   const L = levelRules(S.level);
-  return S.stars >= 1 ? `No room: ${fmt(S.score)}. Beaten, ${starsWords(S.stars)}` : `No room: ${fmt(S.score)}, ${fmt(L.goal - S.score)} short of ${fmt(L.goal)}`;
+  return S.stars >= 1 ? `No room: ${fmt(S.score)}. ${inInfinite() ? "Goal met" : "Beaten"}, ${starsWords(S.stars)}` : `No room: ${fmt(S.score)}, ${fmt(L.goal - S.score)} short of ${fmt(L.goal)}`;
 }
 
 // ---------- floors ----------
@@ -829,7 +842,7 @@ const help = createHelp({
   dialog: $("tpHelp"),
   seen: () => read(HELP, []),
   mark: ids => write(HELP, [...new Set([...read(HELP, []), ...ids])]),
-  allowed: () => inLevels() && !IN_FRAME,
+  allowed: () => onTable() && !IN_FRAME,
 });
 /** Explains whatever this level has, or this hand holds, that has not been explained: when a level opens and when a hand appears. */
 function checkHelp() {
@@ -845,7 +858,7 @@ const HOLD_HELP = 500, HOLD_MOVE = 8;
 let pressing = null, held = null, muteUntil = 0;     // the finger that may become a long press: { id, x, y, timer }; the one that did; until when clicks are let through to nothing
 function armHelp(e, find) {
   clearHelp();
-  if (!inLevels() || IN_FRAME || !S || S.over) return;
+  if (!onTable() || IN_FRAME || !S || S.over) return;
   const p = { id: e.pointerId, x: e.clientX, y: e.clientY };
   p.timer = setTimeout(() => {
     pressing = null;
@@ -870,16 +883,19 @@ function endHold(e) {
   if (held === e.pointerId) { held = null; muteUntil = performance.now() + 400; }
 }
 
-/** The levels, three to a row: each its table in miniature, its number and name, its goal and the stars won. Those not yet open are dimmed; any open one can be played at any time, as it was left. */
-function levelList() {
+/** The levels, three to a row: each its table in miniature, its number and name, its goal and the stars won. Those not yet open are
+ *  dimmed; any open one can be played at any time, as it was left. In infinite play (`ticks`) a tap on a beaten one ticks or
+ *  unticks it as a table to play, and the rest are locked. */
+function levelList(ticks = false) {
   const list = document.createElement("div");
   list.className = "tp-levels";
   LEVELS.forEach((L, n) => {
     const b = document.createElement("button"), won = camp.stars[n], map = document.createElement("div"), row = document.createElement("div"), num = document.createElement("b"), stars = document.createElement("span"), name = document.createElement("div"), goal = document.createElement("div");
     b.type = "button";
-    b.disabled = !isOpen(n);
-    b.className = won ? "done" : "";
-    if (n === camp.at && inLevels()) b.setAttribute("aria-current", "true");
+    b.disabled = ticks ? won < 1 : !isOpen(n);
+    b.className = `${won ? "done" : ""}${ticks && patterns.isTicked(n) ? " ticked" : ""}`;
+    if (n === camp.at && inLevels() && !ticks) b.setAttribute("aria-current", "true");
+    if (ticks && won) b.setAttribute("aria-pressed", String(patterns.isTicked(n)));
     b.setAttribute("aria-label", `Level ${n + 1}, ${L.name}${won ? `, ${plural(won, "star")}` : ""}${b.disabled ? ", not open yet" : ""}`);
     map.className = "tp-lmap";
     map.append(mapSvg(levelRules(n)));
@@ -893,7 +909,12 @@ function levelList() {
     goal.className = "tp-lgoal";
     goal.textContent = `Goal ${fmt(L.goal)}`;
     b.append(map, row, name, goal);
-    b.addEventListener("click", () => { $("menuDlg").close(); playLevel(n); });
+    b.addEventListener("click", () => {
+      if (!ticks) { $("menuDlg").close(); playLevel(n); return; }
+      const on = patterns.toggle(n);
+      b.classList.toggle("ticked", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
     list.append(b);
   });
   return list;
@@ -957,13 +978,18 @@ function openMenu() {
   if (S.lab) return labMenu();
   const body = $("menuBody");
   body.replaceChildren();
-  part(body, "play").append(inLevels() ? action(`Replay ${LEVELS[camp.at].name}`, restart, "primary") : action("New game", restart, "primary"));
+  part(body, "play").append(inLevels() ? action(`Replay ${LEVELS[camp.at].name}`, restart, "primary") : action(inInfinite() ? "Next table" : "New game", restart, "primary"));
   const content = part(body, "content");
-  content.append(choice("Mode", [["classic", "Classic"], ["levels", "Levels"]], mode, m => { setMode(m); openMenu(); }));
+  content.append(choice("Mode", [["classic", "Classic"], ["levels", "Levels"], ["infinite", "Infinite"]], mode, m => { setMode(m); openMenu(); }));
   if (inLevels()) content.append(levelList());
+  if (inInfinite()) {
+    const n = patterns.ticked().length;
+    content.append(line(n ? `A new deal every game, on one of the ${plural(n, "table")} ticked below. Tap a beaten table to tick it or untick it.`
+      : "Nothing is ticked, so every table you've beaten is played. Tap a beaten table to tick it."), levelList(true));
+  }
   part(body, "settings").append(volume(v => { if (v) sound.play("clack"); }));
   const best = read(BEST, 0), beaten = camp.stars.filter(Boolean).length, about = part(body, "about");
-  about.append(line(inLevels()
+  about.append(line(inLevels() || inInfinite()
     ? `This game: ${fmt(S.score)}, ${plural(S.felled, "domino", "dominoes")} felled; ${beaten} of ${LEVELS.length} levels beaten, ${plural(camp.stars.reduce((a, b) => a + b, 0), "star")}`
     : `This game: ${fmt(S.score)}, ${plural(S.felled, "domino", "dominoes")} felled, the bell rung ${plural(S.rung, "time")}${best ? `; your best ${fmt(best)}` : ""}`));
   // what this table has, to read again; a plain table (the first level) offers them all

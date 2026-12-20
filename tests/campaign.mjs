@@ -1,6 +1,6 @@
 // The Campaign (campaign.js): levels open one after another, stars kept by a level's id, a chapter beaten by its capstone,
 // Endless gated by the chapters, what a game left from before carried over, and every game's campaign data sound.
-import { createCampaign, problems, rangesOf } from "../campaign.js";
+import { createCampaign, createPatterns, problems, rangesOf } from "../campaign.js";
 
 let bad = 0;
 const check = (ok, what) => { console.log(`${ok ? "ok  " : "FAIL"} ${what}`); if (!ok) bad++; };
@@ -45,6 +45,22 @@ for (const [name, path] of [["Shunt", "../shunt-levels.js"]]) {
   if (!m?.CAMPAIGN) continue;
   const p = problems(m.CAMPAIGN);
   check(!p.length, `${name}'s campaign data holds${p.length ? `: ${p.slice(0, 3).join("; ")}` : ""}`);
+}
+
+// infinite play (Korbi, 20 Dec 2026): the beaten levels are patterns, ticked unless unticked; what is served is made like a ticked one
+{
+  const st = memory(), won = new Set([0, 1, 3]);
+  const pt = createPatterns({ game: "t", store: st, levels, beaten: i => won.has(i) });
+  check(pt.any && pt.ticked().join() === "0,1,3" && !pt.isTicked(2) && !pt.isTicked(4), "every beaten level is a pattern, ticked at first; a level not beaten is none");
+  check(pt.toggle(1) === false && !pt.isTicked(1) && pt.ticked().join() === "0,3" && JSON.stringify(st.read("t:patterns").off) === '["a2"]', "a tap unticks one, kept by its id under the game's own prefix");
+  check(pt.toggle(2) === false && !pt.isTicked(2), "a level not beaten can't be ticked");
+  const picks = new Set(Array.from({ length: 200 }, (_, s) => pt.pick(s)));
+  check([...picks].sort().join() === "0,3" && pt.pick(17) === pt.pick(17), "what is served is made like a ticked level, the same from the same seed, and every ticked one comes up");
+  won.add(4);
+  check(pt.isTicked(4) && createPatterns({ game: "t", store: st, levels, beaten: i => won.has(i) }).ticked().join() === "0,3,4", "a level beaten later joins the ticked ones, and the ticks keep");
+  pt.toggle(0); pt.toggle(3); pt.toggle(4);
+  check(pt.ticked().length === 0 && [0, 1, 3, 4].includes(pt.pick(5)), "with every pattern unticked, any beaten level serves");
+  check(!createPatterns({ game: "u", store: memory(), levels, beaten: () => false }).any && createPatterns({ game: "u", store: memory(), levels, beaten: () => false }).pick(1) === -1, "with none beaten there is nothing to play");
 }
 
 if (bad) { console.log(`${bad} failed`); process.exit(1); }

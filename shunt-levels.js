@@ -5,7 +5,7 @@
 // other four are gone from the campaign (13 November 2026), but stay here so their old stars, kept by number, still map to ids.
 import { N, STUD } from "./shunt-engine.js";
 import { rng, longest } from "./shunt-bots.js";
-import { CHAPTERS, LEVELS as MADE, ENDLESS } from "./shunt-campaign-data.js";
+import { CHAPTERS, LEVELS as MADE } from "./shunt-campaign-data.js";
 
 // k: how many trains the goal asks for (their size, and the stars, are shunt-pick.mjs's); goal: the plate's other conditions
 export const LEGACY = [
@@ -53,8 +53,7 @@ export const COACHED = new Set(Object.keys(COACH));
  *  coach's, its own, or for a chapter's first level its rule (one line, no more: campaign.js). */
 export const LEVELS = MADE.map((d, i) => ({ ...d, no: i + 1, ...COACH[d.id], tip: COACH[d.id]?.tip || d.tip || (MADE[i - 1]?.chapter !== d.chapter ? CHAPTERS[d.chapter].rule : ""), coach: COACH[d.id]?.coach || null }));
 /** What campaign.js is given. */
-export const CAMPAIGN = { chapters: CHAPTERS, levels: LEVELS, endless: ENDLESS };
-export { ENDLESS };
+export const CAMPAIGN = { chapters: CHAPTERS, levels: LEVELS };
 
 /** A goal in words: "2 trains of 5+, no jam". */
 export function goalWords(goal) {
@@ -94,15 +93,29 @@ export function dailyPlate(day) {
   while (deal.length < 16) deal.push(Math.floor(R() * 3));
   return { kind: "daily", day, stud, jewels, start: {}, deal: shuffle(deal), goal: { jewels: true } };
 }
-/** The search that sets a plate's goal, to run in slices (bots.js): two trains (one, if two of five or more can't be made); result()
- *  is the plate with its goal (`tiers`), stars and the best found. */
+/**
+ * Infinite play's plate made like level L (Korbi, 20 Dec 2026: random levels "based on the levels that they have ticked"): L's
+ * studs, jewels and starting gears, as many and of the same kinds, laid anew from the seed; L's deal shuffled; L's goal but for
+ * its trains, which the search sets (`rating`, as many trains as L asks for), as it does today's.
+ */
+export function plateLike(L, seed) {
+  const R = rng(Math.imul(seed | 0, 0x9E3779B1) ^ 0x27D4EB2F), used = new Set();
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const stud = pickCells(R, L.stud.length, used), jewels = pickCells(R, L.jewels.length, used).sort((x, y) => x - y);
+  const kinds = Object.values(L.start), at = pickCells(R, kinds.length, used), start = Object.fromEntries(at.map((c, k) => [c, kinds[k]]));
+  const { trains, ...goal } = L.goal;
+  return { kind: "infinite", like: L.id, seed, stud, jewels, start, deal: shuffle(L.deal.slice()), goal, k: trains?.k || 1 };
+}
+/** The search that sets a plate's goal, to run in slices (bots.js): two trains, one if two of five or more can't be made; or a pattern's
+ *  own number `k` (infinite play) of whatever length, fewer only if that many can't be made at all. result() is the plate with its
+ *  goal (`tiers`), stars and the best found. */
 export function rating(plate) {
-  let k = 2, sr = longest(plate, k, { width: WIDTH }), got = null;
+  let k = plate.k || 2, sr = longest(plate, k, { width: WIDTH }), got = null;
   return {
     step(ms) {
       if (!sr.step(ms)) return false;
       const r = sr.result();
-      if ((r && r.m >= 5) || k === 1) { got = r || { m: 3 }; return true; }
+      if ((r && (r.m >= 5 || plate.k)) || k === 1) { got = r || { m: 3 }; return true; }    // a pattern's own number of trains holds at any length
       sr = longest(plate, --k, { width: WIDTH });
       return false;
     },

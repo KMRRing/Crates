@@ -118,3 +118,37 @@ export function createCampaign({ game, chapters, levels, endless = [], store, le
     },
   };
 }
+
+// Infinite play (Korbi, 20 Dec 2026): "once a level has been beaten, a user should be able to select 'infinite play', and then they
+// should still see the same level menu and then select the level 'patterns' that they'd enjoy playing. then the levels that they
+// get served will be randomly generated, based on the levels that they have ticked as being happy to play". It takes the place of
+// Endless's one numbered sequence. Every beaten level is a pattern, ticked unless the player unticks it: kept as `<game>:patterns`,
+// { v, off: the ids unticked }, so a level beaten later joins the ticked ones. What a level made like a pattern is, is the game's.
+/** A number from a seed, spread (the same seed, the same pattern). */
+const spread = n => { let h = (n | 0) ^ 0x9e3779b9; h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return (h ^ (h >>> 16)) >>> 0; };
+/**
+ * levels: [{ id }] in order (the level picker's); beaten(i): whether level i has been beaten. Returns { any, isTicked(i), toggle(i),
+ * ticked() (the levels ticked, by number), pick(seed) (the pattern a level served from `seed` is made like: one ticked, or any
+ * beaten if the player has unticked them all; -1 with none beaten) }.
+ */
+export function createPatterns({ game, store, levels, beaten }) {
+  const KEY = `${game}:patterns`;
+  const kept = store.read(KEY, null, isRecord);
+  const off = new Set(Array.isArray(kept?.off) ? kept.off.filter(id => typeof id === "string") : []);
+  const won = () => levels.map((_, i) => i).filter(i => beaten(i));
+  const ticked = () => won().filter(i => !off.has(levels[i].id));
+  return {
+    get any() { return won().length > 0; },
+    isTicked: i => beaten(i) && !off.has(levels[i].id),
+    toggle(i) {
+      if (!beaten(i)) return false;
+      const id = levels[i].id;
+      if (off.has(id)) off.delete(id); else off.add(id);
+      store.write(KEY, { v: VERSION, off: [...off] });
+      return !off.has(id);
+    },
+    ticked,
+    pick(seed) { const t = ticked(), list = t.length ? t : won(); return list.length ? list[spread(seed) % list.length] : -1; },
+  };
+}
+

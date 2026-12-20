@@ -3,7 +3,7 @@
 // leave a game state that builds. Korbi's page once stopped before it drew: the old game's `shunt:seen` was `true`. Run: node tests/shunt-keep.mjs
 import { KEYS, RUN_KEY, keeper, migrate, readMode, readSeen, readDaily, readSel, legacyCamp, savedRun, specOf, MODES, VER } from "../shunt-keep.js";
 import { play, sound, judge, goalCheck, fresh, legalEntries, shove } from "../shunt-engine.js";
-import { LEVELS, ENDLESS, CAMPAIGN, dailyPlate, tiers } from "../shunt-levels.js";
+import { LEVELS, CAMPAIGN, dailyPlate, plateLike, tiers } from "../shunt-levels.js";
 import { roundTrip } from "./rtdb.js";
 import { createCampaign } from "../campaign.js";
 
@@ -34,11 +34,18 @@ const railYard = {
   "shunt:run": { v: 1, cells: Array(36).fill(-1), next: [0, 1, 2], score: 4200, shoves: 30, lives: 2, over: false },
   "shunt:best": 4200, "shunt:seen": true, "shunt:scrapped": true,
 };
-// this build's: a level kept by its id, Endless's plate by its number, today's plate
-const stage4 = {
-  "shunt:mode": "endless", "shunt:ver": VER, "shunt:best": 3, "shunt:campaign": { v: 1, at: LEVELS[1].id, stars: { [LEVELS[0].id]: 3 } }, "shunt:endless": { v: 1, at: 0 },
+// the build before infinite play (version 6): Endless's place and its plate by number
+const stage6 = {
+  "shunt:mode": JSON.stringify("endless"), "shunt:ver": 6, "shunt:best": 3, "shunt:campaign": { v: 1, at: LEVELS[1].id, stars: { [LEVELS[0].id]: 3 } }, "shunt:endless": { v: 1, at: 4 },
   "shunt:run": { v: 1, kind: "level", id: LEVELS[1].id, n: 1, moves: moves(LEVELS[1], 3), hints: 0, at: 1 },
-  "shunt:erun": { v: 1, kind: "endless", n: 0, moves: moves(ENDLESS[0], 3), at: 1 },
+  "shunt:erun": { v: 1, kind: "endless", n: 4, moves: [0, 1], at: 1 },
+};
+// this build's: a level kept by its id, infinite play's plate kept with its run, today's plate
+const t5 = tiers(1, 5), inf = { ...plateLike(LEVELS[0], 9), goal: { trains: t5.trains }, stars: t5.stars, best: 5 };
+const stage4 = {
+  "shunt:mode": JSON.stringify("infinite"), "shunt:ver": VER, "shunt:best": 3, "shunt:campaign": { v: 1, at: LEVELS[1].id, stars: { [LEVELS[0].id]: 3 } },
+  "shunt:run": { v: 1, kind: "level", id: LEVELS[1].id, n: 1, moves: moves(LEVELS[1], 3), hints: 0, at: 1 },
+  "shunt:irun": { v: 1, kind: "infinite", spec: inf, moves: moves(inf, 3), at: 1 },
   "shunt:drun": { v: 1, kind: "daily", day: DAY, spec: dly, moves: moves(dly, 4), at: 1 },
 };
 const junk = {
@@ -48,7 +55,7 @@ const junk = {
 };
 const hostileRuns = {
   "shunt:run": { v: 1, kind: "level", id: "nowhere", n: 99, moves: [] },
-  "shunt:erun": { v: 1, kind: "endless", n: 1e6, moves: [] },
+  "shunt:irun": { v: 1, kind: "infinite", spec: { ...inf, deal: [0, "a"] }, moves: [0] },
   "shunt:rrun": { v: 1, kind: "random", spec: { ...rnd, deal: [0, "a"] }, moves: [0] },
   "shunt:drun": { v: 1, kind: "daily", day: DAY, spec: { ...dly, goal: null }, moves: [-1, -1, -1, 99, 99] },
 };
@@ -65,7 +72,7 @@ function startUp(name, init) {
     ok = MODES.includes(readMode(kp)) && seen instanceof Set && daily && typeof daily === "object" && !Array.isArray(daily) && camp.at >= 0 && camp.at < LEVELS.length;
     readSel(kp);
     for (const mode of MODES) {
-      const r = savedRun(kp, mode, mode === "endless" ? camp.endless.at : LEVELS[camp.at].id, DAY);
+      const r = savedRun(kp, mode, LEVELS[camp.at].id, DAY);
       runs[mode] = r;
       const sp = r ? specOf(r) : mode === "levels" ? LEVELS[camp.at] : null;
       if (sp) { const s = play(sp, r ? r.moves : []); ok = ok && !!s && sound(s) && !!judge(s) && !!goalCheck(s); }
@@ -89,7 +96,7 @@ function startUp(name, init) {
 }
 {
   const { runs } = startUp("this build's keys", stage4);
-  check(runs.levels && runs.endless && runs.daily, "a level's, Endless's and today's runs are kept");
+  check(runs.levels && runs.infinite && runs.daily, "a level's, infinite play's and today's runs are kept");
   const back = specOf({ kind: "daily", spec: roundTrip({ ...dly, stud: [] }) });
   check(back && back.stud.length === 0 && back.goal.trains.k === 2, "a daily plate with no studs comes back from the database whole");
   check(Object.keys(readDaily(keeper(store({ "shunt:daily": { [DAY]: 2, [DAY - 1]: 3 } })))).length === 2 && !Object.keys(readDaily(keeper(store({ "shunt:daily": { [DAY]: 57 } })))).length, "the days' stars are read, a score is not");
@@ -104,6 +111,10 @@ function startUp(name, init) {
 {
   const { st } = startUp("garbage in every key", junk);
   check(!["mode", "camp", "diff", "coach", "seen", "daily", "sel", "run", "rrun", "drun"].some(k => st.m.has(`shunt:${k}`)), "each is dropped");
+}
+{
+  const { st, kp } = startUp("Endless's keys, from before infinite play", stage6);
+  check(readMode(kp) === "infinite" && !st.m.has(KEYS.erun) && !st.m.has(KEYS.endless) && st.m.has(KEYS.run), "a player who was in Endless is in infinite play; Endless's run and place go, a level's run stays");
 }
 startUp("runs that parse but do not build", { ...weird, "shunt:ver": VER });
 startUp("nothing kept", {});

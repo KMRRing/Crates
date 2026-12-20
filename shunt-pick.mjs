@@ -1,6 +1,5 @@
-// Picks Jam's campaign and Endless (the files are still shunt-*) and writes shunt-campaign-data.js: `node shunt-pick.mjs` (the
-// campaign and Endless), `node shunt-pick.mjs campaign` or `endless` (one, the other kept as it is in the file), `campaign 5,7` (only
-// those chapters), `survey [c]` (how each recipe fares on a few plates), `try '[recipes]'` (the same for recipes not in the book).
+// Picks Jam's campaign (the files are still shunt-*) and writes shunt-campaign-data.js: `node shunt-pick.mjs` (the campaign),
+// `campaign 5,7` (only those chapters), `survey [c]` (how each recipe fares on a few plates), `try '[recipes]'` (the same for recipes not in the book).
 // The campaign follows the Campaign pattern (campaign.js): twelve chapters that each bring one thing, eight or nine levels each, the
 // last the capstone. A level is a recipe (the plate's makings, how many trains its goal asks for, its other conditions, what its best
 // line must do) and a mark, how far short of the longest trains a greedy player (always the shove that looks best at once) ends: an
@@ -9,8 +8,8 @@
 // short of them (shunt-levels.js `tiers`), and the plate nearest the mark is kept, with its line (`sol`) to prove three stars can be
 // won. The eight levels from before that teach keep their places and ids (the slots marked `keep`). A level's id is its identity:
 // stars are kept by it, so a plate picked again is given a new name.
-// Endless is one sequence after the campaign: each level needs a chapter (its capstone beaten), leans on that chapter's thing for a
-// while after its gate and then mixes it with what came before, asks a little more as it goes and levels off, a milestone every 25th.
+// Endless, the numbered plates after the campaign, went on 20 Dec 2026: infinite play makes plates like the levels instead
+// (shunt-levels.js plateLike).
 import fs from "fs";
 const here = new URL("./", import.meta.url);
 const { play, judge, reach, starsOf, fresh, swap, shove, N, NB, PS, ENTRIES } = await import(new URL("shunt-engine.js", here));
@@ -297,45 +296,14 @@ function survey(c, tries = 10, only = null) {
 
 // ---------- Endless ----------
 // how many levels each gate opens, by the chapter it waits for: more as there is more to mix
-const SEGMENT = [15, 15, 20, 20, 25, 25, 25, 30, 30, 35, 40, 40];
-const LEAN = 15;
-/** Endless's list of recipes, in order, the same every time (a seeded stream): each with its gate, its mark and its seed. Endless asks
- *  no trap: it is the volume, a little easier than the chapters. */
-function endlessPlan() {
-  const out = [], recipes = CHAPTERS.map((ch, c) => places(ch, c).filter(p => !p.slot.keep && p.role !== "intro").map(p => p.slot));
-  const R0 = rng(20261113);
-  SEGMENT.forEach((count, c) => {
-    for (let k = 0; k < count; k++) {
-      const n = out.length, milestone = n % 25 === 24;
-      const from = k < LEAN ? c : Math.floor(R0() * (c + 1)), list = recipes[from].length ? recipes[from] : recipes[c];
-      out.push({ n, c, milestone, list, slot: list[Math.floor(R0() * list.length)], mark: milestone ? 3 + RAMP * c : Math.min(2.5, 1 + n * 0.006) });
-    }
-  });
-  return out;
-}
-function endless(lo = 0, hi = Infinity) {
-  const out = [], seen = new Set();
-  for (const e of endlessPlan().slice(lo, hi)) {
-    let got = null, slot = e.slot;
-    for (let tryN = 0; !got; tryN++) {
-      got = pick(slot, { role: "fam", mark: e.mark, trap: false }, 500000 + e.n * 101 + tryN * 13, 8, seen);
-      if (!got) slot = e.list[(e.list.indexOf(slot) + 1) % e.list.length];         // no plate: the chapter's next recipe
-    }
-    seen.add(plateKey(got.L));
-    out.push({ needs: e.c, ...(e.milestone ? { milestone: true } : {}), ...slim(got.L) });
-    if (e.n % 25 === 0) process.stdout.write(`endless ${e.n + 1} (chapter ${e.c + 1}): ${goalOf(got.L)}\n`);
-  }
-  return out;
-}
-
 // ---------- the file ----------
-// The work is split between two processes (`--work campaign c` for chapter c, `--work endless lo hi`), each printing its levels as JSON
-// on its last line; the parent puts them in order.
+// The work is split between two processes (`--work campaign c` for chapter c), each printing its levels as JSON on its last line;
+// the parent puts them in order.
 if (process.argv[2] === "--work") {
   const [, , , what, x, y] = process.argv;
   if (what === "survey") { survey(+x, +y || 10); process.stdout.write("\n[]\n"); process.exit(0); }
   if (what === "try") { survey(0, +y || 10, JSON.parse(x).map((r, n) => ({ name: `#${n + 1} ${JSON.stringify(r)}`, ...r }))); process.stdout.write("\n[]\n"); process.exit(0); }
-  const got = what === "campaign" ? campaign(+x) : endless(+x, +y);
+  const got = campaign(+x);
   process.stdout.write(`\n${JSON.stringify(got)}\n`);
   process.exit(0);
 }
@@ -361,24 +329,16 @@ const was = fs.existsSync(file) ? await import(file.href + "?" + Date.now()) : {
 const t0 = Date.now();
 // `campaign 4,6`: only those chapters picked again (numbered from 1), the others kept as they are in the file
 const only = what === "campaign" && process.argv[3] ? process.argv[3].split(",").map(n => +n - 1) : null;
-const levels = what === "endless" && was.LEVELS ? was.LEVELS
-  : only ? [...was.LEVELS.filter(l => !only.includes(l.chapter)), ...await all(only.map(c => ["campaign", c]))].sort((a, b) => a.chapter - b.chapter || 0)
+const levels = only ? [...was.LEVELS.filter(l => !only.includes(l.chapter)), ...await all(only.map(c => ["campaign", c]))].sort((a, b) => a.chapter - b.chapter || 0)
   : await all(CHAPTERS.map((_, c) => ["campaign", c]));
-const total = SEGMENT.reduce((a, b) => a + b, 0), cut = [];
-for (let lo = 0; lo < total; lo += 30) cut.push(["endless", lo, Math.min(total, lo + 30)]);
-const ends = what === "campaign" && was.ENDLESS ? was.ENDLESS : await all(cut);
 const chapters = CHAPTERS.map(({ name, rule }) => ({ name, rule }));
-const text = `// Shunt's campaign and Endless: made by shunt-pick.mjs, never by hand (tests/shunt.mjs plays every level's line to three stars; the
-// rules of a campaign are campaign.js's). A level is { id, chapter, role, name, stud, jewels, start, deal, goal, stars, best, sol }:
-// goal { trains: { k, m }, jewels?, nojam? }, stars the two longer sizes of the same k trains, best the longest found; an Endless level
-// { needs (the chapter whose last level opens it), milestone?, … the same without id and name }.
+const text = `// Shunt's campaign: made by shunt-pick.mjs, never by hand (tests/shunt.mjs plays every level's line to three stars; the rules of a
+// campaign are campaign.js's). A level is { id, chapter, role, name, stud, jewels, start, deal, goal, stars, best, sol }: goal
+// { trains: { k, m }, jewels?, nojam? }, stars the two longer sizes of the same k trains, best the longest found.
 export const CHAPTERS = ${JSON.stringify(chapters, null, 1)};
 export const LEVELS = [
 ${levels.map(l => JSON.stringify(l)).join(",\n")},
 ];
-export const ENDLESS = [
-${ends.map(l => JSON.stringify(l)).join(",\n")},
-];
 `;
 fs.writeFileSync(file, text);
-console.log(`written: ${levels.length} levels, ${ends.length} Endless, ${Math.round((Date.now() - t0) / 1000)} s`);
+console.log(`written: ${levels.length} levels, ${Math.round((Date.now() - t0) / 1000)} s`);

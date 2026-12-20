@@ -3,21 +3,23 @@
 // `new Set(true)` stopped the page before it drew). Nothing here throws: a value that is not one this build made is dropped (that key
 // only) and the default stands. Pure but for the storage handed in, so tests/shunt-keep.mjs loads every shape in Node.
 import { play, sound, judge, goalCheck } from "./shunt-engine.js";
-import { LEVELS, LEGACY, ENDLESS } from "./shunt-levels.js";
+import { LEVELS, LEGACY } from "./shunt-levels.js";
 
 export const KEYS = {
-  mode: "shunt:mode", camp: "shunt:camp", best: "shunt:best", run: "shunt:run", erun: "shunt:erun", rrun: "shunt:rrun", drun: "shunt:drun", daily: "shunt:daily",
+  mode: "shunt:mode", camp: "shunt:camp", best: "shunt:best", run: "shunt:run", erun: "shunt:erun", irun: "shunt:irun", rrun: "shunt:rrun", drun: "shunt:drun", daily: "shunt:daily",
+  endless: "shunt:endless",
   sel: "shunt:sel", cam: "shunt:cam", coach: "shunt:coach", diff: "shunt:diff", seen: "shunt:seen", ver: "shunt:ver", scrapped: "shunt:scrapped",
 };
-export const MODES = ["levels", "endless", "daily"];
+export const MODES = ["levels", "infinite", "daily"];
 /** The run key of each mode. */
-export const RUN_KEY = { levels: KEYS.run, endless: KEYS.erun, daily: KEYS.drun };
+export const RUN_KEY = { levels: KEYS.run, infinite: KEYS.irun, daily: KEYS.drun };
 /** 2: the rail-yard game's run and best are gone. 3: and its `scrapped` (its `seen` was a flag, not a list: readSeen drops it).
  *  4 (10 Nov 2026): the campaign (campaign.js): Random's run and difficulty go (Endless took its place), and a level's run is kept by
  *  the level's id, not its number (the twelve levels are spread through the chapters now). 5 (10 Nov 2026): no points (goals and
  *  stars are trains of a length): the days' scores go, and the runs, whose plates were picked again. 6 (13 Nov 2026): a hundred
- *  levels and Endless picked again: Endless's run goes (its plates are kept by number). */
-export const VER = 6;
+ *  levels and Endless picked again: Endless's run goes (its plates are kept by number). 7 (20 Dec 2026): infinite play takes Endless's
+ *  place: Endless's run and place go, and a player who was in Endless is in infinite play. */
+export const VER = 7;
 
 const isRecord = v => !!v && typeof v === "object" && !Array.isArray(v);
 
@@ -44,6 +46,7 @@ export function migrate({ read, write }) {
   if (v < 4) { for (const k of [KEYS.rrun, KEYS.diff, KEYS.coach, KEYS.run]) write(k, null); }
   if (v < 5) { for (const k of [KEYS.daily, KEYS.run, KEYS.erun, KEYS.drun]) write(k, null); }
   if (v < 6) write(KEYS.erun, null);
+  if (v < 7) { if (read(KEYS.mode, null) === "endless") write(KEYS.mode, "infinite"); write(KEYS.erun, null); write(KEYS.endless, null); }
   write(KEYS.scrapped, null);
   write(KEYS.ver, VER);
 }
@@ -67,11 +70,10 @@ export function legacyCamp({ read }) {
   return { at: LEGACY[Number.isInteger(c.at) ? c.at : 0]?.id ?? null, stars };
 }
 
-/** The plate of a run as kept: a level's from the campaign (by its id), an Endless level's from Endless (by its number), the
- *  daily's stored with the run (its goal came from a search). */
+/** The plate of a run as kept: a level's from the campaign (by its id); today's, and infinite play's, stored with the run (their goals
+ *  came from a search). */
 export function specOf(r) {
   if (r.kind === "level") return LEVELS.find(L => L.id === r.id) || null;
-  if (r.kind === "endless") return Number.isInteger(r.n) ? ENDLESS[r.n] || null : null;
   // (through the database, which keeps no empty arrays or objects, a plate with no studs or no starting gears comes back without them)
   const p = isRecord(r.spec) ? { ...r.spec, stud: r.spec.stud ?? [], jewels: r.spec.jewels ?? [], start: r.spec.start ?? {} } : null;
   const ok = isRecord(p) && Array.isArray(p.deal) && Array.isArray(p.jewels) && Array.isArray(p.stud) && isRecord(p.start) && isRecord(p.goal)
@@ -88,7 +90,7 @@ export function savedRun(kp, mode, at, day) {
   if (!r) return null;
   try {
     if (r.v !== 1 || !Array.isArray(r.moves) || !r.moves.every(Number.isInteger)) throw 0;
-    if (mode === "levels" ? !(r.kind === "level" && r.id === at) : mode === "endless" ? !(r.kind === "endless" && r.n === at) : !(r.kind === "daily" && r.day === day)) throw 0;
+    if (mode === "levels" ? !(r.kind === "level" && r.id === at) : mode === "infinite" ? r.kind !== "infinite" : !(r.kind === "daily" && r.day === day)) throw 0;
     const sp = specOf(r), st = sp && play(sp, r.moves);
     if (!st || !sound(st)) throw 0;
     judge(st); goalCheck(st);                                      // what the page draws from it

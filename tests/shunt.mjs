@@ -4,7 +4,7 @@
 // The slow searches (the beam at width 1500, a hundred runs of each bot) are in tests/shunt-search.mjs. Run: node tests/shunt.mjs
 import { CELLS, N, NB as NB_, PS as PS_, ENTRIES, at, fresh, swap, shove, step, play, track, legal, legalEntries, canSwap, over, judge, goalCheck, starsOf, reach, progress, effect, sound, mend, movesOf, STUD, EMPTY } from "../shunt-engine.js";
 import { rng, playRandom, playGreedy, beam, search, longest } from "../shunt-bots.js";
-import { LEVELS, LEGACY, ENDLESS, CAMPAIGN, COACHED, goalWords, tiers, dailyPlate, rating } from "../shunt-levels.js";
+import { LEVELS, LEGACY, CAMPAIGN, COACHED, goalWords, tiers, dailyPlate, plateLike, rating } from "../shunt-levels.js";
 import { LEVERS, D, HIT } from "../shunt-view-2d.js";
 import { roundTrip } from "./rtdb.js";
 
@@ -169,7 +169,22 @@ const place = cells => fresh(lvl(Object.fromEntries(Object.entries(cells).map(([
   check(same(play(L, L.sol.slice(0, 9)), s), "a plate and its moves are the state: the same moves play the same");
 }
 
-// ---------- the campaign (campaign.js holds its rules; tests/campaign.mjs its data) and Endless ----------
+// ---------- infinite play (Korbi, 20 Dec 2026): a plate made like a level, from a seed ----------
+{
+  const tally = a => [...a].sort((x, y) => x - y).join();
+  let ok = true;
+  for (const L of [LEVELS[0], LEVELS[20], LEVELS[LEVELS.length - 1]]) for (const seed of [1, 99, 123456]) {
+    const p = plateLike(L, seed), cells = [...p.stud, ...p.jewels, ...Object.keys(p.start).map(Number)];
+    const { trains, ...goal } = L.goal;
+    if (p.like !== L.id || p.stud.length !== L.stud.length || p.jewels.length !== L.jewels.length || tally(Object.values(p.start)) !== tally(Object.values(L.start))
+      || tally(p.deal) !== tally(L.deal) || JSON.stringify(p.goal) !== JSON.stringify(goal) || p.k !== trains.k || new Set(p.stud.concat(Object.keys(p.start).map(Number))).size !== p.stud.length + Object.keys(p.start).length
+      || cells.some(c => c < 0 || c >= N) || JSON.stringify(plateLike(L, seed)) !== JSON.stringify(p)) ok = false;
+  }
+  check(ok, "a plate made like a level has its studs, jewels, starting gears and deal, laid anew from the seed (the same seed, the same plate), and its goal but for the trains, which the search sets for as many trains");
+  check(JSON.stringify(plateLike(LEVELS[20], 1).deal) !== JSON.stringify(plateLike(LEVELS[20], 2).deal), "another seed, another plate");
+}
+
+// ---------- the campaign (campaign.js holds its rules; tests/campaign.mjs its data) ----------
 // Korbi, 13 November 2026: a hundred levels, twelve chapters of eight or nine (shunt-pick.mjs)
 check(LEVELS.length === 100 && LEVELS.every((l, i) => l.no === i + 1) && OLD.every(Boolean) && CAMPAIGN.chapters.length === 12 && CAMPAIGN.chapters.every((_, c) => { const n = LEVELS.filter(l => l.chapter === c).length; return n >= 8 && n <= 9; }),
   "a hundred levels, numbered in order, in twelve chapters of eight or nine, the eight that teach among them");
@@ -192,15 +207,14 @@ check(LEVELS.filter(l => l.chapter === 0).every(l => !l.deal.some(g => g > 0) &&
   check(lines(ch("Rings")).every(ringed), "Rings: every line ends with a train that closes an even ring");
   check(LEVELS.filter(l => l.goal.nojam).length >= 25 && LEVELS.filter(l => l.deal.length === N - l.stud.length - Object.keys(l.start).length).length >= 50, "plates are full: half of them fill every cell, and a quarter forbid a jam");
 }
-check(ENDLESS.length >= 200 && ENDLESS.every((e, n) => n === 0 || e.needs >= ENDLESS[n - 1].needs) && ENDLESS.filter(e => e.milestone).length === Math.floor(ENDLESS.length / 25), "Endless: hundreds of plates, the chapters they wait for in order, a milestone every 25th");
 {
   const bad1 = [];
-  const ALL = [...LEVELS, ...ENDLESS.map((e, n) => ({ ...e, id: `endless ${n + 1}` }))];
+  const ALL = LEVELS;
   for (const L of ALL) {
     const s = play(L, L.sol), J = s && judge(s);
     if (!s || !over(s) || starsOf(s, J, L.stars) !== 3 || reach(J, L.goal.trains.k) !== L.best) bad1.push(L.id);
   }
-  check(!bad1.length, `every level's deck, and every Endless plate's, is won to three stars by the line stored with it${bad1.length ? `: not ${bad1.slice(0, 5)}` : ""}`);
+  check(!bad1.length, `every level's deck is won to three stars by the line stored with it${bad1.length ? `: not ${bad1.slice(0, 5)}` : ""}`);
   check(ALL.every(l => l.goal.trains && l.goal.trains.m >= 3 && same(l.stars, [l.goal.trains.m + 1, l.goal.trains.m + 2]) && l.stars[1] === l.best), "each goal is trains two gears short of the longest found, a star for each gear more");
   check(ALL.every(l => !("score" in l.goal)), "no points anywhere");
   check(ALL.every(l => { const J = judge(fresh(l)); return reach(J, l.goal.trains.k) < l.goal.trains.m && !J.jams; }), "no plate's goal is met, and nothing is jammed, before its first shove");
