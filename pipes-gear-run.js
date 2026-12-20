@@ -15,6 +15,7 @@ import { createView, drawShape } from "./pipes-view-2d.js";
 import * as F from "./pipes-gear-frac.js";
 import { dailySpec, randomSpec } from "./pipes-gear-daily.js";
 import { sure } from "./sure.js";
+import { walk } from "./walk.js";
 import { tick as tickSound, jam as jamSound } from "./pipes-sound.js";
 import { load3d } from "./loading.js";
 
@@ -146,7 +147,21 @@ export function createPuzzle(deps) {
     // 9 Nov 2026, Korbi: the "wants ×11/2" chips over the wheels are "quite distracting, middle of the screen": the workings strip says the same, so they show in Look only
     $("board").classList.toggle("show-chips", looking);
     drawText(f.res);
+    if (!extra && index === 0 && !run.solved && !frame) walkFirst();
     return f.res;
+  }
+  // The first level walks a newcomer through it (walk.js; Korbi, 20 Dec 2026: "user should get literally walked through what they
+  // need to do step by step"): what the train is for, a piece picked and laid, then the whole hand.
+  function walkFirst() {
+    const placed = () => laid.filter(Boolean).length;
+    walk("pipes", "first", [
+      { say: "The motor turns the first gear. Mesh gears from it to the dial: each gear turns the one it meshes with the other way.", at: () => $("board") },
+      { say: "Tap a gear in your hand to pick it up.", at: () => $("queue"), until: () => !!sel() || placed() > 0, done: "Now where it goes." },
+      { say: "Tap a square on the plate to lay it there. A laid gear taps back up with a long press.", at: () => $("board"), until: () => placed() > 0,
+        done: "Laid. It meshes with any gear beside it." },
+      { say: `Every gear in the hand goes on the plate, as one train from the motor to the dial. ${LEVELS[0].aha}`, at: () => $("board"), until: () => !!run.solved,
+        done: "It runs." },
+    ], { on: () => !extra && index === 0 });
   }
   /** One tile: a kind (or kind@rot) at the turn it will be laid in. */
   function tileFor(key) {
