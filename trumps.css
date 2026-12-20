@@ -220,6 +220,7 @@ html[data-mode="night"] .tr-coach.miss { background: #E8806F; }
 .tr-info { min-height: 0; padding: 0; border: 0; }
 .tr-table { margin-top: .8rem; }
 /* Schafkopf's hand reaches the screen's edges, the end cards' tilted corners a hair past them (Korbi, 12 Nov 2026; its size is
-   trumps.js's skHand); a tablet held sideways keeps it in its column, beside your move */
-#app.trumps.tr-sk #hand { margin-inline: calc((100% - 100vw) / 2); }
+   trumps.js's skHand); a tablet held sideways keeps it in its column, beside your move. No further than #app's own edges, its
+   padding (1rem), which clip it: an upright iPad's #app is narrower than the screen, and the end card was cut off (Korbi, 20 Dec 2026) */
+#app.trumps.tr-sk #hand { margin-inline: max(calc((100% - 100vw) / 2), -1rem); }
 @media (orientation: landscape) and (min-width: 700px) { #app.trumps.tr-sk #hand { margin-inline: 0; } }

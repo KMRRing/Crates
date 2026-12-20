@@ -840,7 +840,8 @@ export function createScene(host, hooks = {}) {
     replay(from, shot, seat, to, pops) {
       return new Promise(resolve => {
         put(from, performance.now());
-        if (reduced()) { put(to, performance.now(), pops); aimKey = ""; wake(); resolve(); return; }
+        // Reduce Motion (iOS Settings) still sees the shot: it is the move, not decoration, and without it a shot just jumps to
+        // where the men ended (Korbi, 20 Dec 2026, on his mum's iPhone). Only the camera's glides are cut short for it.
         const sim = startSim(from.px, from.py, from.st, shot, seat);
         B.x[STRIKER] = shot.x; B.y[STRIKER] = baseY(seat); B.on[STRIKER] = 1; B.fall[STRIKER] = -1;
         play = { sim, acc: 0, at: performance.now(), to, pops, done: resolve, held: false };
