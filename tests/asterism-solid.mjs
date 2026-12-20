@@ -1,4 +1,4 @@
-// Asterism's other shapes (asterism-solid.js): the football's rings and the hexagon board's lines, their neighbours, the answer
+// Asterism's other shapes (asterism-solid.js): the hexagon board's lines, their neighbours, the answer
 // search against a plain one, the generators (one answer, regions joined, a ball's constellations in dark sky, the same puzzle
 // for a seed), the banked hexagon puzzles (each one answer; tests/asterism-bank.mjs grades them), the symmetries that turn a
 // banked puzzle into others, and the page wired to them.
@@ -14,22 +14,11 @@ const root = new URL("../", import.meta.url).pathname, read = f => fs.readFileSy
 // ---------- the shapes ----------
 {
   const hex = topoOf("hex", 5);
-  // the football GP(m,0): 10m²+2 panels, 12 of them pentagons (no cell); rings of 5m hexagons, m-1 round each of six axes
-  for (const m of [3, 4]) {
-    const ball = topoOf("ball", m), per = new Map();
-    for (const l of ball.lines) for (const c of l.cells) per.set(c, (per.get(c) || 0) + 1);
-    check(ball.n === 10 * m * m - 10 && ball.mesh.blank.length === 12 && ball.mesh.blank.every(p => p.length === 5) && ball.mesh.cells.every(c => c.pts.length === 6), `a ball of ${10 * m * m + 2} panels has ${10 * m * m - 10} hexagon cells and 12 pentagons`);
-    check(ball.lines.length === 6 * (m - 1) && ball.families === 6 && ball.lines.every(l => l.cells.length === 5 * m && l.cyclic), `its ${6 * (m - 1)} rings each go round ${5 * m} hexagons, about six axes`);
-    check(per.size === ball.n && [...per.values()].every(v => v === 2 || v === 3), "every hexagon lies on two rings or three");
-    check(ball.lines.every(l => l.cells.every((c, i) => ball.nbr[c].includes(l.cells[(i + 1) % l.cells.length]))), "the cells of a ring are in order round it");
-    check(ball.nbr.every((l, i) => l.length >= 5 && l.length <= 6 && l.every(j => ball.nbr[j].includes(i))), "a hexagon touches five or six others (one of its sides may be a pentagon's)");
-    for (let f = 0; f < 6; f++) { const fam = ball.lines.filter(l => l.axis === f), seen = new Set(); if (!fam.every(l => l.cells.every(c => !seen.has(c) && seen.add(c)))) check(false, "the rings round one axis are disjoint"); }
-  }
   check(hex.n === 61 && hex.lines.length === 27 && hex.lines.every(l => l.cells.length >= 5 && l.cells.length <= 9) && hex.nbr.every(l => l.length >= 3 && l.length <= 6), "a hexagon board of side 5 has 61 cells and 27 lines of 5 to 9, each cell touching 3 to 6");
   const hp = new Map();
   for (const l of hex.lines) for (const c of l.cells) hp.set(c, (hp.get(c) || 0) + 1);
   check([...hp.values()].every(v => v === 3), "every hexagon cell lies on three lines");
-  check(regionCount("ball", 3) === null && regionCount("hex", 5) === 9 && SOLID_SIZES.ball.join() === "3,4" && SOLID_SIZES.hex.join() === "4,5,6,7" && sizeName("ball", 3) === "92 panels", "the sizes and the regions each has");
+  check(regionCount("hex", 5) === 9 && SOLID_SIZES.hex.join() === "4,5,6,7" && sizeName("hex", 5) === "Side 5" && !("ball" in SHAPES), "the sizes and the regions each has, and no football (20 Dec 2026)");
 }
 
 // ---------- the answer search against a plain one ----------
@@ -75,20 +64,6 @@ const sound = (shape, size, p, what) => {
     const again = generateSolid(31 + size * 7, "hex", size, level);
     check(again.reg === p.reg && again.sol === p.sol, `hexagon ${size} ${level}: a seed makes the same puzzle`);
   }
-  // a ball's puzzles are made on the device (23 Nov 2026): constellations of three to eight hexagons, the rest sky
-  for (const [size, level] of [[3, "easy"], [3, "hard"], [4, "medium"]]) {
-    const p = generateSolid(5 + size, "ball", size, level), P = sound("ball", size, p, `ball ${size} ${level} (made ${p.level})`);
-    const sizes = Array.from({ length: regionsOf(p.reg) }, (_, r) => [...p.reg].filter(c => parseInt(c, 36) === r).length);
-    check(sizes.every(n => n >= 3 && n <= 10) && P.sky.length > 0 && P.sky.every(c => p.reg[c] === "z" && p.sol[c] === "0"), `ball ${size} ${level}: constellations of ${Math.min(...sizes)} to ${Math.max(...sizes)}, ${P.sky.length} hexagons of sky`);
-    check(ORDER[gradeOf(P)] === p.level && generateSolid(5 + size, "ball", size, level).reg === p.reg, `ball ${size} ${level}: graded as the level it says, and a seed makes the same puzzle`);
-  }
-  {
-    // the sky counts as empty in a hint, so a hint never spends itself on it
-    const p = generateSolid(8, "ball", 3, "medium"), P = solidPuzzle("ball", 3, p.reg, p.sol), h = hintFor(P, "0".repeat(P.n));
-    check(h?.step && h.step.group?.kind !== "sky" && h.step.set.every(([x]) => p.reg[x] !== "z"), "a ball's first hint is about a ring or a constellation, never the sky");
-    // a press or a drag on a sky hexagon follows its rings, never the sky (23 Nov 2026: a drag from the sky threw on every move)
-    check(/const linesOf = x => P\.of\[x\]\.filter\(gi => gi < P\.topo\.lines\.length\)/.test(fs.readFileSync(new URL("../asterism-space.js", import.meta.url), "utf8")) && P.of[P.sky[0]].filter(gi => gi < P.topo.lines.length).every(gi => P.groups[gi].kind === "ring"), "the lines through a sky hexagon are its rings");
-  }
   const p = generateSolid(77, "hex", 4, "medium"), P = solidPuzzle("hex", 4, p.reg, p.sol);
   let marks = "0".repeat(P.n);
   for (let i = 0; i < 60 && !solvedBy(P, marks); i++) {                   // hints alone solve it, each true of the answer
@@ -132,7 +107,7 @@ const sound = (shape, size, p, what) => {
   const page = read("asterism.js"), space = read("asterism-space.js"), worker = read("asterism-worker.js"), css = read("asterism.css");
   check(/SHAPES/.test(page) && /"Shape"/.test(page) && /lineStroke/.test(page) && /sh=/.test(page) && /solidPuzzle/.test(page), "the page offers Shape as a content choice, follows a ring with a stroke, and keeps the shape in links and saves");
   check(/generateSolid/.test(worker) && /createSpace/.test(page) && /frameMesh/.test(space) && /meshPick/.test(space) && !/getContext\(["']\w*webgl/i.test(space), "solids are made in the worker and drawn by the 2D canvas, picked through the projection");
-  check(/shape:\s*"flat"/.test(page) && Object.keys(SHAPES).join() === "flat,ball,hex", "flat stays the default, and the daily stays flat (DAILY has no shape)");
+  check(/shape:\s*"flat"/.test(page) && Object.keys(SHAPES).join() === "flat,hex", "flat stays the default, and the daily stays flat (DAILY has no shape)");
   check(/zoomBy/.test(page) && /wheel/.test(page) && /function zoomBy/.test(space), "a pinch or the wheel brings the board nearer or sends it off");
   check(/\.ast-turn/.test(css), "the Turn switch is styled");
 }

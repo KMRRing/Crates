@@ -365,7 +365,7 @@ export const APPS = [
   { id: "deck", sec: "knowledge", name: "Codex", href: "./deck.html", logo: LOGO("deck", DECK_LOGO), players: [1, 1] },
   { id: "tribute", sec: "cards", name: "Guandan", href: "./tribute.html", logo: LOGO("tribute", TRIBUTE_LOGO), players: [1, 4] },
   { id: "spyglass", sec: "knowledge", name: "Spyglass", href: "./spyglass.html", logo: LOGO("spyglass", SPYGLASS_LOGO), players: [1, 1] },
-  { id: "crossing", sec: "knowledge", name: "Crossing", href: "./crossing.html", logo: LOGO("crossing", CROSSING_LOGO), players: [1, 1] },
+  // Crossing is paused (Korbi, 20 Dec 2026: "weak and needs to be put on pause"): its pages stay, its tile is off the games screen
   { id: "survey", within: "nonogram", name: "Survey", href: "./survey.html", logo: LOGO("survey", SURVEY_LOGO), players: [1, 6] },
   { id: "stow", sec: "minigames", name: "Stow", href: "./stow.html", logo: LOGO("stow", STOW_LOGO), players: [1, 6] },
   { id: "crossword", sec: "knowledge", name: "Crossword", href: "./crossword.html", logo: LOGO("crossword", CROSSWORD_LOGO), players: [1, 6], team: "time" },

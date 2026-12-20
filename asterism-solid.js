@@ -1,17 +1,9 @@
-// Asterism on shapes other than the flat square board: a football and a hexagon. Pure (no page), so the generator, the
+// Asterism on a shape other than the flat square board: a hexagon. Pure (no page), so the generator, the
 // tests and the view (asterism-space.js) share one geometry.
 //
 // The rule is the flat game's: every line and every region holds one star, none touching. What a "line" is has to be
 // settled for each shape, because a row and a column exist only on a square grid:
-//   football: the Goldberg ball GP(m,0), the icosahedron's faces cut m to an edge into hexagons, a pentagon at each of its
-//     12 corners. A line is a RING: a straight row of hexagons, in at one side and out at the opposite, that goes right
-//     round the ball and meets no pentagon. There are m-1 of them round each of the six axes through opposite pentagons; a
-//     hexagon inside a face lies on three, one on a face's edge on two. The pentagons are the ball's black panels: no star,
-//     no region (23 November 2026, Korbi: the cube "definitely doesn't work ... Maybe it'd work with hexagons? ... Replace
-//     the cube with football"). A star covers two or three rings, so the stars are 2(m-1) to 3(m-1). Rings that long and
-//     regions that tile the ball made puzzles only long trial and error could solve (the cube's trouble too), so a ball's
-//     regions are CONSTELLATIONS of three to eight hexagons, one star in each, and the hexagons outside them are dark SKY,
-//     which holds none: a few small regions, and the rings running through them, are a puzzle reasoning can work;
+// (The football, a Goldberg ball of rings and constellations, was taken out on 20 Dec 2026, Korbi: "remove asterism football".)
 //   hexagon: a hexagonal board of side s, its lines the rows in each of the three directions (2s-1 in each, of
 //     lengths s to 2s-1). A cell lies on three; 2s-1 stars and regions.
 // One star a line only: with two a line the puzzles need more room than a phone gives these shapes.
@@ -19,13 +11,13 @@ import { rngOf, shuffle } from "./loop-engine.js";
 import { ORDER, gradeOf } from "./asterism-engine.js";
 import { BANK } from "./asterism-bank.js";
 
-export const SHAPES = { flat: "Flat", ball: "Football", hex: "Hexagons" };
-export const SOLID_SIZES = { ball: [3, 4], hex: [4, 5, 6, 7] };
+export const SHAPES = { flat: "Flat", hex: "Hexagons" };
+export const SOLID_SIZES = { hex: [4, 5, 6, 7] };
 /** A ball's cells outside every constellation: "z" in a region map. */
 export const SKY = 35;
 /** What a size is called in the menu, from the shape's own measure (a ball by its panels, as a football's 32 are counted). */
-export const sizeName = (shape, n) => (shape === "ball" ? `${10 * n * n + 2} panels` : shape === "hex" ? `Side ${n}` : `${n}×${n}`);
-export const isSolid = shape => shape === "ball" || shape === "hex";
+export const sizeName = (shape, n) => (shape === "hex" ? `Side ${n}` : `${n}×${n}`);
+export const isSolid = shape => shape === "hex";
 export const solidKind = (shape, size) => `${shape}:${size}`;
 const TRIES = 24, MOVES = 24, WORK = 36;            // counts, not times: a seed makes the same puzzle on every device
 
@@ -37,71 +29,8 @@ const TOPOS = new Map();
 export function topoOf(shape, size) {
   const key = solidKind(shape, size);
   let t = TOPOS.get(key);
-  if (!t) { t = shape === "ball" ? ballTopo(size) : hexTopo(size); t.shape = shape; t.size = size; TOPOS.set(key, t); }
+  if (!t) { t = hexTopo(size); t.shape = shape; t.size = size; TOPOS.set(key, t); }
   return t;
-}
-const unit = p => { const l = Math.hypot(p[0], p[1], p[2]); return [p[0] / l, p[1] / l, p[2] / l]; };
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const PHI = (1 + Math.sqrt(5)) / 2;
-export const ICOSA = {
-  V: [[-1, PHI, 0], [1, PHI, 0], [-1, -PHI, 0], [1, -PHI, 0], [0, -1, PHI], [0, 1, PHI], [0, -1, -PHI], [0, 1, -PHI], [PHI, 0, -1], [PHI, 0, 1], [-PHI, 0, -1], [-PHI, 0, 1]].map(unit),
-  F: [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]],
-};
-/** The ball GP(m,0): each icosahedron face's lattice of m to an edge, its points the panels (a corner's a pentagon), the
- *  small triangles between them the ball's corners. Points shared by faces are named, not measured, so each is made once. */
-function ballTopo(m) {
-  const { V, F } = ICOSA, idx = new Map(), pos = [];
-  const at = (f, i, j) => {                                     // weights: the face's first corner m-i-j, its second i, its third j
-    const w = [[F[f][0], m - i - j], [F[f][1], i], [F[f][2], j]].filter(([, x]) => x > 0).sort((a, b) => a[0] - b[0]);
-    const name = w.length === 1 ? `v${w[0][0]}` : w.length === 2 ? `e${w[0][0]}-${w[1][0]}:${w[0][1]}` : `f${f}:${i},${j}`;
-    if (!idx.has(name)) idx.set(name, pos.push(unit([0, 1, 2].map(d => w.reduce((t, [v, x]) => t + V[v][d] * x, 0) / m))) - 1);
-    return idx.get(name);
-  };
-  const tris = [];
-  for (let f = 0; f < 20; f++) for (let i = 0; i < m; i++) for (let j = 0; i + j < m; j++) {
-    tris.push([at(f, i, j), at(f, i + 1, j), at(f, i, j + 1)]);
-    if (i + j <= m - 2) tris.push([at(f, i + 1, j), at(f, i + 1, j + 1), at(f, i, j + 1)]);
-  }
-  const N = pos.length, near = Array.from({ length: N }, () => new Set()), round = Array.from({ length: N }, () => []);
-  const corner = tris.map(t => unit([0, 1, 2].map(d => pos[t[0]][d] + pos[t[1]][d] + pos[t[2]][d])));
-  tris.forEach((t, ti) => t.forEach((a, k) => { near[a].add(t[(k + 1) % 3]); near[a].add(t[(k + 2) % 3]); round[a].push(ti); }));
-  /** Angles round a panel, in its own plane. */
-  const angleRound = c => {
-    const z = pos[c], x = unit(cross(Math.abs(z[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0], z)), y = cross(z, x);
-    return p => Math.atan2(dot(p, y), dot(p, x));
-  };
-  const ring = [], outline = [];
-  for (let c = 0; c < N; c++) {
-    const a = angleRound(c);
-    ring.push([...near[c]].sort((p, q) => a(pos[p]) - a(pos[q])));
-    outline.push(round[c].slice().sort((p, q) => a(corner[p]) - a(corner[q])).map(ti => corner[ti]));
-  }
-  // the hexagons are the cells, numbered in the order made; the pentagons are left out
-  const cellOf = new Int16Array(N).fill(-1), hexes = [];
-  for (let c = 0; c < N; c++) if (ring[c].length === 6) { cellOf[c] = hexes.length; hexes.push(c); }
-  const nbr = hexes.map(c => ring[c].map(d => cellOf[d]).filter(d => d >= 0));
-  // the rings: in at one side and out at the opposite, until back where it began; one that meets a pentagon is none
-  const lines = [], seen = new Set(), axes = [];
-  for (const c of hexes) for (let d = 0; d < 3; d++) {
-    const cells = [c];
-    let prev = c, cur = ring[c][d];
-    while (cur !== c && ring[cur].length === 6) { cells.push(cur); const next = ring[cur][(ring[cur].indexOf(prev) + 3) % 6]; prev = cur; cur = next; }
-    if (cur !== c) continue;
-    const name = cells.slice().sort((p, q) => p - q).join();
-    if (seen.has(name)) continue;
-    seen.add(name);
-    // its axis: the ring goes round it; rings round one axis are disjoint, as the rows of a family are
-    const nrm = unit(cells.reduce((t, x, i) => { const v = cross(pos[x], pos[cells[(i + 1) % cells.length]]); return [t[0] + v[0], t[1] + v[1], t[2] + v[2]]; }, [0, 0, 0]));
-    let axis = axes.findIndex(a => Math.abs(dot(a, nrm)) > 0.95);
-    if (axis < 0) axis = axes.push(nrm) - 1;
-    lines.push({ kind: "ring", axis, cells: cells.map(x => cellOf[x]), cyclic: true });
-  }
-  lines.sort((p, q) => p.axis - q.axis || Math.min(...p.cells) - Math.min(...q.cells));
-  lines.forEach((l, i) => { l.id = i; });
-  const width = Math.acos(Math.min(1, dot(pos[hexes[0]], pos[ring[hexes[0]][0]])));
-  const mesh = { cells: hexes.map(c => ({ c: pos[c], nrm: pos[c], pts: outline[c] })), blank: pos.map((p, c) => (ring[c].length === 5 ? outline[c] : null)).filter(Boolean), closed: true, size: width, radius: 1 };
-  return { n: hexes.length, nbr, side: nbr, lines, families: axes.length, mesh };
 }
 function hexTopo(s) {
   const cells = [], index = new Map();
@@ -142,7 +71,7 @@ export function solidPuzzle(shape, size, reg, sol = null) {
     if (sky.length) groups.push({ kind: "sky", id: 0, cells: sky, k: 0 });   // known empty from the start (asterism-engine.js's stateOf)
     const of = Array.from({ length: T.n }, () => []);
     groups.forEach((g, gi) => { for (const c of g.cells) of[c].push(gi); });
-    const regs = Array.from({ length: count }, (_, i) => L + i), word = shape === "ball" ? "ring" : "line";
+    const regs = Array.from({ length: count }, (_, i) => L + i), word = "line";
     const pairs = [];
     for (let f = 0; f < T.families; f++) {                  // the lines of a family are disjoint: weighed against the regions
       const fam = []; T.lines.forEach((l, i) => { if (l.axis === f) fam.push(i); });
@@ -339,7 +268,7 @@ export function generateSolid(seed, shape, size, level, work = WORK) {
     const stars = randomStars(T, rng);
     if (!stars) continue;
     // a ball's constellations: three hexagons or four for an Easy puzzle, up to eight for an Expert one
-    const caps = shape === "ball" ? () => 3 + Math.floor(rng() * [2, 3, 5, 6][want]) : null;
+    const caps = null;
     const reg = regionsAround(T, stars, rng, want === 0 ? 3 : want === 1 ? 2 : rng() * 2, caps);
     if (!reg) continue;
     const mended = mend(shape, size, T, reg, stars, rng);
