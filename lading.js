@@ -4,14 +4,13 @@
 // level or today's, the same for everyone. The map is Origin's flat one (origin-globe.js), Chart's land and borders.
 import { PER_RUN, FULL, STEPS, SOURCE, ARCS, BY_ID, dealRun, guessIn, nextIn, decided, factsOf, money, pileQuestion } from "./lading-engine.js";
 import { GOODS } from "./kb/trade.js";
-import { drawFlat, flatFor } from "./origin-globe.js";
-import { COUNTRIES } from "./chart-countries.js";
-import { greatCircle } from "./chart-globe.js";
-import { fingers, clampView, viewWindow, worldView, merc } from "./chart-engine.js";
+import { draw as drawMap, placeOf, traderAt, framing, clampCam, zoomed, panned, Z_MAX } from "./lading-map.js";
+import { fingers } from "./chart-engine.js";
+import { calm } from "./motion.js";
 import { flags } from "./menu-flags.js";
 import * as pile from "./pile.js";
 import { bindSwitcher, APPS } from "./apps.js";
-import { part, action, line, todayPart } from "./menu.js";
+import { part, action, line, todayPart, onPause } from "./menu.js";
 import { sure } from "./sure.js";
 import { today, arrivedForToday, dailyDue, IN_FRAME } from "./suite.js";
 import { roundOver } from "./random.js";
@@ -25,36 +24,36 @@ const read = (k, f) => { try { return JSON.parse(localStorage.getItem(k)) ?? f; 
 const write = (k, v) => { if (IN_FRAME) return; try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-/** A #rrggbb colour as [r, g, b] (the map's shades are mixed here: a canvas reads no color-mix()). */
-const rgb = hex => { const h = hex.replace("#", ""); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) || 0); };
-
-// the countries by the name the trade figures use: the map's own, and the few hubs it has no outline for, as dots
-const LAND = new Map(COUNTRIES.map(c => [c.name, { id: c.about || c.id, lon: c.lon, lat: c.lat, flag: c.flag || "" }]));
-const HUBS = { "Hong Kong": [114.17, 22.32, "🇭🇰"], Singapore: [103.82, 1.35, "🇸🇬"], "Marshall Islands": [171.2, 7.1, "🇲🇭"], "Cayman Islands": [-81.25, 19.3, "🇰🇾"],
-  Malta: [14.4, 35.9, "🇲🇹"], Bahrain: [50.55, 26.07, "🇧🇭"], Macau: [113.55, 22.2, "🇲🇴"], "French Polynesia": [-149.4, -17.65, "🇵🇫"], Maldives: [73.2, 3.2, "🇲🇻"],
-  Bermuda: [-64.8, 32.3, "🇧🇲"], "New Caledonia": [165.5, -21.3, "🇳🇨"], Comoros: [43.3, -11.7, "🇰🇲"], Greenland: [-40, 72, "🇬🇱"], Mauritius: [57.55, -20.3, "🇲🇺"],
-  "British Virgin Islands": [-64.62, 18.43, "🇻🇬"] };
-const place = name => LAND.get(name) || (HUBS[name] && { id: null, lon: HUBS[name][0], lat: HUBS[name][1], flag: HUBS[name][2] }) || null;
 
 let S = read(RUN, null);
 const save = () => write(RUN, S);
 const round = () => S?.rounds[S.index];
 
-// ---------- the map ----------
-let view = worldView(), drawQueued = false;
+// ---------- the map (lading-map.js): drag to look around, pinch, scroll or the buttons to zoom, ○ back to the world; a tap
+// names a trader. A good's arrows draw themselves in, one after another, when it comes up (at once with motion calmed, and
+// finished at once if the menu opens) ----------
+let cam = { cx: 0, cy: 0, z: 1 }, drawQueued = false, tapped = null, tappedTimer = 0;
 const size = () => { const r = $("map").getBoundingClientRect(); return [Math.max(1, r.width), Math.max(1, r.height)]; };
-const whole = () => { const [w, h] = size(); view = clampView({ ...worldView(), my: 0.25 }, w, h); };    // the world, a little north of the equator
-/** Who is shaded how: each of the top eight exporters warm and importers blue, strong for a big share; a country in both lists
- *  takes the side it has more of. */
-function roles(g) {
-  const out = new Map(), top = Math.max(g.ex[0]?.[1] || 1, g.im[0]?.[1] || 1);
-  const put = (list, side) => list.forEach(([name, share]) => {
-    const was = out.get(name);
-    if (!was || was.share < share) out.set(name, { side, share, alpha: 0.3 + 0.7 * Math.sqrt(share / top) });
-  });
-  put(g.im, "im"); put(g.ex, "ex");
-  return out;
+/** Back to where the good's map opens: the world, or the part of it its trade is in. */
+const frame = () => { const R = round(); cam = R ? framing(BY_ID.get(R.id), ...size()) : clampCam(cam, ...size()); };
+const ARROW_MS = 900, ARROW_GAP = 260;
+let arrows = [], shownFor = null, growing = 0;
+/** Starts a good's arrows drawing in (or shows them whole under calmed motion). */
+function growArrows(key) {
+  if (shownFor === key) return;
+  shownFor = key;
+  cancelAnimationFrame(growing);
+  if (calm()) { arrows = Array(ARCS).fill(1); return; }
+  arrows = Array(ARCS).fill(0);
+  const t0 = performance.now();
+  const step = now => {
+    arrows = arrows.map((_, i) => { const f = Math.max(0, Math.min(1, (now - t0 - i * ARROW_GAP) / ARROW_MS)); return 1 - (1 - f) ** 3; });
+    redraw();
+    if (arrows.some(a => a < 1)) growing = requestAnimationFrame(step);
+  };
+  growing = requestAnimationFrame(step);
 }
+const finishArrows = () => { cancelAnimationFrame(growing); arrows = arrows.map(() => 1); redraw(); };
 function redraw() {
   if (drawQueued) return;
   drawQueued = true;
@@ -64,53 +63,18 @@ function redraw() {
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
     const ctx = canvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const R = round(), g = R && BY_ID.get(R.id), shades = g ? roles(g) : new Map();
-    const ex = rgb(css("--ld-ex")), im = rgb(css("--ld-im")), land = rgb(css("--ch-land"));
-    const tint = (side, alpha) => `rgb(${(side === "ex" ? ex : im).map((v, i) => Math.round(land[i] + (v - land[i]) * alpha)).join(",")})`;
-    const fills = new Map();
-    for (const [name, s] of shades) { const p = place(name); if (p?.id) fills.set(p.id, tint(s.side, s.alpha)); }
-    drawFlat(ctx, w, h, view, { fills, chosen: null, answer: null }, css);
-    if (g) { drawHubs(ctx, shades, tint, w, h); drawArcs(ctx, g, w, h); }
-    $("zoomIn").disabled = view.span <= 1.5 + 1e-6;
-    $("zoomOut").disabled = view.span >= 360 - 1e-6;
+    const R = round();
+    drawMap(ctx, w, h, cam, { g: R ? BY_ID.get(R.id) : null, arrows, tapped, css });
+    $("zoomIn").disabled = cam.z >= Z_MAX - 1e-6;
+    $("zoomOut").disabled = cam.z <= 1 + 1e-6;
   });
 }
-/** The traders the map has no outline for (Hong Kong, Singapore), as dots in their colour. */
-function drawHubs(ctx, shades, tint, w, h) {
-  const g = flatFor(view, w, h);
-  for (const [name, s] of shades) {
-    const p = place(name);
-    if (!p || p.id) continue;
-    const [x, y] = g.toXY(p.lon, p.lat);
-    ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 2 * Math.PI); ctx.fillStyle = tint(s.side, s.alpha); ctx.fill();
-    ctx.lineWidth = 1.5; ctx.strokeStyle = css("--ink"); ctx.stroke();
-  }
-}
-/** The biggest shipments, each a great circle from exporter to importer, as thick as its share of the biggest, with a head. */
-function drawArcs(ctx, g, w, h) {
-  const cam = flatFor(view, w, h), top = g.flows[0]?.[2] || 1;
-  ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
-  for (const [from, to, v] of g.flows.slice(0, ARCS)) {
-    const a = place(from), b = place(to);
-    if (!a || !b) continue;
-    const pts = greatCircle(a, b, 40).map(([lon, lat]) => cam.toXY(lon, lat)), width = 1.6 + 3.4 * Math.sqrt(v / top);
-    const runs = [[pts[0]]];                                   // split where the circle crosses the map's edge
-    for (let i = 1; i < pts.length; i++) (Math.abs(pts[i][0] - pts[i - 1][0]) > w / 2 ? runs.push([pts[i]]) : runs.at(-1).push(pts[i]));
-    for (const [stroke, lw] of [[css("--sheet"), width + 2.5], [css("--ink"), width]]) {
-      ctx.strokeStyle = stroke; ctx.lineWidth = lw;
-      for (const run of runs) { ctx.beginPath(); run.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); }
-    }
-    const last = runs.at(-1), [x1, y1] = last.at(-1), [x0, y0] = last.at(-Math.min(4, last.length)) || last[0], ang = Math.atan2(y1 - y0, x1 - x0), L = 5 + width * 1.6;
-    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - L * Math.cos(ang - 0.45), y1 - L * Math.sin(ang - 0.45)); ctx.lineTo(x1 - L * Math.cos(ang + 0.45), y1 - L * Math.sin(ang + 0.45)); ctx.closePath();
-    ctx.fillStyle = css("--ink"); ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = css("--sheet"); ctx.stroke();
-  }
-  ctx.restore();
-}
-function zoomBy(factor, at) {
-  const [w, h] = size(), [px, py] = at || [w / 2, h / 2], before = flatFor(view, w, h).toLonLat(px, py);
-  view = clampView({ ...view, span: view.span / factor }, w, h);
-  const after = flatFor(view, w, h).toLonLat(px, py);
-  view = clampView({ ...view, lon: view.lon + before[0] - after[0], my: view.my + merc(before[1]) - merc(after[1]) }, w, h);
+function zoomBy(factor, at) { const [w, h] = size(); cam = zoomed(cam, factor, at || [w / 2, h / 2], w, h); redraw(); }
+function tap(x, y) {
+  const R = round(), [w, h] = size(), name = traderAt($("map").getContext("2d"), w, h, cam, R && BY_ID.get(R.id), x, y);
+  clearTimeout(tappedTimer);
+  tapped = name ? { name, at: [x, y] } : null;
+  if (tapped) tappedTimer = setTimeout(() => { tapped = null; redraw(); }, 3500);
   redraw();
 }
 function wireMap() {
@@ -122,20 +86,21 @@ function wireMap() {
     const g = touch.move(e.pointerId, ...at(e));
     if (!g) return;
     const [w, h] = size();
-    if (g.zoom) zoomBy(g.zoom, g.about);
-    const win = viewWindow(view, w, h), [dx, dy] = g.pan;
-    view = clampView({ lon: view.lon - dx / w * (win.lon1 - win.lon0), my: view.my + dy / h * (merc(win.lat1) - merc(win.lat0)), span: view.span }, w, h);
+    if (g.zoom) cam = zoomed(cam, g.zoom, g.about, w, h);
+    cam = panned(cam, ...g.pan, w, h);
+    if (tapped) tapped = null;
     redraw();
   });
-  const up = e => touch.up(e.pointerId, e.type !== "pointerup");
+  const up = e => { const t = touch.up(e.pointerId, e.type !== "pointerup")?.tap; if (t) tap(...t); };
   canvas.addEventListener("pointerup", up);
   canvas.addEventListener("pointercancel", up);
   canvas.addEventListener("wheel", e => { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.2 : 1 / 1.2, at(e)); }, { passive: false });
   $("zoomIn").addEventListener("click", () => zoomBy(1.6));
   $("zoomOut").addEventListener("click", () => zoomBy(1 / 1.6));
-  $("frameBtn").addEventListener("click", () => { whole(); redraw(); });
-  let first = true;
-  new ResizeObserver(() => { if (first) { whole(); first = false; } else view = clampView(view, ...size()); redraw(); }).observe($("mapBox"));
+  $("frameBtn").addEventListener("click", () => { frame(); redraw(); });
+  let sized = false;
+  new ResizeObserver(() => { if (sized) cam = clampCam(cam, ...size()); else { frame(); sized = true; } redraw(); }).observe($("mapBox"));
+  onPause(finishArrows, () => {});
 }
 
 // ---------- the run ----------
@@ -149,7 +114,7 @@ function newRun(daily) {
   const level = ramp("lading", STEPS, { start: "medium" }), seed = daily ? today() * 7919 + 5309 : Math.floor(Math.random() * 2 ** 31);
   S = { ...dealRun(seed, { level, daily, prefer: daily ? [] : dueGoods(), avoid: daily ? [] : [...pile.recent("lading")] }), day: daily ? today() : null };
   if (!daily) pile.dealt("lading", S.rounds.map(R => R.id));
-  whole();
+  frame();
   save(); render();
 }
 function answer(id) {
@@ -184,7 +149,7 @@ async function openToday() {
 function next() {
   nextIn(S); save();
   if (S.over) finish();
-  else whole();
+  else frame();
   render();
 }
 
@@ -198,7 +163,8 @@ function render() {
   $("facts").replaceChildren(...factsOf(g, R.level).map(f => el("span", "", f)));
   const rows = list => list.map(([name, share]) => {
     const li = el("li");
-    li.append(el("span", "", `${place(name)?.flag ? `${place(name).flag} ` : ""}${name}`), el("span", "", `${share < 1 ? share.toFixed(1) : Math.round(share)}%`));
+    const flag = placeOf(name)?.flag;
+    li.append(el("span", "", `${flag ? `${flag} ` : ""}${name}`), el("span", "", `${share < 1 ? share.toFixed(1) : Math.round(share)}%`));
     return li;
   });
   $("exList").replaceChildren(...rows(g.ex));
@@ -216,6 +182,7 @@ function render() {
     if (R.level === "hard") $("facts").append(el("span", "", `${money(g.v)} a year`));     // the total Hard kept back
     $("nextBtn").textContent = S.index + 1 < S.rounds.length ? "Next good" : "Finish";
   }
+  growArrows(`${S.day ?? ""}:${S.index}:${R.id}`);
   redraw();
   if (!done && S.index === 0) walkFirst();
 }
@@ -231,7 +198,7 @@ function finish() {
 function walkFirst() {
   walk("lading", "first", [
     { say: "A year of one good's world trade. This is what it was worth and what a tonne of it cost.", at: () => $("facts") },
-    { say: "On the map, its exporters are warm and its importers blue, deeper for a bigger share. The arrows are the three biggest shipments.", at: () => $("mapBox") },
+    { say: "On the map, its exporters are warm and its importers blue, deeper for a bigger share; the arrows are the three biggest shipments, capital to capital. Tap a country to name it.", at: () => $("mapBox") },
     { say: "The top five each way, with their share of the world's trade.", at: () => document.querySelector(".ld-lists") },
     { say: "Which good is it? Pick one.", at: () => $("options"), until: () => !!round()?.pick, done: "Eight goods a run: the price a tonne is often the best clue." },
   ], { on: () => !!S && S.index === 0 });
@@ -264,4 +231,4 @@ else if (!S || S.over) newRun(dailyDue("lading"));
 else render();
 
 // for tests and debugging
-window.__lading = { get state() { return S; }, answer, next, newRun };
+window.__lading = { get state() { return S; }, get cam() { return cam; }, answer, next, newRun };

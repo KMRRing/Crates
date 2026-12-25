@@ -4,10 +4,10 @@
 // level, the same for a seed and today's the same for everyone; scoring and the words for money, prices and tonnes.
 // Run: node tests/lading.mjs
 const { GOODS } = await import("../kb/trade.js");
-const { COUNTRIES } = await import("../chart-countries.js");
 const { PER_RUN, FULL, STEPS, DAILY_STEPS, BY_ID, dealRun, optionsFor, guessIn, nextIn, decided, rng, money, perTonne, tonnes, factsOf, pileQuestion } = await import("../lading-engine.js");
 const { same } = await import("./rtdb.js");
-const fs = await import("node:fs");
+const { CAPITALS } = await import("../lading-places.js");
+const { project, WORLD, placeOf, framing, arrowCurves, screen, rolesOf, rampOf } = await import("../lading-map.js");
 let bad = 0;
 const check = (ok, what) => { if (!ok) { bad++; console.log(`FAIL ${what}`); } };
 
@@ -28,13 +28,28 @@ for (const g of GOODS) {
   check(g.flows.length >= 1 && g.flows.every(([a, , v]) => v <= g.v * ((g.ex.find(x => x[0] === a)?.[1] ?? 100) + 0.06) / 100 + 1), `${g.id}: no flow bigger than its exporter's whole share`);
   check(["d", "fam"].every(k => g[k] != null) && [1, 2, 3].includes(g.d), `${g.id}: a family and how famous`);
 }
-const map = new Set(COUNTRIES.map(c => c.name)), page = fs.readFileSync(new URL("../lading.js", import.meta.url), "utf8");
-const hubs = new Set([...page.matchAll(/(?:"([^"]+)"|(\w+)): \[-?[\d.]+, -?[\d.]+, "/g)].map(m => m[1] || m[2]));
-const lost = [...new Set(GOODS.flatMap(g => [...g.ex, ...g.im].map(([c]) => c).concat(g.flows.slice(0, 3).flatMap(([a, b]) => [a, b]))))].filter(c => !map.has(c) && !hubs.has(c));
-check(!lost.length, `every trader shown is on the map or placed by hand (${lost.join(", ")})`);
+const traders = [...new Set(GOODS.flatMap(g => [...g.ex, ...g.im].map(([c]) => c).concat(g.flows.slice(0, 3).flatMap(([a, b]) => [a, b]))))];
+const lost = traders.filter(c => !CAPITALS[c]);
+check(!lost.length, `every trader shown has a capital for its pin and arrows (${lost.join(", ")})`);
+check(traders.every(c => placeOf(c)?.flag), "every trader shown has a flag for its pin");
+check(Object.values(CAPITALS).every(([, lon, lat]) => Math.abs(lon) <= 180 && Math.abs(lat) <= 90), "every capital is on the globe");
 const fams = new Map();
 for (const g of GOODS) fams.set(g.fam, (fams.get(g.fam) || 0) + 1);
 check([...fams.values()].every(n => n >= 4), "every family has four goods at least, so Hard's options are all kin");
+
+// ---------- the map ----------
+{
+  const [x0] = project(-180, 0), [x1] = project(180, 0), [, top] = project(0, 90), [, foot] = project(0, -90);
+  check(Math.abs(x1 - 2.7064) < 1e-3 && Math.abs(x0 + x1) < 1e-9 && Math.abs(top + 1.3173) < 1e-3 && Math.abs(foot - 1.3173) < 1e-3, "Equal Earth: the world ±2.7064 by ±1.3173, north up");
+  check(Math.abs(WORLD.w - 2 * x1) < 1e-9, "the world's width is the projection's");
+  const view = screen({ cx: 0, cy: 0, z: 1 }, 600, 300);
+  check(arrowCurves(placeOf("United States"), placeOf("China"), view).length === 2 && arrowCurves(placeOf("Brazil"), placeOf("China"), view).length === 1,
+    "an arrow takes the short way, across the date line where that's shorter (the United States to China over the Pacific)");
+  check(framing(BY_ID.get("apples"), 600, 300).z === 1 && framing(BY_ID.get("durians"), 600, 300).z >= 1.8, "a good traded worldwide opens on the world; durians on South-East Asia");
+  const r = rolesOf(BY_ID.get("chips"));
+  check(r.get("China").shares.ex && r.get("China").shares.im && ["ex", "im"].includes(r.get("China").side), "a country in both lists keeps both shares");
+  check(rampOf("ex", 1) !== rampOf("ex", 0.1) && rampOf("im", 1) !== rampOf("ex", 1), "two ramps, deeper for a bigger share");
+}
 
 // ---------- dealing ----------
 for (const level of STEPS) for (let s = 1; s <= 40; s++) {
