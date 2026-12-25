@@ -246,7 +246,7 @@ export function bestOf(app) {
 // streak (Crates, Cartel), today's time (Slate, Delta) or count (Deck's cards, Parley's lessons), the guesses today's
 // code took (Bulls, kept as a count), stars collected (the level games), or a best; and a game with a daily (Punt, Quote, Origin, Order, Chart) shows today's instead when either
 // of you has played it.
-export const MARKS = { crates: "streak", cartel: "streak", tribute: "streak", glyph: "time", delta: "time", survey: "time", punt: "daily", quote: "daily", origin: "daily",
+export const MARKS = { crates: "streak", cartel: "streak", tribute: "streak", glyph: "time", delta: "time", survey: "time", punt: "daily", quote: "daily", origin: "daily", apex: "daily",
   order: "daily", chart: "daily", columbiad: "daily", stow: "stars", loose: "stars", deck: "count", 
   river: "best", gambit: "best", yacht: "daily", boast: "streak", bigtwo: "streak", hearts: "streak", carrack: "streak", meld: "streak", rack: "streak", pegs: "streak", landlord: "streak", gammon: "streak", flank: "streak", attaque: "streak", carrom: "streak", crown: "streak", go: "streak", tarot: "streak", jass: "streak", belote: "streak", schafkopf: "streak", quest: "streak", bones: "streak", solitaire: "wins",
   contract: "streak", sudoku: "time", mines: "time", nonogram: "time", slitherlink: "time", bridges: "time", nurikabe: "time", lanterns: "time", moor: "time", asterism: "time", bulls: "guesses", assay: "daily", yield: "daily", ladder: "time", lode: "time", crossword: "time", calcudoku: "time", kakuro: "time", manifest: "daily", shunt: "daily", ingot: "daily", speedmaths: "daily", pipes: "daily" };

@@ -15,6 +15,7 @@ export const ROUNDS = {
   census: "a set, named in full or out of time",
   dispatch: "a day of meetings, its notes handed in",
   origin: "a run of five countries, its last one decided",
+  apex: "a run of five boxes, its last one answered",
   order: "a run, its last card placed or its lives gone",
   chart: "a set, its last pin in",
   spyglass: "a run of five pictures, its last one named or passed",
