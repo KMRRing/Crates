@@ -1,0 +1,66 @@
+/* Lading: what a year of the good is worth and a tonne costs, the map of who ships it where, the top traders, four goods to pick from */
+.lading .ld-strip { display: flex; justify-content: space-between; align-items: baseline; margin: .2rem 0 .55rem; color: var(--ink-soft); }
+.ld-score b { color: var(--ink); font-size: 1.25rem; }
+.ld-card { background: var(--sheet); border: 1px solid var(--tile-edge); border-radius: 10px; padding: .8rem .9rem; gap: .5rem; min-height: 0; }
+.ld-ask { margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 .6rem; flex: none; }
+.ld-ask b { font-size: 1.05rem; }
+.ld-src { color: var(--ink-soft); font-size: .75rem; letter-spacing: .04em; }
+.ld-facts { margin: 0; flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ld-facts span + span::before { content: " · "; color: var(--ink-soft); font-weight: 400; }
+
+/* the map: Chart's colours (as Origin's), the same in all three themes; exporters warm, importers blue */
+:root { --ch-in: #2C5B8A; --ch-sea: #C9D7DC; --ch-land: #F3ECDC; --ch-border: #BFA97A; --ch-coast: #9E9070; --ch-grid: rgba(0,0,0,.08); --ch-good: #2F7D5B; --ch-bad: #A8382B; --ch-space: #15212C;
+  --ld-ex: #C2522D; --ld-im: #2C5B8A; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-mode="day"]) { --ch-in: #79A9D6; --ch-good: #7FC2A8; --ch-bad: #E8806F; --ch-sea: #060E15; --ch-land: #4A5A50; --ch-border: #9C8A5C; --ch-coast: #A9BBAD; --ch-grid: rgba(255,255,255,.08); --ch-space: #02060A;
+    --ld-ex: #E8806F; --ld-im: #79A9D6; }
+}
+html[data-mode="night"] { --ch-in: #79A9D6; --ch-good: #7FC2A8; --ch-bad: #E8806F; --ch-sea: #060E15; --ch-land: #4A5A50; --ch-border: #9C8A5C; --ch-coast: #A9BBAD; --ch-grid: rgba(255,255,255,.08); --ch-space: #02060A;
+  --ld-ex: #E8806F; --ld-im: #79A9D6; }
+
+.ld-mapwrap { position: relative; min-height: 6.5rem; display: flex; max-height: calc((100vw - 4rem) / 1.55); }   /* no taller than the world is, held upright */
+.ld-map { position: relative; flex: 1; min-height: 0; overflow: hidden; border: 1px solid var(--tile-edge); border-radius: 8px; background: var(--ch-sea); }
+.ld-map canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.ld-map canvas:active { cursor: grabbing; }
+.ld-zoom { position: absolute; top: .4rem; right: .4rem; display: flex; gap: .25rem; z-index: 2; }
+.ld-zoom button { width: 2rem; height: 2rem; border-radius: 4px; border: 1px solid var(--tile-edge); background: var(--sheet); color: var(--ink); font: inherit; font-size: 1.1rem; font-weight: 800; cursor: pointer; padding: 0; }
+.ld-zoom button:disabled { opacity: .4; cursor: default; }
+
+.ld-lists { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; flex: none; }
+.ld-lists h3 { margin: 0 0 .15rem; font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft); display: flex; align-items: center; gap: .35rem; }
+.ld-lists h3::before { content: ""; width: .7rem; height: .7rem; border-radius: 2px; }
+.ld-ex::before { background: var(--ld-ex); }
+.ld-im::before { background: var(--ld-im); }
+.ld-lists ol { list-style: none; margin: 0; padding: 0; display: grid; gap: .05rem; font-size: .86rem; }
+.ld-lists li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .4rem; }
+.ld-lists li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ld-lists li span:last-child { font-variant-numeric: tabular-nums; font-weight: 700; }
+
+.ld-options { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; flex: none; margin-top: auto; }   /* at the foot, by the thumb */
+.ld-options button { min-height: 2.5rem; padding: .35rem .5rem; border: 1.5px solid var(--tile-edge); border-radius: 6px; background: var(--tile); color: var(--ink);
+  font: inherit; font-size: .92rem; font-weight: 700; line-height: 1.15; cursor: pointer; }
+.ld-options button:disabled { cursor: default; }
+.ld-options button.right { background: color-mix(in srgb, var(--ch-good) 22%, var(--tile)); border-color: var(--ch-good); }
+.ld-options button.wrong { background: color-mix(in srgb, var(--ch-bad) 18%, var(--tile)); border-color: var(--ch-bad); }
+.ld-options button.faded { opacity: .55; }
+.ld-result { flex: none; display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.ld-verdict { margin: 0; font-size: 1.05rem; font-weight: 800; }
+.ld-verdict.good { color: var(--ch-good); }
+.ld-go { min-height: 2.75rem; padding: 0 1.1rem; border: 0; border-radius: 6px; background: var(--plate); color: var(--plate-ink); font: inherit; font-weight: 800; cursor: pointer; flex: none; }
+.ld-sum { font-size: 1.1rem; }
+.ld-toast { position: fixed; left: 50%; bottom: calc(1.2rem + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--sheet); padding: .5rem .9rem; border-radius: 6px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 10; }
+.ld-toast.on { opacity: 1; }
+.ld-mark { display: inline-block; }
+.ld-mark svg { width: 100%; height: 100%; display: block; }
+
+/* eight traders each way where there's room, five on most phones, four on a short one */
+@media (max-height: 820px) { .ld-lists li:nth-child(n + 6) { display: none; } }
+@media (max-height: 640px) { .ld-lists li:nth-child(n + 5) { display: none; } }
+
+/* held sideways: the map takes the card's left side, all its height; the facts, the traders and the options stand at the right */
+@media (orientation: landscape) and (min-width: 700px) {
+  .ld-card { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; grid-template-rows: auto auto auto auto auto minmax(0, 1fr); column-gap: 1.6rem; padding: 1rem; }
+  .ld-card > * { grid-column: 2; }
+  .ld-card .ld-mapwrap { grid-column: 1; grid-row: 1 / -1; max-height: none; }
+  .ld-options { margin-top: 0; }
+}
