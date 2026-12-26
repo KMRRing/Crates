@@ -12,7 +12,7 @@ import { createCourse, progressOf } from "./course.js";
 import { bindSwitcher, APPS } from "./apps.js";
 import "./pwa.js";
 import { dropdown } from "./dropdown.js";
-import { part, action, line, mirror, onPause, isPaused, todayPart, volume } from "./menu.js";
+import { part, action, line, mirror, toggle, onPause, isPaused, todayPart, volume } from "./menu.js";
 import { statsOf as statsIn, addStats as addIn, totalWins, life } from "./solitaire-record.js";
 import { today, IN_FRAME } from "./suite.js";
 import { roundOver } from "./random.js";
@@ -392,7 +392,7 @@ onPause(() => clockPause(), () => clockRun());
 
 // ---------- drawing ----------
 const board = createBoard($("table"), {
-  fourColour: prefs.four, readonly: IN_FRAME,
+  fourColour: prefs.four, stockRight: !!prefs.stockRight, readonly: IN_FRAME,
   onTap: tapped, onMove: play, onReject: text => say(text, "bad"),
 });
 
@@ -456,6 +456,7 @@ function openMenu() {
   todayPart(body, { done: won != null, result: won != null ? fmt(won) : "", play: () => newDeal("daily"), playing: S?.mode === "daily" && S.key === today() && S.id === prefs.variant });   // newDeal asks before it gives a game up
   if (!IN_FRAME) {
     settings.append(volume(v => { if (v) sound.flick(); }));
+    settings.append(toggle("Stock on the right", !!prefs.stockRight, on => { prefs.stockRight = on; savePrefs(); board.setStockRight(on); stage.board?.setStockRight(on); }));
   }
   const st = statsOf(prefs.variant), t = read(TIMES, {})[prefs.variant];
   about.append(line(st.played ? `${E.titleOf(prefs.variant)}: ${st.wins} won of ${st.played} played${t?.best != null ? `, best ${fmt(t.best)}` : ""}.` : `${E.titleOf(prefs.variant)}: nothing played yet.`));
@@ -464,7 +465,7 @@ function openMenu() {
 }
 
 // ---------- the course ----------
-const stage = boardStage();
+const stage = boardStage({ stockRight: () => !!prefs.stockRight });
 const course = createCourse({ id: "solitaire", course: COURSE, cls: "so", inFrame: IN_FRAME, onRules: showRules, stage });
 
 // ---------- wiring ----------

@@ -21,8 +21,12 @@ const AT = /translate\(([-\d.]+)px, ([-\d.]+)px\)/;
 
 /**
  * A table in `root` (an empty element with room). opts: { onTap({ place, n, uid, kind }), onMove({ f, t, n }),
- * onReject(text), readonly, fourColour }.
- * → { render(game, { hint, lit, bad, instant, deal }), resize(), setFourColour(on), setView(view), slotRect(place), cardAt(uid), destroy() }.
+ * onReject(text), readonly, fourColour, stockRight }.
+ * → { render(game, { hint, lit, bad, instant, deal }), resize(), setFourColour(on), setStockRight(on), setView(view), slotRect(place), cardAt(uid), destroy() }.
+ *
+ * `stockRight` mirrors Klondike's top row: the stock top right with the waste beside it, fanning left, and the foundations
+ * top left, so a right hand turning cards doesn't cover the table (Korbi's dad, 26 Dec 2026: "als Rechtshänder hovere ich
+ * dann ständig über dem ganzen Bild, wenn ich neue Karten aufdecke"). Spider's stock is already top right; FreeCell has none.
  *
  * `setView(view)` (solitaire-3d.js) draws the table in 3D instead: the DOM cards stay as they are, the one source of where
  * everything is and of the rules of touch, but invisible; the view is handed each layout, says which card is under a finger
@@ -40,6 +44,7 @@ export function createBoard(root, opts = {}) {
   let orbit = null, two = null, ignoring = false;   // a one-finger or right-button camera drag; two fingers on the camera; the rest of a camera gesture
   const seen = new Map();                          // uid → the transform last set, so a still card costs nothing
   const readonly = !!opts.readonly;
+  let stockRight = !!opts.stockRight;
   root.classList.add("so-board");
   root.classList.toggle("four", !!opts.fourColour);
 
@@ -103,9 +108,10 @@ export function createBoard(root, opts = {}) {
     const k = kindOf(p), i = indexOf(p);
     if (k === TAB) return { x: colX(i), y: yTab };
     if (V.game === "klondike") {
-      if (k === STK) return { x: colX(0), y: y0 };
-      if (k === WST) return { x: colX(1), y: y0 };
-      return { x: colX(3 + FSLOT.indexOf(i)), y: y0 };
+      const last = V.cols - 1;
+      if (k === STK) return { x: colX(stockRight ? last : 0), y: y0 };
+      if (k === WST) return { x: colX(stockRight ? last - 1 : 1), y: y0 };
+      return { x: colX((stockRight ? 0 : 3) + FSLOT.indexOf(i)), y: y0 };
     }
     if (V.game === "freecell") return k === CEL ? { x: colX(i), y: y0 } : { x: colX(4 + FSLOT.indexOf(i)), y: y0 };
     return k === STK ? { x: colX(V.cols - 1), y: y0 } : { x: colX(i), y: y0 };
@@ -138,7 +144,10 @@ export function createBoard(root, opts = {}) {
       stock(slotXY(place(STK)));
       const wp = slotXY(place(WST)), w = g.waste, shown = V.draw === 3 ? Math.min(3, w.length) : 1;
       w.forEach((uid, j) => {
-        const fromTop = w.length - 1 - j, x = fromTop < shown ? wp.x + (shown - 1 - fromTop) * Math.round(cw * 0.5) * (V.draw === 3 ? 1 : 0) : wp.x;   // the third card's room is the column beside the waste, which is empty
+        // the third card's room is the column beside the waste, which is empty: right of it, or, with the stock on the right,
+        // left of it, the top card still next to the stock and still on top, so the cards under it show their corners
+        const half = V.draw === 3 ? Math.round(cw * 0.5) : 0, fromTop = w.length - 1 - j;
+        const x = stockRight ? wp.x - Math.min(fromTop, shown - 1) * half : fromTop < shown ? wp.x + (shown - 1 - fromTop) * half : wp.x;
         at(uid, x, wp.y, 1 + j, true, j);
         if (fromTop === 0) where.set(uid, { place: place(WST), idx: j });
       });
@@ -431,6 +440,8 @@ export function createBoard(root, opts = {}) {
     render,
     resize() { if (G) { seen.clear(); render(G, { ...extra, instant: true }); } },
     setFourColour(on) { root.classList.toggle("four", !!on); view?.setFourColour(on); },
+    /** Klondike's stock top right and its foundations top left, or back; the cards glide to their places. */
+    setStockRight(on) { if (stockRight === !!on) return; stockRight = !!on; if (G) render(G, { ...extra, instant: false, deal: false }); },
     /** Draws the table with this 3D view (solitaire-3d.js), or, given null, as the flat table again. */
     setView(v) {
       if (v === view) return;

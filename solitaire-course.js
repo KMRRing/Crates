@@ -62,7 +62,8 @@ export function matches(spec, m) {
 }
 
 // ---------- the stage ----------
-export function boardStage() {
+/** The course's table; opts.stockRight(): whether Klondike's top row is mirrored, as the page's setting has it. */
+export function boardStage(opts = {}) {
   let box = null, api = null, board = null, step = null, st = null;
   const game = () => (st.game ||= positionOf(step.table));
   const expected = () => (step.answer ? E.moves(game()).find(m => matches(specOf(step.answer), m)) || null : null);
@@ -86,7 +87,7 @@ export function boardStage() {
       box = b;
       api = a;
       box.innerHTML = `<div class="so-learn"><div class="so-table"></div></div>`;
-      board = createBoard(box.querySelector(".so-table"), { rows: 3, onTap, onMove: tried, onReject: why => { if (step?.answer && !st.done) api.answer({ ok: false, why }); } });
+      board = createBoard(box.querySelector(".so-table"), { rows: 3, stockRight: opts.stockRight?.(), onTap, onMove: tried, onReject: why => { if (step?.answer && !st.done) api.answer({ ok: false, why }); } });
     },
     get board() { return board; },
     task: s => !!s.answer,
@@ -95,6 +96,7 @@ export function boardStage() {
       const fresh = step !== s || st !== t;
       step = s;
       st = t;
+      board.setStockRight(opts.stockRight?.());
       board.render(game(), { hint: t.show && !t.done ? expected() : null, instant: fresh });
     },
   };
@@ -111,7 +113,7 @@ export const COURSE = {
         {
           id: "k-table", title: "The table", zh: "",
           steps: [
-            { table: { cols: KLONDIKE_DEAL, stock: 24 }, say: "Klondike is the solitaire most people mean. Seven columns are dealt, one card in the first, two in the second, up to seven in the last; only the top card of each is face up. The 24 left over are the stock, top left. The four places top right are the foundations: you win when all four are built up from ace to king, a suit each." },
+            { table: { cols: KLONDIKE_DEAL, stock: 24 }, say: "Klondike is the solitaire most people mean. Seven columns are dealt, one card in the first, two in the second, up to seven in the last; only the top card of each is face up. The 24 left over are the stock, face down at one end of the top row, with the waste beside it. The four places at the other end are the foundations: you win when all four are built up from ace to king, a suit each." },
             { quiz: ["Seven", "Six", "Four"], answer: 0, say: "How many cards does the seventh column start with?", why: "One in the first column, two in the second, up to seven in the seventh: 28 cards, and 24 in the stock." },
           ],
         },
@@ -136,7 +138,7 @@ export const COURSE = {
         {
           id: "k-up", title: "The foundations", zh: "",
           steps: [
-            { table: { cols: ["_8s As", "_Qd 4h", "Jc"] }, answer: "c0>f", say: "Aces start the foundations. Send the ace up: tap it, or drag it to the top right.", then: "The foundation is the spade's now: it takes the 2 of spades next, and so on to the king." },
+            { table: { cols: ["_8s As", "_Qd 4h", "Jc"] }, answer: "c0>f", say: "Aces start the foundations. Send the ace up: tap it, or drag it to the foundations.", then: "The foundation is the spade's now: it takes the 2 of spades next, and so on to the king." },
             { table: { cols: ["_8s 2s", "_Qd 4h", "Jc"], found: "As" }, answer: "c0>f", say: "Each foundation takes its suit in order. The 2 of spades goes on the ace.", then: "Up it goes, and the 8 under it is turned up." },
             { quiz: ["Yes: in Klondike it may come back down", "No: a foundation card stays"], answer: 0, say: "A card is on a foundation and you'd rather it stood on a column. May you move it back?", why: "In Klondike you may, and sometimes it is how you free a column. FreeCell and Spider don't allow it." },
             { say: "Win with all 52 cards on the foundations. Not every deal can be won, in Klondike least of all, but the deals here have all been searched by a solver, so each one can be." },
