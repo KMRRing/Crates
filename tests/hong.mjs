@@ -157,6 +157,9 @@ for (const flowers of [true, false]) {
   const st = E.deal({ seed: 42, dealer: 2, opts: { scoring: "nofan", flowers: true, minFan: 3 } });
   const all = st.seats.flatMap(x => [...x.hand, ...x.flowers]).concat(st.wall.slice(st.head, st.tail));
   check(!st.opts.flowers && st.opts.minFan === 0 && all.length === 136 && !all.some(E.isFlower), "a no-fan deal has no flowers and no minimum, whatever the fan game's settings");
+  check(same(st.scores, [30, 30, 30, 30]) && same(E.deal({ seed: 42, dealer: 2 }).scores, [0, 0, 0, 0]) && same(E.deal({ seed: 1, dealer: 0, scores: [40, 20, 31, 29], opts: st.opts }).scores, [40, 20, 31, 29]),
+    "no fan: a game starts on 30 points each, and the next hand carries on from the last");
+  check(E.scoreSaid(st.opts, 34) === "34" && E.scoreSaid(st.opts, -2) === "−2" && E.scoreSaid({}, 34) === "+34", "no fan's scores are points in hand, fan's up or down");
   // a chicken hand off a discard: a win, paid as no fan pays it
   const ch = table({ hand: "234m 678m 345p 5s", melds: [{ t: "pung", k: T("7s")[0], open: true, from: 0 }], seat: 1, opts: { scoring: "nofan" } });
   ch.seats[3].hand = T("5s 1m 1m 2m 3m 4m 5m 6m 7m 8m 9m E E S");
@@ -170,18 +173,18 @@ for (const flowers of [true, false]) {
   const kc = table({ hand: "1m 1m 1m 1m 234p 567p 89s E E", seat: 1, opts: { scoring: "nofan" } });
   kc.turn = 1; kc.phase = "act"; kc.drawn = T("E")[0];
   E.act(kc, 1, { t: "kong", k: T("1m")[0], how: "concealed" });
-  check(same(kc.scores, [-1, 3, -1, -1]) && kc.paid.length === 1 && kc.paid[0].e === "kong-paid", "no fan: a concealed kong takes 1 from each of the others, there and then");
+  check(same(kc.scores, [29, 33, 29, 29]) && kc.paid.length === 1 && kc.paid[0].e === "kong-paid", "no fan: a concealed kong takes 1 from each of the others, there and then");
   const ke = table({ hand: "5p 5p 5p 1m 2m 3m 7s 8s 9s E E S N", seat: 2, opts: { scoring: "nofan" } });
   ke.seats[1].hand = T("5p 1s 2s 3s 4s 6s 7s 8s 9s W W N N S");
   ke.turn = 1; ke.phase = "act"; ke.drawn = null;
   E.act(ke, 1, { t: "discard", k: T("5p")[0] });
   for (const o of [3, 0]) if (E.legal(ke, o).length > 1) E.act(ke, o, { t: "pass" });
   E.act(ke, 2, { t: "kong", k: T("5p")[0], how: "exposed" });
-  check(same(ke.scores, [-1, -1, 3, -1]), "…a kong claimed off a discard, the same");
+  check(same(ke.scores, [29, 29, 33, 29]), "…a kong claimed off a discard, the same");
   const ka = table({ hand: "5p 1s 2s 3s 7s 8s 9s E E S S", seat: 2, melds: [{ t: "pung", k: T("5p")[0], open: true, from: 0 }], opts: { scoring: "nofan" } });
   ka.turn = 2; ka.phase = "act"; ka.drawn = T("5p")[0];
   E.act(ka, 2, { t: "kong", k: T("5p")[0], how: "added" });
-  check(ka.phase === "act" && same(ka.scores, [-1, -1, 3, -1]), "…an added kong, once no one robs it");
+  check(ka.phase === "act" && same(ka.scores, [29, 29, 33, 29]), "…an added kong, once no one robs it");
   const kr = table({ hand: "123m 456m 789m 34p 5s 5s", seat: 1, opts: { scoring: "nofan" } });
   kr.seats[2] = { hand: T("5p 1s 2s 3s 7s 8s 9s E E S S"), melds: [{ t: "pung", k: T("5p")[0], open: true, from: 0 }], flowers: [], river: [], passBlock: false };
   kr.turn = 2; kr.phase = "act"; kr.drawn = T("5p")[0];
@@ -197,7 +200,7 @@ for (const flowers of [true, false]) {
     if (fo.phase !== "act") { E.act(fo, seat, { t: "pass" }); i--; continue; }
     E.act(fo, seat, { t: "discard", k: T("E")[0] });
   }
-  check(fo.paid.some(e => e.e === "follow") && same(fo.scores, [-3, 1, 1, 1]), `no fan: four East winds to begin, the dealer's and the others' in turn: the dealer pays each 1 (${fo.scores.join(" ")})`);
+  check(fo.paid.some(e => e.e === "follow") && same(fo.scores, [27, 31, 31, 31]), `no fan: four East winds to begin, the dealer's and the others' in turn: the dealer pays each 1 (${fo.scores.join(" ")})`);
   const fb = E.deal({ seed: 7, dealer: 0, opts: { scoring: "nofan" } });
   for (let seat = 0; seat < 4; seat++) { const h = fb.seats[seat].hand; for (let i = 0; i < h.length; i++) if (h[i] === T("E")[0] || h[i] === T("S")[0]) h[i] = T("9p")[0]; h[0] = seat === 2 ? T("S")[0] : T("E")[0]; h.sort((a, b) => a - b); }
   for (let i = 0; i < 4 && fb.phase !== "over"; i++) {
@@ -230,7 +233,7 @@ for (let i = 0; i < 400; i++) {
   const st = randomPlay(1000 + i, { flowers: i % 2 === 0, minFan: [0, 1, 3][i % 3], scoring: i % 5 === 4 ? "nofan" : "fan" });
   if (st.phase === "over") over++;
   if (st.result?.kind === "win") wins++;
-  if (st.result && st.result.pay.reduce((a, b) => a + b, 0) === 0 && st.scores.reduce((a, b) => a + b, 0) === 0) balanced++;
+  if (st.result && st.result.pay.reduce((a, b) => a + b, 0) === 0 && st.scores.reduce((a, b) => a + b, 0) === (E.noFan(st.opts) ? 4 * E.START : 0)) balanced++;
   const total = st.seats.reduce((n, s) => n + s.hand.length + s.flowers.length + s.river.filter(x => x.by === undefined).length + s.melds.reduce((m, x) => m + (x.t === "kong" ? 4 : 3), 0), 0) + E.wallLeft(st);
   const claimed = st.seats.reduce((n, s) => n + s.melds.filter(m => m.open && m.from >= 0).length, 0);
   if (total - (st.result?.kind === "win" && st.result.how !== "self" && st.result.how !== "flowers" ? 1 : 0) === (st.opts.flowers ? 144 : 136)) tilesOk++;
@@ -364,7 +367,7 @@ check(B.shanten(E.counts(T("123m 456m 789m 234p 5s")), 0) === 0 && B.shanten(E.c
     for (let g = 0; g < 3000 && st.phase !== "over"; g++) { const seat = E.waitingOn(st)[0]; E.act(st, seat, B.decide(st, seat, { skill: seat % 2 ? "medium" : "hard", seed: seat + i }).action); }
     if (st.phase === "over") ended++;
     if (st.result?.kind === "win") won++;
-    if (st.result && st.result.pay.reduce((a, b) => a + b, 0) === 0 && st.scores.reduce((a, b) => a + b, 0) === 0) paid++;
+    if (st.result && st.result.pay.reduce((a, b) => a + b, 0) === 0 && st.scores.reduce((a, b) => a + b, 0) === (E.noFan(st.opts) ? 4 * E.START : 0)) paid++;
   }
   check(ended === 24 && paid === 24 && won >= 10, `24 hands among computer players, hard and medium, fan and no fan, each legal move by move, ended and paid (${won} won)`);
 }

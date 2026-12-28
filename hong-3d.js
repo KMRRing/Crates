@@ -184,7 +184,6 @@ export function movesSince(G, from) {
 const still = calmQuery;
 const FLY_MS = 440, EASE = "cubic-bezier(.3, .7, .2, 1)", MOST_FLIGHTS = 6;
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
-const signed = n => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
 
 /**
  * The view, given what it reads of hong.js (c): the state and your seat (state(), me()), names (nameOf), the tiles of a
@@ -296,7 +295,7 @@ export function createTable3d(c) {
     const turn = G.phase === "act" ? G.turn : -1, thinking = c.busy();
     const plate = r => {
       const seat = (me + r) % 4, w = E.windOf(G, seat), s = G.seats[seat], is = thinking === seat;
-      return `<div class="hk3-plate r${r}${w === 0 ? " dealer" : ""}${seat === turn || is ? " on" : ""}${is ? " thinking" : ""}"><b class="hk3-wind">${E.WINDS[w]}</b><span class="hk3-nm">${esc(c.nameOf(seat))}</span><span class="hk3-sc">${signed(G.scores[seat])}</span><span class="hk3-ct" aria-label="${s.hand.length} tiles held">${is ? "…" : s.hand.length}</span></div>`;
+      return `<div class="hk3-plate r${r}${w === 0 ? " dealer" : ""}${seat === turn || is ? " on" : ""}${is ? " thinking" : ""}"><b class="hk3-wind">${E.WINDS[w]}</b><span class="hk3-nm">${esc(c.nameOf(seat))}</span><span class="hk3-sc">${E.scoreSaid(G.opts, G.scores[seat])}</span><span class="hk3-ct" aria-label="${s.hand.length} tiles held">${is ? "…" : s.hand.length}</span></div>`;
     };
     fill(hudEl, [3, 2, 1].map(plate).join(""));
     // in full screen the header's buttons lie over the board's top right: the plates keep left of them, and the plane under them

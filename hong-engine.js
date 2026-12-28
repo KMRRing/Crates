@@ -2,7 +2,7 @@
 // tiles with flowers or 136 without, three fan to win (or one, or none: a chicken hand), ten fan the cap, half-spicy
 // payouts, the discarder paying the whole of a win off his discard (全銃), a self-drawn win paid by all three, the head
 // bump (only the first claimant after the discarder wins), play to the last tile. Or no fan (opts.scoring "nofan", the
-// way of a table that doesn't count fan, 雞糊): any complete hand wins and every win pays alike, 2 from each by self-draw,
+// way of a table that doesn't count fan, 雞糊; "Simple" in the menu): each starts on 30 points, any complete hand wins and every win pays alike, 2 from each by self-draw,
 // else 2 from the discarder and 1 from each of the others; the dealer pays and receives double; a kong takes 1 from
 // each; when the first four discards are one tile (跟莊), the dealer pays each of the others 1; no flowers, no
 // liability. The referee: the wall, the deal, the turn and the claims, kongs and flowers, the fan of a winning hand,
@@ -63,6 +63,11 @@ export function rng(seed) {
 export const DEFAULTS = { flowers: true, minFan: 3, cap: 10, rounds: 1, scoring: "fan" };
 /** No fan: any complete hand wins, every win pays alike (see the top of this file). */
 export const noFan = opts => opts?.scoring === "nofan";
+/** What each player starts a game on: 30 points without fan (Korbi, 28 Dec 2026), which may go below nothing; else 0. */
+export const START = 30;
+const startOf = opts => (noFan(opts) ? START : 0);
+/** A score as the table shows it: points in hand without fan ("34"), else up or down on the game ("+34"). */
+export const scoreSaid = (opts, n) => `${n < 0 ? "−" : n > 0 && !noFan(opts) ? "+" : ""}${Math.abs(n)}`;
 /** The rules a table plays, filled in: no fan has no flowers and no minimum. */
 const rulesOf = o => { const opts = { ...DEFAULTS, ...(o || {}) }; if (noFan(opts)) { opts.flowers = false; opts.minFan = 0; } return opts; };
 /** No fan: what a win pays, seat by seat (2 from each by self-draw, else 2 from the discarder and 1 from each of the
@@ -272,7 +277,7 @@ export function deal(cfg) {
   for (let i = wall.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [wall[i], wall[j]] = [wall[j], wall[i]]; }
   const state = {
     v: 1, opts, seed: cfg.seed, dealer: cfg.dealer, round: cfg.round || 0, hand: cfg.hand || 0,
-    scores: (cfg.scores || [0, 0, 0, 0]).slice(), wall, head: 0, tail: wall.length,
+    scores: (cfg.scores || Array(4).fill(startOf(opts))).slice(), wall, head: 0, tail: wall.length,
     seats: [0, 1, 2, 3].map(() => ({ hand: [], melds: [], flowers: [], river: [], passBlock: false })),
     turn: cfg.dealer, phase: "act", drawn: null, last: null, claims: {}, liable: [-1, -1, -1, -1],
     flags: { afterKong: false, kongChain: 0, lastDraw: false, finalDiscard: false, heavenly: true, earthly: false, firstTurn: [true, true, true, true], calls: 0, follow: 0, followK: -1 },

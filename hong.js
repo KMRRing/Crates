@@ -25,7 +25,7 @@ import { COURSE } from "./hong-lessons.js";
 import { tileStage } from "./hong-course.js";
 
 const $ = id => document.getElementById(id);
-const RUN = "hong:run", OPTS = "hong:opts", STATS = "hong:stats", BEST = "hong:best", BEST_NOFAN = "hong:bestNoFan";
+const RUN = "hong:run", OPTS = "hong:opts", STATS = "hong:stats", BEST = "hong:best", BEST_SIMPLE = "hong:bestSimple";
 const COACH = ["off", "hints", "check", "on"];                  // the coach's ways: see coachOn
 const APP = 1;                                                   // this code's version of the together state
 const BOTS = ["Mei", "Wing", "Lok"];
@@ -43,7 +43,11 @@ let opts = { flowers: true, minFan: 3, rounds: 1, scoring: "fan", coach: "on", p
 // steady pace, numbered tiles, one row, no full screen: whatever an older save chose. A game in hand keeps its own rules
 // (G.opts, in the run). The computer's strength is the hidden ramp (below); the old saved choice is its first step.
 const OLD_BOTS = opts.bots;
-Object.assign(opts, { flowers: true, minFan: 3, rounds: 1, scoring: "fan", pace: "steady", rows: "one", full: false });
+// Korbi, 28 December 2026: "for mahjong add a simple mode back". One Rules row, Hong Kong or Simple (the engine's no fan), kept
+// as opts.simple: an old save's scoring isn't a choice made there.
+Object.assign(opts, { flowers: true, minFan: 3, rounds: 1, scoring: opts.simple ? "nofan" : "fan", pace: "steady", rows: "one", full: false });
+/** The rules a new game is dealt with, as the menu has them. */
+const newRules = () => ({ flowers: opts.flowers, minFan: opts.minFan, rounds: opts.rounds, scoring: opts.scoring });
 const VIEWS = [["flat", "Table"], ["3d", "Angled"], ["gl", "3D"]];       // the table drawn flat (hong.js), seen at an angle (hong-3d.js, CSS), or a real 3D scene (hong-gl.js)
 // opts.view is kept only when the player chose (else the suite's default, mode3d.js); "table" was the old default written into every save
 if (!VIEWS.some(([k]) => k === opts.view)) delete opts.view;
@@ -100,10 +104,11 @@ async function ask(state, seat, extra) {
 
 // ---------- the game: a hand, then the next, to the end of its rounds ----------
 function newGame() {
+  const rules = newRules();
   const seed = (Math.random() * 2 ** 32) >>> 0, firstDealer = Math.floor(Math.random() * 4);
   me = 0;
   S = { v: 1, seed, firstDealer, names: ["You", ...BOTS], humans: [0], results: [], started: Date.now() };
-  G = E.deal({ seed, dealer: firstDealer, round: 0, hand: 0, opts: { flowers: opts.flowers, minFan: opts.minFan, rounds: opts.rounds, scoring: opts.scoring } });
+  G = E.deal({ seed, dealer: firstDealer, round: 0, hand: 0, opts: rules });
   R = [];
   write(GAME_WORDS, []);
   closeDialogs();
@@ -275,7 +280,7 @@ const turnNow = () => (G.phase === "act" ? G.turn : -1);
  * them, its svg too.
  */
 function label(seat, width, ts, x = null, y = 0, centre = false) {
-  const name = nameOf(seat), score = signed(G.scores[seat]), CW = 19, nw = textW(name, "700 10.5px");
+  const name = nameOf(seat), score = E.scoreSaid(G.opts, G.scores[seat]), CW = 19, nw = textW(name, "700 10.5px");
   const ways = scoreW => [19 + nw + 5 + scoreW + 6 + CW, Math.max(19 + nw + 5 + scoreW, 19 + CW), Math.max(19 + nw + 6 + CW, 19 + scoreW), Math.max(19 + nw, 19 + scoreW, 19 + CW)];
   const kept = ways(textW("−888", "600 10.5px"));
   const way = Math.max(0, kept.findIndex((v, i) => v * ts <= width || i === kept.length - 1));
@@ -493,9 +498,9 @@ function drawMine() {
   const myTurn = G.phase === "act" && G.turn === me;
   // on a phone on its side the dial has room only for the wind and the wall: the round and the hand are said here
   const round = low() ? ` · ${E.WIND_NAMES[G.round]} round, hand ${G.hand + 1}` : "";
-  box.innerHTML = `<span class="hk-me${myTurn ? " on" : ""}"><b class="hk-wind${E.windOf(G, me) === 0 ? " dealer" : ""}">${windGlyph(me)}</b><span class="hk-me-name">${esc(nameOf(me))}</span><span class="hk-me-score">${signed(G.scores[me])}</span></span>`
+  box.innerHTML = `<span class="hk-me${myTurn ? " on" : ""}"><b class="hk-wind${E.windOf(G, me) === 0 ? " dealer" : ""}">${windGlyph(me)}</b><span class="hk-me-name">${esc(nameOf(me))}</span><span class="hk-me-score">${E.scoreSaid(G.opts, G.scores[me])}</span></span>`
     + `<span class="hk-me-flowers">${s.flowers.map(f => tileSvg(f, "hk-mini")).join("")}</span>`
-    + (rush ? rushStatus() : `<span class="hk-me-rule">${E.noFan(G.opts) ? "No fan: any hand wins" : `${G.opts.minFan} fan to win`}${round}${s.passBlock ? " · passed a win: none off a discard till you draw" : ""}</span>`);
+    + (rush ? rushStatus() : `<span class="hk-me-rule">${E.noFan(G.opts) ? "Simple: any hand wins" : `${G.opts.minFan} fan to win`}${round}${s.passBlock ? " · passed a win: none off a discard till you draw" : ""}</span>`);
 }
 /** Upright, your tiles in a row (one), two rows filled down the columns (two: 1 3 5 / 2 4 6), or three with each
  *  suit, the winds and the dragons a section of its own (suits); held sideways, always in a row (Menu). */
@@ -753,7 +758,7 @@ function record() {
     if (first) st.firsts++;
     if (!together.room) { strength(); first ? ramp.won(true) : ramp.lost(); }
     // no fan's wins pay a few points where fan's pay tens: its best is kept apart (the menu says it), the games screen's is fan's
-    const key = E.noFan(G.opts) ? BEST_NOFAN : BEST, best = read(key, null);
+    const key = E.noFan(G.opts) ? BEST_SIMPLE : BEST, best = read(key, null);
     if (best == null || mineScore > best) write(key, mineScore);
   }
   write(STATS, st);
@@ -776,7 +781,7 @@ function showResult() {
       const d = G.dealer, dealerIn = r.seat === d ? `${d === me ? "you deal" : `${esc(nameOf(d))} deals`}, so each pays double`
         : `${d === me ? "you deal, so pay" : `${esc(nameOf(d))} deals, so pays`} double`;
       const payer = r.how === "self" ? "each of the others pays 2" : `${r.from === me ? "you pay" : `${esc(nameOf(r.from))} pays`} 2, each of the others 1`;
-      html += `<p class="hk-pay-line">No fan: ${payer}; ${dealerIn}.</p>`;
+      html += `<p class="hk-pay-line">${payer[0].toUpperCase() + payer.slice(1)}; ${dealerIn}.</p>`;
     } else {
       html += `<table class="hk-fan"><tbody>${r.items.map(i => `<tr><td class="zh">${esc(i.zh)}</td><td>${esc(i.en)}</td><td class="n">${i.fan}</td></tr>`).join("")}`;
       html += `<tr class="total"><td></td><td>${r.limit ? "A limit hand" : r.raw > r.fan ? `${r.raw} fan, capped at ${r.fan}` : "Fan"}</td><td class="n">${r.fan}</td></tr></tbody></table>`;
@@ -791,7 +796,7 @@ function showResult() {
   const paid = G.paid || [];
   if (paid.length) html += `<p class="hk-pay-line">${paid.map(e => (e.e === "follow" ? `The first four discards were all ${esc(E.tileName(e.k))}: ${e.seat === me ? "you" : esc(nameOf(e.seat))}, dealing, paid each of the others 1.` : `${e.seat === me ? "Your" : `${esc(nameOf(e.seat))}'s`} kong of ${esc(E.tileName(e.k))}: 1 from each of the others.`)).join(" ")}</p>`;
   const hand = [0, 1, 2, 3].map(i => r.pay[i] + paid.reduce((a, e) => a + e.pay[i], 0));
-  html += `<table class="hk-scores"><tbody>${[0, 1, 2, 3].map(s => `<tr${s === me ? ' class="me"' : ""}><td>${E.WINDS[E.windOf(G, s)]}</td><td>${esc(nameOf(s))}</td><td class="n">${hand[s] ? signed(hand[s]) : ""}</td><td class="n tot">${signed(G.scores[s])}</td></tr>`).join("")}</tbody></table>`;
+  html += `<table class="hk-scores"><tbody>${[0, 1, 2, 3].map(s => `<tr${s === me ? ' class="me"' : ""}><td>${E.WINDS[E.windOf(G, s)]}</td><td>${esc(nameOf(s))}</td><td class="n">${hand[s] ? signed(hand[s]) : ""}</td><td class="n tot">${E.scoreSaid(G.opts, G.scores[s])}</td></tr>`).join("")}</tbody></table>`;
   html += review();
   if (over) {
     const order = [0, 1, 2, 3].sort((a, b) => G.scores[b] - G.scores[a]);
@@ -989,7 +994,7 @@ function drawRush(box, coach) {
   coach.classList.add("rush");
   if (!a) {
     const ask = G.phase === "act" ? ["Find the best discard", "Which tile goes?"] : ["Find the best call", "Call it, or let it go by?"];
-    coach.innerHTML = `<b>${ask[0]}</b> ${E.noFan(G.opts) ? "No fan" : `${G.opts.minFan} fan to win`}, ${E.wallLeft(G)} tiles in the wall. ${ask[1]}`;
+    coach.innerHTML = `<b>${ask[0]}</b> ${E.noFan(G.opts) ? "Simple rules" : `${G.opts.minFan} fan to win`}, ${E.wallLeft(G)} tiles in the wall. ${ask[1]}`;
     if (rush.over) { box.append(goBtn("See the score", endRush, "primary")); return; }
     moveButtons(box, E.legal(G, me));
     return;
@@ -1034,12 +1039,12 @@ const BACKUP_MS = 4000;
 const backup = () => !!together.room && runsElsewhere(roomData, together.room.uid);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 /** A new game at the table, for so many people: the request's (a party's), or the table's as it was. */
-function freshRoom(players, { ask = null, people = null } = {}) {
+function freshRoom(players, { ask = null, people = null, rules = newRules() } = {}) {
   const seed = (Math.random() * 2 ** 32) >>> 0, firstDealer = Math.floor(Math.random() * 4);
   const humans = peopleSeats(people ?? ask?.people);
   const names = [0, 1, 2, 3].map(s => (humans.includes(s) ? "" : BOTS[s - 1]));
   for (const [, p] of Object.entries(players)) names[seatOfSlot(p.slot)] = p.name;
-  const game = E.deal({ seed, dealer: firstDealer, round: 0, hand: 0, opts: { flowers: opts.flowers, minFan: opts.minFan, rounds: opts.rounds, scoring: opts.scoring } });
+  const game = E.deal({ seed, dealer: firstDealer, round: 0, hand: 0, opts: rules });
   return { v: 1, app: APP, created: Date.now(), players, game, session: { v: 1, seed, firstDealer, names, humans, results: [], started: Date.now(), bots: strength(), host: Object.values(players)[0]?.slot ?? null, coach: opts.coach === "off" ? "off" : "on" } };
 }
 let roomHand = null, roomGame = null;                            // the table's hand and game last drawn here, by their seeds
@@ -1106,7 +1111,7 @@ async function nextTogether() {
     if (game.hand !== hand || game.phase !== "over") return false;
     const cfg = E.nextHand(game, { seed: g.session.seed, firstDealer: g.session.firstDealer });
     if (cfg) g.game = E.deal(cfg);
-    else { const fresh = freshRoom(g.players, { people: g.session?.humans?.length }); g.game = fresh.game; g.session = { ...fresh.session, host: g.session.host, coach: g.session.coach }; g.created = Date.now(); }
+    else { const fresh = freshRoom(g.players, { people: g.session?.humans?.length, rules: game.opts }); g.game = fresh.game; g.session = { ...fresh.session, host: g.session.host, coach: g.session.coach }; g.created = Date.now(); }
   });
 }
 function drawPartner() {
@@ -1180,6 +1185,11 @@ function openMenu() {
   else part(body, "play").append(action("New game", () => newGame(), "primary"), action("Puzzle rush", () => startRush(), ""), ...copies());
   const cp = progressOf("hong", COURSE);
   part(body, "play").append(action(cp.done ? `Learn: ${cp.done} of ${cp.of} lessons done` : "Learn Mahjong, from the rules", () => course.open()));
+  // the rules are a game's from its deal: a table's are those of whoever opened it, a game in hand keeps its own
+  if (!together.room && !rush) {
+    part(body, "content").append(choice("Rules", [["fan", "Hong Kong"], ["nofan", "Simple"]], opts.scoring, v => { opts.simple = v === "nofan"; set("scoring", v); openMenu(); }),
+      ...(G && E.noFan(G.opts) !== E.noFan(opts) ? [line("From your next game: this one keeps the rules it began with.")] : []));
+  }
   part(body, "settings").append(
     toggle("Tile labels", opts.numbers !== false, v => set("numbers", v)),
     choice("View", VIEWS, viewNow(), v => set("view", v)),
@@ -1192,8 +1202,8 @@ function openMenu() {
           if (v) askCoach();
         })]),
   );
-  const st = read(STATS, null), best = read(BEST, null), bestNoFan = read(BEST_NOFAN, null);
-  if (st?.hands) part(body, "about").append(line(`${st.hands} hand${st.hands === 1 ? "" : "s"}: won ${st.wins} (${st.self} self-drawn), dealt in ${st.dealIns}${st.bestFan ? ` · biggest ${st.bestFan} fan` : ""}${st.games ? ` · ${st.games} game${st.games === 1 ? "" : "s"}, first in ${st.firsts}` : ""}${best != null ? ` · best game ${signed(best)}` : ""}${bestNoFan != null ? ` · best without fan ${signed(bestNoFan)}` : ""}`));
+  const st = read(STATS, null), best = read(BEST, null), bestSimple = read(BEST_SIMPLE, null);
+  if (st?.hands) part(body, "about").append(line(`${st.hands} hand${st.hands === 1 ? "" : "s"}: won ${st.wins} (${st.self} self-drawn), dealt in ${st.dealIns}${st.bestFan ? ` · biggest ${st.bestFan} fan` : ""}${st.games ? ` · ${st.games} game${st.games === 1 ? "" : "s"}, first in ${st.firsts}` : ""}${best != null ? ` · best game ${signed(best)}` : ""}${bestSimple != null ? ` · best Simple game ${bestSimple} points` : ""}`));
   const rushBests = rush ? "" : bestsLine(read(RUSH_BEST, {}));
   if (rushBests) part(body, "about").append(line(rushBests));
   if (!$("menuDlg").open) $("menuDlg").showModal();
@@ -1235,7 +1245,7 @@ function coachSaid(n) {
 /** The rules a table plays, in words. */
 function rulesWords(o) {
   const shared = "the head bump (of two who could win on one discard, the first after the discarder takes it), the pass block (pass a win you could take and you can't win off a discard until you next draw), robbing a kong, play to the last tile; no seven pairs";
-  if (E.noFan(o)) return `Rules: Hong Kong mahjong without fan (雞糊). Any complete hand (four sets and a pair, or the thirteen orphans) wins, and every win pays alike: self-drawn, 2 points from each of the others; off a discard, 2 from the discarder and 1 from each of the others (robbing a kong counts as off a discard). The dealer pays and receives double and keeps the deal on a win or a drawn hand. A kong takes 1 from each of the others when it stands. If the first four discards are one tile (the dealer's, then each of the others in turn, nothing called), the dealer pays each of the others 1. No flowers, no minimum, no liability; ${shared}.`;
+  if (E.noFan(o)) return `Rules: Hong Kong mahjong without fan (雞糊). Any complete hand (four sets and a pair, or the thirteen orphans) wins, and every win pays alike. Each starts on 30 points, and may go below nothing. Self-drawn, 2 points from each of the others; off a discard, 2 from the discarder and 1 from each of the others (robbing a kong counts as off a discard). The dealer pays and receives double and keeps the deal on a win or a drawn hand. A kong takes 1 from each of the others when it stands. If the first four discards are one tile (the dealer's, then each of the others in turn, nothing called), the dealer pays each of the others 1. No flowers, no minimum, no liability; ${shared}.`;
   return `Rules: Hong Kong mahjong (新派清章): ${o.minFan ? `${o.minFan} fan to win` : "no minimum (a chicken hand wins)"}, ${o.cap} fan the most a hand pays; half-spicy payouts (the base doubles up to four fan, then every two: 1 2 4 8 16 24 32 48 64 96 128 at ten); off a discard, its discarder pays 4 × base; self-drawn, each of the others pays 2 × base; liability (包: let go the tile that makes someone's fourth set, or third dragon set, and pay all of their self-drawn win); the dealer keeps the deal on a win or a drawn hand; ${o.flowers ? "flowers in play (set aside when drawn and replaced from the wall's end)" : "no flowers"}; ${shared}.`;
 }
 /** A move in words: "discard 5s", "pung 5s", "chow 3p 4p 5p", "kong 7s, concealed", "win", "pass". */
@@ -1259,7 +1269,7 @@ function positionWords(st) {
   const out = [`${E.WIND_NAMES[st.round]} round, hand ${st.hand + 1}; ${E.wallLeft(st)} tiles left in the wall. Play goes ${order.map(s => whoOf(s)).join(" → ")}, from the dealer.`];
   for (const i of [0, 1, 2, 3]) {
     const s = (me + i) % 4, x = st.seats[s];
-    out.push("", `${whoOf(s)}: ${E.WIND_NAMES[E.windOf(st, s)]}${s === st.dealer ? " (the dealer)" : ""}, score ${signed(st.scores[s])}${s === me ? "" : `, ${x.hand.length} tiles in hand`}.`);
+    out.push("", `${whoOf(s)}: ${E.WIND_NAMES[E.windOf(st, s)]}${s === st.dealer ? " (the dealer)" : ""}, score ${E.scoreSaid(st.opts, st.scores[s])}${s === me ? "" : `, ${x.hand.length} tiles in hand`}.`);
     if (s === me) {
       const hand = x.hand.slice(), drew = st.phase === "act" && st.turn === me && st.drawn !== null && hand.includes(st.drawn) ? st.drawn : null;
       if (drew !== null) hand.splice(hand.lastIndexOf(drew), 1);
@@ -1345,7 +1355,7 @@ function handWords(st, notes) {
   }
   if (r) {
     const paid = st.paid || [], hand = [0, 1, 2, 3].map(s => r.pay[s] + paid.reduce((a, e) => a + e.pay[s], 0));
-    out.push(`This hand: ${[0, 1, 2, 3].map(s => `${whoOf(s)} ${signed(hand[s])}`).join(", ")}. Scores: ${[0, 1, 2, 3].map(s => `${whoOf(s)} ${signed(st.scores[s])}`).join(", ")}.`);
+    out.push(`This hand: ${[0, 1, 2, 3].map(s => `${whoOf(s)} ${signed(hand[s])}`).join(", ")}. Scores: ${[0, 1, 2, 3].map(s => `${whoOf(s)} ${E.scoreSaid(st.opts, st.scores[s])}`).join(", ")}.`);
   } else out.push("(The hand goes on.)");
   const decided = notes.filter(n => n.coach);
   if (decided.length) out.push(`You and the coach agreed on ${decided.filter(n => !differed(n)).length} of ${decided.length} decisions.`);
@@ -1393,7 +1403,7 @@ function copyGame() {
 
 // ---------- the rules ----------
 function rules() {
-  const nofan = E.noFan(G && !rush ? G.opts : opts);              // the table's own rules: the game in hand, else the menu's
+  const nofan = !rush && E.noFan(G ? G.opts : opts);              // the table's own rules: the game in hand, else the menu's; a puzzle counts fan
   const fan = [
     ["自摸", "Self-drawn", 1], ["門前清", "Concealed hand (nothing called)", 1], ["無花", "No flowers", 1], ["正花", "Own flower or season (each)", 1], ["一台花", "All four flowers, or all four seasons", 2],
     ["平糊", "All chows", 1], ["對對糊", "All pungs", 3], ["坎坎糊", "Four concealed pungs, in place of all pungs", 8], ["混一色", "Half flush: one suit and honours", 3], ["清一色", "Full flush: one suit only", 7],
@@ -1405,7 +1415,7 @@ function rules() {
   return `<p><b>The tiles.</b> Three suits, characters (萬), dots and bamboo, 1 to 9, four of each; the honours, four winds (東南西北) and three dragons (中發白), four of each${opts.flowers && !nofan ? "; and eight flowers and seasons, one of each, set aside when drawn and replaced from the wall's end" : ""}.</p>
 <p><b>A hand</b> is four sets and a pair: a set is a chow (three in a row in one suit), a pung (three alike) or a kong (four alike, which draws a replacement). Draw, then let one tile go; first to complete a hand ${nofan ? "wins" : "that scores the minimum wins"}.</p>
 <p><b>Calls.</b> Anyone may take a discard to win, or to make a pung or kong; only the next player may take it for a chow. A win comes first, then a pung or kong, then a chow; of two wins, the player first after the discarder takes it. Pass a win you could take and you can't win off a discard until you draw again. A kong added to a called pung can be robbed by anyone who wins on that tile.</p>
-${nofan ? `<p><b>No fan.</b> Any complete hand wins, and every win pays alike: self-drawn, 2 from each of the others; off a discard, 2 from its discarder and 1 from each of the others. The dealer (東) pays and receives double, and keeps the deal on a win or a drawn hand; your seat's wind turns each time the deal passes. A kong takes 1 from each of the others when it's made (one added to a pung, once no one has robbed it). If the first four discards are all the same tile (跟莊), the dealer pays each of the others 1. No flowers.</p>`
+${nofan ? `<p><b>Simple.</b> Everyone starts on 30 points. Any complete hand wins, and every win pays alike: self-drawn, 2 from each of the others; off a discard, 2 from its discarder and 1 from each of the others. The dealer (東) pays and receives double, and keeps the deal on a win or a drawn hand; your seat's wind turns each time the deal passes. A kong takes 1 from each of the others when it's made (one added to a pung, once no one has robbed it). If the first four discards are all the same tile (跟莊), the dealer pays each of the others 1. No flowers.</p>`
   : `<p><b>Fan.</b> A win needs ${opts.minFan ? `${opts.minFan} fan` : "no fan (a chicken hand will do)"}; ten is the most a hand pays. Your seat's wind turns each time the deal passes; the dealer (東) keeps the deal on a win or a drawn hand.</p>
 <table class="hk-fan"><tbody>${fan.map(([z, e, n]) => `<tr><td class="zh">${z}</td><td>${e}</td><td class="n">${n}</td></tr>`).join("")}</tbody></table>
 <p><b>Limit hands</b> pay the most a hand pays, and nothing else counts: ${limits.map(([z, e]) => `${e} (${z})`).join(", ")}.</p>
@@ -1421,7 +1431,7 @@ const course = createCourse({
   onPlay: () => {
     if (together.room) { toast("Your table plays on: try a game when you're back to solo"); return; }
     if (rush) leaveRush();
-    Object.assign(opts, { scoring: "fan", flowers: true, minFan: 3 });
+    Object.assign(opts, { simple: false, scoring: "fan", flowers: true, minFan: 3 });   // the rules the course taught
     write(OPTS, opts);
     newGame();
   },
