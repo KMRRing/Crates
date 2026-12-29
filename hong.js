@@ -1039,7 +1039,8 @@ const BACKUP_MS = 4000;
 const backup = () => !!together.room && runsElsewhere(roomData, together.room.uid);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 /** A new game at the table, for so many people: the request's (a party's), or the table's as it was. */
-function freshRoom(players, { ask = null, people = null, rules = newRules() } = {}) {
+function freshRoom(players, { ask = null, people = null, rules = null } = {}) {
+  rules ??= { ...newRules(), ...(ask?.options?.rules ? { scoring: ask.options.rules } : {}) };   // a party's, as its host chose them
   const seed = (Math.random() * 2 ** 32) >>> 0, firstDealer = Math.floor(Math.random() * 4);
   const humans = peopleSeats(people ?? ask?.people);
   const names = [0, 1, 2, 3].map(s => (humans.includes(s) ? "" : BOTS[s - 1]));
@@ -1202,6 +1203,8 @@ function openMenu() {
           if (v) askCoach();
         })]),
   );
+  // several people: Party, on Mahjong, where the QR code and the offline party are (Korbi, 28 Dec 2026: "Make multiplayer possible")
+  if (!together.room && !rush && !IN_FRAME) part(body, "together").append(action("Play together", () => { location.href = "party.html?game=hong"; }));
   const st = read(STATS, null), best = read(BEST, null), bestSimple = read(BEST_SIMPLE, null);
   if (st?.hands) part(body, "about").append(line(`${st.hands} hand${st.hands === 1 ? "" : "s"}: won ${st.wins} (${st.self} self-drawn), dealt in ${st.dealIns}${st.bestFan ? ` · biggest ${st.bestFan} fan` : ""}${st.games ? ` · ${st.games} game${st.games === 1 ? "" : "s"}, first in ${st.firsts}` : ""}${best != null ? ` · best game ${signed(best)}` : ""}${bestSimple != null ? ` · best Simple game ${bestSimple} points` : ""}`));
   const rushBests = rush ? "" : bestsLine(read(RUSH_BEST, {}));

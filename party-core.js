@@ -210,7 +210,8 @@ export const ELSEWHERE = [
   { id: "quote", name: "Quote", kind: "duo", duo: "quote", page: "quote.html", max: 6, blurb: "Everyone makes a market on the same numbers: every range revealed against the truth." },
   { id: "spot", name: "Spot", kind: "duo", duo: "spot", page: "spot.html", max: 6, blurb: "Flying sums: the same ones for everyone, or call out yours and catch theirs." },
   { id: "stow", name: "Stow", kind: "duo", duo: "stow", page: "stow.html", max: 6, blurb: "One hold, one manifest: take turns round the table to stow every piece." },
-  { id: "hong", name: "Mahjong", kind: "duo", duo: "hong", page: "hong.html", max: 4, bots: true, blurb: "Hong Kong mahjong, four at the table." },
+  { id: "hong", name: "Mahjong", kind: "duo", duo: "hong", page: "hong.html", max: 4, bots: true, blurb: "Mahjong, four at the table: Hong Kong's rules, or simple ones where any hand wins.",
+    options: [{ id: "rules", label: "Rules", choices: [["fan", "Hong Kong"], ["nofan", "Simple"]], value: "fan", saved: ["hong:opts", "scoring"] }] },
   { id: "tribute", name: "Guandan", kind: "duo", duo: "tribute", page: "tribute.html", max: 4, bots: true, blurb: "Two partnerships, across the table from each other." },
   { id: "river", name: "Xiangqi", kind: "duo", duo: "river", page: "river.html", max: 2, blurb: "Xiangqi, Chinese chess, one against the other." },
   { id: "gambit", name: "Chess", kind: "duo", duo: "gambit", page: "gambit.html", max: 2, blurb: "Chess, one against the other." },
@@ -233,6 +234,17 @@ export const ELSEWHERE = [
   { id: "bridges", name: "Bridges", kind: "duo", duo: "bridges", page: "bridges.html", max: 6, race: true, blurb: "The same puzzle for everyone, any twist the ladder has: join the islands, the fastest solve wins." },
   { id: "speedmaths", name: "Speed maths", kind: "duo", duo: "speedmaths", page: "speedmaths.html", max: 6, race: true, blurb: "The same sums for everyone, typed against the clock for a minute: the most points wins." },
 ];
+/**
+ * The lobby's list: entries by the games screen's sections ([id, title], apps.js), Party's own first. secOf(id): a game's
+ * section; one with none (Jass, Belote and Schafkopf's shared table) goes with the cards, and one whose section isn't
+ * there goes under More games: renamed sections once left thirty games, Mahjong with them, out of the list (28 Dec 2026).
+ */
+export function shelve(entries, sections, secOf) {
+  const known = new Set(sections.map(([id]) => id)), rest = "more";
+  const shelf = e => { const s = secOf(e.id) || (e.kind === "table" ? "cards" : e.kind === "party" ? "party" : rest); return known.has(s) ? s : rest; };
+  const order = [...sections].sort((a, b) => (b[0] === "party") - (a[0] === "party"));
+  return [...order, [rest, "More games"]].map(([id, title]) => [title, entries.filter(e => shelf(e) === id)]).filter(([, list]) => list.length);
+}
 /** Anything a party can play, by id: { id, name, kind ("party", "table", "duo"), min, max, blurb, … }, or null. */
 export function playable(id) {
   const g = gameById(id);

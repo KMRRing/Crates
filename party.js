@@ -6,14 +6,14 @@
 // on its own page, at a table in the party's room where the computer takes the seats nobody has; or, for two, any game
 // with a duo match. The games are modules (party-core.js lists them, and what else a party can play); this page draws
 // the lobby, Party's game in progress and what's between, and moves that game on when it's this device's to run.
-import { GAMES, gameById, startGame, advanceGame, endGame, inputsFor, playersOf, needOf, ELSEWHERE, playable, fits, seatsText, tableFrom, shownOf, mergeShown, recall } from "./party-core.js";
+import { GAMES, gameById, startGame, advanceGame, endGame, inputsFor, playersOf, needOf, ELSEWHERE, playable, fits, seatsText, tableFrom, shelve, shownOf, mergeShown, recall } from "./party-core.js";
 import { joins, playHref, whoOf } from "./party-href.js";
 import { openTable, inviteSheet, createNarrator, tableInAddress, setTableParam, joinLink } from "./table-ui.js";
 import { getSync, lan } from "./net.js";
 import { qrSvg } from "./qr.js";
 import { h, button, names } from "./party-kit.js";
 import { part, choice, action, line } from "./menu.js";
-import { bindSwitcher, APPS, nameClass } from "./apps.js";
+import { bindSwitcher, APPS, SECTIONS, nameClass } from "./apps.js";
 import { IN_FRAME, playerId } from "./suite.js";
 import { busy, progress } from "./loading.js";
 import "./pwa.js";
@@ -199,14 +199,8 @@ function drawHere(stage) {
   stage.firstElementChild?.setAttribute("data-here", here.id);
 }
 
-// the games screen's sections, Party's first (Company is there too)
-const SHELVES = [["party", "Party games"], ["table", "Board & card games"], ["learn", "Learning"], ["puzzle", "Puzzles"]];
 /** Everything a party can play, by the games screen's sections: [[title, entries]], only what fits n people when n is given. */
-function catalog(n = null) {
-  const all = [...GAMES, ...ELSEWHERE].map(g => playable(g.id)).filter(e => n == null || fits(e, n));
-  const shelf = e => appOf(e.id)?.sec || (e.kind === "duo" ? "learn" : e.kind);
-  return SHELVES.map(([sec, title]) => [title, all.filter(e => shelf(e) === sec)]).filter(([, list]) => list.length);
-}
+const catalog = (n = null) => shelve([...GAMES, ...ELSEWHERE].map(g => playable(g.id)).filter(e => n == null || fits(e, n)), SECTIONS, id => appOf(id)?.sec);
 /** A game as the games screen shows it, its logo and name: picked or not. */
 function tile(entry, { picked = false, onclick = null } = {}) {
   const logo = h("span", { class: "app-logo" });
@@ -294,7 +288,7 @@ async function rejoin(code) {
 
 /** Starts the game picked on its own page: its table (or a duo match's request, said yes to) in the party's room
  *  first, then the party's choice, which every phone follows (this one at once). */
-async function startElsewhere(entry) {
+async function startElsewhere(entry, options = null) {
   if (moving) return;
   moving = true;
   const done = busy(`Starting ${entry.name}`, { delay: 0 });
@@ -308,7 +302,7 @@ async function startElsewhere(entry) {
     // the host waits one round trip to the database rather than two
     const [, took] = await Promise.all([
       sync.update(`crates/rooms/${code}`, entry.kind === "table" ? { [entry.id]: tableFrom(branch, entry, at) }
-        : { ask: { game: entry.duo, at, answer: "yes", from: playerId(), device: sync.uid, people: who.length } }),
+        : { ask: { game: entry.duo, at, answer: "yes", from: playerId(), device: sync.uid, people: who.length, ...(options ? { options } : {}) } }),
       table.act(b => { b.playing = playing; delete b.game; delete b.inputs; }),
     ]);
     if (!took) throw new Error("the party didn't take the choice");
@@ -344,11 +338,16 @@ function drawLobby(stage) {
   // the game picked and its options, then everything this many can play: the host's taps choose, a guest's show the rules
   const choose = e => { opts.pick = e.id; write(OPTS, opts); table.act(b => { b.pick = e.id; }); };
   // Korbi, 4 November 2026: the menu is the minimum it needs to be. A `hidden` option has no row and keeps its default, whatever a device saved.
-  const hidden = new Set((pick.def?.options || []).filter(o => o.hidden).map(o => o.id));
+  // a game played on its own page may have options too (Mahjong's rules): they start as the host's own game has them, and
+  // go with the start, so the table is the host's whichever phone gets there first to deal it
+  const offered = pick.def?.options || pick.options || [];
+  const ownOf = o => (host && o.saved ? read(o.saved[0], {})[o.saved[1]] : undefined);
+  const hidden = new Set(offered.filter(o => o.hidden).map(o => o.id));
   const optionsOf = () => Object.fromEntries(Object.entries({ ...(opts.options[pick.id] || {}), ...(branch.opts?.[pick.id] || {}) }).filter(([k]) => !hidden.has(k)));
-  const shown = (pick.def?.options || []).filter(o => !o.hidden);
+  const valueOf = o => branch.opts?.[pick.id]?.[o.id] ?? ownOf(o) ?? opts.options[pick.id]?.[o.id] ?? o.value;
+  const shown = offered.filter(o => !o.hidden && (host || !o.saved || branch.opts?.[pick.id]?.[o.id] != null));
   const options = !shown.length ? null : h("div", { class: "pa-options" }, ...shown.map(o => {
-    const value = branch.opts?.[pick.id]?.[o.id] ?? opts.options[pick.id]?.[o.id] ?? o.value;
+    const value = valueOf(o);
     const c = choice(o.label, o.choices, value, v => {
       opts.options[pick.id] = { ...(opts.options[pick.id] || {}), [o.id]: v };
       write(OPTS, opts);
@@ -366,7 +365,7 @@ function drawLobby(stage) {
   const foot = away
     ? h("p", { class: "pa-wait" }, `${there.length ? names(there) : "The others"} ${there.length === 1 ? "is" : "are"} playing ${away.name}: you're in the next game.`)
     : host ? h("div", { class: "pa-start" }, short ? h("p", { class: "pa-wait" }, short) : null,
-      button(`Start ${pick.name}`, () => (pick.kind === "party" ? table.act(b => startGame(b, pick.id, optionsOf(), table.now())) : startElsewhere(pick)), { disabled: !!short }))
+      button(`Start ${pick.name}`, () => (pick.kind === "party" ? table.act(b => startGame(b, pick.id, optionsOf(), table.now())) : startElsewhere(pick, pick.options ? Object.fromEntries(pick.options.map(o => [o.id, valueOf(o)])) : null)), { disabled: !!short }))
       : h("p", { class: "pa-wait" }, `${hostName} chooses the game and starts it`);
   // the list keeps its place through the redraws others cause (someone joining), and goes to the top when the pick
   // changes, where its card and options are

@@ -10,7 +10,7 @@
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { partyTable } from "./party-harness.js";
 import { roundTrip } from "./rtdb.js";
-import { GAMES, gameById, seeded, shuffle, ELSEWHERE, playable, fits, seatsText, tableFrom } from "../party-core.js";
+import { GAMES, gameById, seeded, shuffle, ELSEWHERE, playable, fits, seatsText, tableFrom, shelve } from "../party-core.js";
 import { playHref, joins, whoOf } from "../party-href.js";
 import { createTable, seated } from "../table.js";
 import undercover, { undercoversFor, wordOf, rightGuess, winner } from "../party-undercover.js";
@@ -146,6 +146,14 @@ async function voteFor(t, pick) { for (const u of [...t.state.alive]) await t.se
         && (!e.race || /createDuel\(/.test(script()));
     }
     check(page && tile && fitsPage && e.blurb, `${e.name}: its page, its tile, ${e.kind === "table" ? `a table of up to ${e.max}` : e.max > 2 ? `a duo match for up to ${e.max}` : "a duo match"}`);
+  }
+  {
+    const all = [...GAMES, ...ELSEWHERE].map(g => playable(g.id)), apps = readFileSync(new URL("../apps.js", import.meta.url), "utf8");   // read, not imported: apps.js needs a page
+    const secOf = id => apps.match(new RegExp(`\\{ id: "${id}", sec: "(\\w+)"`))?.[1], SECTIONS = JSON.parse(apps.match(/SECTIONS = (\[\[.*\]\]);/)[1]);
+    const shelves = shelve(all, SECTIONS, secOf), on = shelves.flatMap(([, list]) => list.map(e => e.id));
+    check(shelves[0][0] === "Party games" && all.every(e => on.filter(id => id === e.id).length === 1), `every game is in the lobby's list, once (${all.filter(e => !on.includes(e.id)).map(e => e.name).join(", ")})`);
+    check(shelves.find(([t]) => t === "Board games")?.[1].some(e => e.id === "hong"), "Mahjong with the board games");
+    check(shelve(all, [["nowhere", "Nowhere"]], secOf).flatMap(([, l]) => l).length === all.length, "a section renamed loses none of them");
   }
   check(new Set([...GAMES.map(g => g.id), ...ELSEWHERE.map(e => e.id)]).size === GAMES.length + ELSEWHERE.length, "no game listed twice");
   check(playable("echo").kind === "party" && playable("glyph").name === "Slate" && playable("bones").min === 1 && playable("crates").min === 2 && playable("nonsense") === null, "any of them found by its id");
