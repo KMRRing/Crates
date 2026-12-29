@@ -111,6 +111,9 @@ if (/[?&](?:table|room|party)=/.test(location.search) && !/[?&]frame\b/.test(loc
     var at = r && r.stack ? String(r.stack).split("\n").filter(function (l) { return /\.js/.test(l); })[0] || "" : "";
     keep("Unhandled: " + msg + (at ? "\n  at " + at.replace(/^.*\//, "").replace(/\)$/, "") : ""));
   });
+  // a page in a frame (an offline party's, in lan.html) opens while the page round it is still in its first seconds: that
+  // isn't a page that froze, and the box covered Party's Start (28 Dec 2026). The page round it keeps the watch
+  if (window.parent !== window) return;
   try {
     var was = JSON.parse(localStorage.getItem(OPEN) || "null");
     if (was && Date.now() - was.at < 864e5) {
