@@ -20,6 +20,18 @@ store.set("n:ramp", "99");
 check(ramp("n", [8, 10, 12], { start: 10 }) === 10, "a kept step no longer in the list falls back to the start");
 ramp("a", S, { id: "size" }); ramp.won();
 check(store.has("a:ramp:size") && !store.has("a:ramp"), "a second ramp in a game has its own key");
+// 30 Dec 2026 (Korbi: "eased into it"): a game this device has never opened begins lower than its start. The module reads what is
+// kept as it is loaded, so each case is a fresh copy of it.
+{ const loaded = async (keys, tag) => { store.clear(); for (const k of keys) store.set(k, "1"); globalThis.localStorage = Object.assign(Object.create({ getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) }), Object.fromEntries(keys.map(k => [k, "1"]))); return (await import(`../ramp.js?${tag}`)).ramp; };
+  const five = ["a", "b", "c", "d", "e"], anew = await loaded([], "new");
+  check(anew("g", S, { start: "medium" }) === "easy" && store.get("g:ramp") === "easy", "a newcomer begins on Easy where the start is Medium, and it is kept");
+  check(anew("h", five, { start: "e" }) === "c" && anew("i", S, { start: "easy" }) === "easy", "halfway up to the start, and no lower than the first step");
+  check(anew("j", ["5.easy", "5.medium", "6.easy", "6.medium", "8.easy", "8.medium", "8.hard"], { start: "8.medium" }) === "6.easy" && anew("k", ["5.easy", "5.medium", "6.easy", "6.medium"], { start: "6.medium" }) === "5.easy" && anew("l", S, { start: "hard" }) === "easy", "of a puzzle's sizes and levels, an easy one");
+  anew("i", S, { start: "easy" });
+  check(anew.won(true) === "medium", "and the first win goes up a step");
+  const known = await loaded(["g:best"], "known");
+  check(known("g", S, { start: "medium" }) === "medium" && !store.has("g:ramp"), "someone who has played the game keeps its start");
+  store.clear(); globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) }; }
 // the shared menu row (7 Nov 2026; Auto added 22 Nov 2026): Easy / Medium / Hard / Auto set the ramp read last
 ramp("lv", ["a", "b", "c", "d", "e"], { start: "a" });
 check(ramp.levels().join() === "easy,medium,hard,auto" && ramp.level() === "auto" && ramp.near() === "easy", "five steps: three levels and Auto, Auto by default, standing on the first");

@@ -10,5 +10,12 @@ const watchingFrame = () => { try { const q = new URLSearchParams(location.searc
 export const defaultIs3D = () => !flatMode() && !watchingFrame();
 /** Whether a game draws 3D: the player's own choice if one is kept (`kept` is the stored text, `yes` the value(s) meaning 3D), else the suite's default. */
 export const wants3D = (kept, ...yes) => (kept == null || kept === "" ? defaultIs3D() : yes.includes(kept));
+/** The settings tour plays a game's views and puts the player's back (settings-tour.js). A view kept as `field` of the object under `key`
+ *  is a choice from then on, unless `forget` drops it: called where none was kept before the show, so "2D mode" still reaches the game. */
+export const onTried = (key, field, forget) => addEventListener("tour:tidy", e => {
+  let was = null;
+  try { was = JSON.parse(e.detail.before.get(key)); } catch { /* nothing kept */ }
+  if (was?.[field] == null) forget();
+});
 /** `fn(is3D)` when the setting changes, so a game open under the Settings dialog follows it live (call only for a game with no choice of its own kept). Returns the stop. */
 export const onDefaultChange = fn => { const h = () => fn(defaultIs3D()); addEventListener("settings:flat", h); return () => removeEventListener("settings:flat", h); };

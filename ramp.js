@@ -11,7 +11,14 @@
 // `won` and `lost` act on the ramp read last and return the step now.
 // Korbi, 22 November 2026: the row is Easy / Medium / Hard / Auto, Auto by default; a level the player picks stays where it is (a win or
 // a loss no longer moves it), only Auto climbs and falls. The pick is kept as `<game>:ramp-pick` (`<game>:ramp:<id>-pick`).
+// Korbi, 30 December 2026 ("Each game should have the user be eased into it"): on Auto, someone who has never opened the game begins
+// lower than the `start` it gives everyone else, and climbs with the first win: on the last easy step ("easy", "6.easy") of the ladder's
+// lower half, or halfway up to the start where no step is called easy.
 const mem = new Map();
+// what this device had kept as the page opened (this module is read before the game writes anything): nothing of the game's own, a newcomer
+const before = (() => { try { return Object.keys(localStorage); } catch { return null; } })();
+const newTo = (game, keeps) => !!before && !before.some(k => k.startsWith(`${game}:`) || k.startsWith(`${keeps}:`));
+const gently = (steps, from) => { const half = Math.floor(from / 2); return steps.slice(0, half + 1).findLast(s => /(^|\.)easy$/.test(s)) ?? steps[half]; };
 const read = k => { try { return localStorage.getItem(k) ?? mem.get(k) ?? null; } catch { return mem.get(k) ?? null; } };
 const write = (k, v) => { mem.set(k, v); try { localStorage.setItem(k, v); } catch { /* storage may be blocked */ } };
 // Korbi, 25 Nov 2026 (Schafkopf's "Monte zero"): a game may offer `extra` levels after Hard ([key, label] pairs): picked only, never
@@ -29,12 +36,14 @@ const index = (steps, key, start) => {
   return 0;
 };
 
-/** The current step of the game's ramp (`steps` in order, easiest first). */
-export function ramp(game, steps, { start, id = "", extra = [] } = {}) {
+/** The current step of the game's ramp (`steps` in order, easiest first). `keeps`: the prefix the game saves under, where it isn't its name. */
+export function ramp(game, steps, { start, id = "", extra = [], keeps = game } = {}) {
   const key = `${game}:ramp${id ? ":" + id : ""}`;
   Object.assign(last, { key, steps, start, extra });
   const p = read(`${key}-pick`);
   if (p && extraKeys().includes(p)) return p;
+  // kept at once: by the next visit the game has keys of its own, and its player would no longer look new
+  if (read(key) === null && newTo(game, keeps)) write(key, String(gently(steps, index(steps, key, start))));
   return steps[index(steps, key, start)];
 }
 

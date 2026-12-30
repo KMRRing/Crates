@@ -275,14 +275,15 @@ function dailyOf(app) {
   return { best: xs.length ? Math.max(...xs) : null, today: day };
 }
 /** Opened from the games screen's tile with #today in the address: today's daily is still to play, so the game opens
- *  on it. True once; the address is cleared for the game's own. */
+ *  on it. True once; the address is cleared for the game's own. False on a first visit. */
 export function arrivedForToday() {
   if (location.hash !== "#today") return false;
   history.replaceState(null, "", `${location.pathname}${location.search}`);
-  return true;
+  return PLAYED_BEFORE;
 }
 /** Whether today's daily of a game is still to play: the games screen's tile then opens it (#today). */
 export const dailyDue = app => {
+  if (app === pageGame() && !PLAYED_BEFORE) return false;       // on its own page, a newcomer's first board is an ordinary one
   const kind = MARKS[app];
   if (kind === "time" || kind === "guesses") return markOf(app) == null;
   if (kind === "daily") return markOf(app)?.today == null;
@@ -350,6 +351,13 @@ export const DUO_GAMES = { crates: "crates.html", slate: "slate.html", chart: "c
 /** The game this page is on the games screen: its file's name, but trumps.html is Jass, Belote or Schafkopf (the address's
  *  ?game=, else the one played last). "" at home (index): no game open. */
 const pageGame = () => (page() === "index" ? "" : page() === "trumps" ? tileOf(gameInAddress(location.search) || json("trumps:opts", null)?.game) || "jass" : page());
+// Whether this page's game had anything saved as it opened (a walk's note apart). A first visit starts where the game starts its
+// newcomers, level 1 or an easy first board, never on today's: every tile whose daily was due skipped level 1 and its walk (the audit,
+// 30 Dec 2026, over Korbi's of 20 Dec: "all level games, when first started, start on level 1").
+export const PLAYED_BEFORE = (() => {
+  const app = pageGame(), own = RESET_PREFIXES[app] || Object.values(RESET_PREFIXES).find(list => list.includes(`${app}:`)) || [`${app}:`];   // (Slate's page keeps glyph:)
+  try { return !app || Object.keys(localStorage).some(k => own.some(p => k.startsWith(p)) && !k.endsWith(":walked")); } catch { return true; }
+})();
 const ASK_FOR = 2 * 60 * 1000;                  // a request stands for two minutes
 const FOLLOW_FOR = 10 * 60 * 1000;              // its yes takes the device that asked to the table this long after (it may have slept through it)
 const FOLLOWED = "suite:followed";              // the request this device last went to the table for (suite: keys stay on the device)

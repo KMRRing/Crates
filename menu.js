@@ -141,6 +141,8 @@ export function mirror(label, select) {
   const options = [...select.options].filter(o => !o.disabled).map(o => [o.value, o.label]);
   return choice(label, options, select.value, v => { document.getElementById("menuDlg")?.close(); select.value = v; select.dispatchEvent(new Event("change", { bubbles: true })); });
 }
+/** How the board is drawn, the same row in every game that draws both: `on` (3D now), set(on). Six games had a "Play in 2D" button of their own in its place (the audit, 30 Dec 2026). */
+export const viewRow = (on, set) => choice("View", [["3d", "3D"], ["flat", "Flat"]], on ? "3d" : "flat", v => set(v === "3d"));
 /** A short status line (a best, where you are). */
 export const line = text => el("p", "menu-line", text);
 
@@ -208,6 +210,18 @@ export function dropMenuHead(name) {
   document.querySelector(`#menuBody > [data-head="${name}"]`)?.remove();
 }
 
+// the first visit's two parts, one tap away again (welcome.js): the walk on the board, and the tour of the settings
+let guide = null;
+/** guide: { play, settings }, functions or null; the menu's How to play and Show me the settings. */
+export function setGuide(g) { guide = g; }
+function guideRows(body) {
+  if (!guide || IN_FRAME || IN_PARTY || body.querySelector("[data-guide]")) return;
+  const add = (to, text, fn) => { const b = action(text, fn, "link"); b.dataset.guide = "1"; part(body, to).append(b); };
+  const has = [...body.querySelectorAll("button")].some(b => b.textContent.trim() === "How to play");
+  if (guide.play && !has) add("play", "How to play", guide.play);
+  if (guide.settings && body.querySelector(':scope > :is([data-part="content"], [data-part="settings"], [data-part="own"]) :is(.menu-row, .menu-grid-wrap)')) add("settings", "Show me the settings", guide.settings);
+}
+
 /**
  * A full-screen page's way round: Back to menu first (the games screen, which the hidden title button opens; not in a
  * party's game, whose own part has the way out, nor in a frame that only watches), then the buttons the header carried
@@ -255,6 +269,7 @@ function shape(body) {
       row.dataset.level = "1";
       part(body, "settings").append(row);
     }
+    guideRows(body);
     // parts in the standard order, each with its heading (Play needs none: it's the top), after anything unmarked
     for (const box of body.querySelectorAll(":scope > [data-part]")) {
       const name = box.dataset.part;
@@ -282,8 +297,8 @@ function shape(body) {
 // ---------- the pause: a game stands still while its menu, its rules, or the games screen is open ----------
 // Games listen with onPause(pause, resume): pause() when it should stop, resume(ms) when it may go on, ms being how
 // long it stood (to move a deadline or a start on by). A duo match's shared clock doesn't stop; the games see to that.
-// (a game's own sheet that should stop it too, River's course say, carries the class pauses)
-export const PAUSERS = "#menuDlg[open], #helpDlg[open], #rulesDlg[open], dialog.apps[open], dialog.apps-pop[open], dialog.sure[open], dialog.pauses[open]";
+// (a game's own sheet that should stop it too, River's course say, carries the class pauses; a walk's step to be read, walk.js's hold)
+export const PAUSERS = "#menuDlg[open], #helpDlg[open], #rulesDlg[open], dialog.apps[open], dialog.apps-pop[open], dialog.sure[open], dialog.pauses[open], .walk[open]";
 let pausedAt = null;
 export const isPaused = () => pausedAt !== null;
 export function onPause(pause, resume) {

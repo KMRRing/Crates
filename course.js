@@ -34,7 +34,7 @@ function readProgress(id) {
  * The course's sheet, made once. id: the game's (its progress is kept under `${id}:course`); stage: as above;
  * onPlay(step): a lesson's game (the step, which may say more: Bones' says how strong a computer to play); onRules():
  * the rules on one page, from the map; inFrame: a partner watching, so nothing is kept; cls: the game's class on the
- * sheet, for its colours. Returns { open(lessonId?), isOpen }.
+ * sheet, for its colours. Returns { open(lessonId?), isOpen, id, course, dialog }.
  */
 export function createCourse({ id, course, stage, onPlay = () => {}, onRules = null, inFrame = false, cls = "" }) {
   const LESSONS = lessonsOf(course), byId = lid => LESSONS.find(x => x.lesson.id === lid) || null;
@@ -192,5 +192,6 @@ export function createCourse({ id, course, stage, onPlay = () => {}, onRules = n
       if (lid) openLesson(lid); else showMap();
     },
     get isOpen() { return dlg.open; },
+    id, course, dialog: dlg,                               // for the first visit's offer (welcome.js)
   };
 }

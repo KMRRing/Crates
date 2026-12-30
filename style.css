@@ -694,9 +694,30 @@ html.calm *, html.calm *::before, html.calm *::after { animation: none !importan
   border: 1.5px solid var(--brass); border-radius: 6px; background: var(--sheet); color: var(--ink); box-shadow: 0 10px 30px rgba(0, 0, 0, .22); }
 .walk-say p { margin: 0 0 .55rem; font-size: .92rem; line-height: 1.4; }
 .walk-say.walk-ok { border-width: 2.5px; }
+.walk:not(.walk-calm) .walk-say { transition: top .22s ease, left .22s ease; animation: walk-in .22s ease; }
+@keyframes walk-in { from { opacity: 0; transform: translateY(6px); } }
+.walk-title { display: block; margin: 0 0 .2rem; font-size: .95rem; }
+.walk-title:empty, .walk-with:empty, .walk-note:empty { display: none; }
+.walk-with > * { margin: 0 0 .6rem; }                                  /* the setting itself, its own row out of the menu (settings-tour.js); its name is the bubble's title */
+.walk-with .menu-label { display: none; }
+.walk-with .menu-seg { margin: 0; }
+.walk-with .menu-grid { margin-top: 0; max-height: min(12rem, 36vh); overflow-y: auto; }
+.walk-with .menu-slider { max-width: none; }
+.walk-say .walk-note { min-height: 1.4em; margin-top: -.15rem; color: var(--ink-soft); font-size: .86rem; }
 .walk-row { display: flex; align-items: center; gap: .5rem; }
 .walk-count { flex: 1; font-size: .68rem; letter-spacing: .2em; opacity: .7; }
 .walk-row .btn { padding: .35rem .85rem; font-size: .8rem; }
+/* welcome.js: a game's first visit, its lessons offered */
+dialog.welcome { width: min(92vw, 22rem); box-sizing: border-box; margin: auto; padding: 1.3rem 1.1rem 1rem; border: 1.5px solid var(--brass); border-radius: 6px;
+  background: var(--sheet); color: var(--ink); box-shadow: 0 18px 50px rgba(0, 0, 0, .25); text-align: center; }
+dialog.welcome::backdrop { background: rgba(10, 14, 18, .45); }
+.welcome-logo { width: 4.5rem; height: 4.5rem; margin: 0 auto .5rem; }
+.welcome-logo svg { width: 100%; height: 100%; }
+.welcome-name { margin: 0 0 .6rem; font-size: 1.05rem; letter-spacing: .16em; text-transform: uppercase; }
+.welcome-say { margin: 0 0 .4rem; line-height: 1.45; }
+.welcome-more { margin: 0 0 1rem; line-height: 1.45; font-size: .9rem; color: var(--ink-soft); }
+dialog.welcome .btn.wide { margin: .45rem 0 0; }
+.welcome-foot { margin: .7rem 0 0; font-size: .82rem; color: var(--ink-soft); }
 /* sure.js: a question, a line to type or a notice, over whatever page is open */
 dialog.sure { width: min(92vw, 22rem); box-sizing: border-box; margin: auto; padding: 0; border: 1.5px solid var(--brass); border-radius: 6px;
   background: var(--sheet); color: var(--ink); box-shadow: 0 18px 50px rgba(0, 0, 0, .25); }

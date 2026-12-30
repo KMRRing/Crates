@@ -11,6 +11,8 @@
 // game's joining shows it without code of its own; with no task under way it says nothing.
 
 let held = 0;
+/** Whether anything is being waited for, shown yet or not. */
+export const waiting = () => held > 0;
 let step = { text: "", at: 0 };       // the stage the task under way is on, and how far along it is (0 to 1)
 let reader = null;                    // a line only a screen reader sees, read out as the stages change
 

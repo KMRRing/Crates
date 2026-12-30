@@ -22,7 +22,7 @@ export function progress() {
 
 /**
  * The course's sheet, made once. opts: script() (the reader's characters), onPlay() (the last lesson's game against
- * Beginner), inFrame (a partner watching: nothing is kept). Returns { open(lessonId?) }.
+ * Beginner), inFrame (a partner watching: nothing is kept). Returns { open(lessonId?), isOpen, id, course, dialog }.
  */
 export function createCourse({ script = () => "traditional", onPlay = () => {}, inFrame = false }) {
   const dlg = document.createElement("dialog");
@@ -274,5 +274,6 @@ export function createCourse({ script = () => "traditional", onPlay = () => {}, 
       if (id) openLesson(id); else showMap();
     },
     get isOpen() { return dlg.open; },
+    id: "river", course: { title: "Learn Xiangqi", chapters: COURSE }, dialog: dlg,      // for the first visit's offer (welcome.js)
   };
 }
