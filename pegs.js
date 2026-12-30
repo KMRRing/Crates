@@ -5,6 +5,8 @@
 import { rules, TO, SHOW_MS, RANKS, rankOf, suitOf, value, short, cardName, playable } from "./pegs-rules.js";
 import { LEVEL_NAMES } from "./pegs-bot.js";
 import { createCourse, progressOf } from "./course.js";
+import { greet } from "./welcome.js";
+import { button } from "./walk.js";
 import { cardStage } from "./course-cards.js";
 import { COURSE, judge, face as lessonFace, label as lessonLabel, hold } from "./pegs-course.js";
 import { seatPage } from "./seats-ui.js";
@@ -281,3 +283,12 @@ addEventListener("resize", () => draw());
 window.__pegs = { page, get view() { return V; }, opts, course };
 if (!page.view.G && !page.atTable && !IN_FRAME && !new URLSearchParams(location.search).get("table")) newGame();
 draw();
+
+// ---------- the first visit ----------
+greet("pegs", {
+  lessons: course, blurb: "Fifteens, pairs and runs, scored on a peg board: first to 121.", ready: () => !!V?.G,
+  controls: [
+    { say: "Tap two cards for the crib, a second hand the dealer scores, then the button.", at: () => [$("hand"), $("bar")] },
+    { say: "Then you take turns: tap a card, then *Play* it. The count under the cards may not pass 31.", at: () => $("hand") },
+  ],
+});

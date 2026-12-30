@@ -19,6 +19,8 @@ import { seatRounds } from "./random.js";
 import { IN_FRAME, noteStreak } from "./suite.js";
 import { sure } from "./sure.js";
 import { createCourse, progressOf } from "./course.js";
+import { greet } from "./welcome.js";
+import { button } from "./walk.js";
 import { COURSE, boardStage } from "./attaque-course.js";
 import { explain } from "./attaque-coach.js";
 import "./pwa.js";
@@ -591,3 +593,13 @@ $("aboutClose").addEventListener("click", () => $("aboutDlg").close());
 window.__attaque = { page, get view() { return V; }, opts, board, get board3d() { return board3d; }, course, get ui() { return ui; }, get arr() { return arr; }, ready };
 if (!page.view.G && !page.atTable && !IN_FRAME && !new URLSearchParams(location.search).get("table")) newGame();
 draw();
+
+// ---------- the first visit ----------
+greet("attaque", {
+  lessons: course, blurb: "Two armies that hide their ranks: find the other flag and take it.", ready: () => !!V?.G,
+  controls: [
+    { say: "First your army: tap two pieces to swap them, or *Shuffle* them all. *Ready* starts the battle.", at: () => [button("Shuffle"), button("Ready")] },
+    { say: "Then tap one of your pieces and a marked square. Where two pieces meet, both ranks are shown and the lower one falls.", at: () => $("stage") },
+  ],
+  spots: { Coach: () => button("Hint") },
+});

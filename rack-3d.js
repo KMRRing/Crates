@@ -106,14 +106,7 @@ export function createBoard3d(host, opts = {}) {
   const bar = document.createElement("div");
   bar.className = "rk3-bar";
   bar.append(slideBtn, topBtn);
-  const tip = document.createElement("p");
-  tip.className = "rk3-tip"; tip.textContent = "Tap a square to lay your tile · drag turns the board · pinch zooms · tap beside it twice to reset";
-  let tipSeen = false;
-  try { tipSeen = !!localStorage.getItem("rack:tip3d"); } catch { /* storage may be blocked */ }
-  tip.hidden = tipSeen;
-  const dropTip = () => { if (tip.hidden) return; tip.hidden = true; try { localStorage.setItem("rack:tip3d", "1"); } catch { /* storage may be blocked */ } };
-  const tipTimer = tipSeen ? 0 : setTimeout(dropTip, 9000);
-  host.replaceChildren(canvas, tip, bar);
+  host.replaceChildren(canvas, bar);
 
   const scene = new THREE.Scene();
   // a perspective camera made from an orthographic one's parts (the bundle has none), as Go's is
@@ -400,13 +393,13 @@ export function createBoard3d(host, opts = {}) {
     },
     pinchEnd: () => { pinch = null; },
     turn: (dx, dy, shift, x, y) => {
-      dropTip(); tw = null;
+      tw = null;
       if (shift || moving) panBy(...canvasPoint(x - dx, y - dy), ...canvasPoint(x, y));
       else orbit(az - dx * 0.008, el + dy * 0.006);
     },
     tap: (cx, cy) => {
       const cell = cellAtScreen(cx, cy);
-      if (cell >= 0) { lastTap = null; dropTip(); opts.onTap?.(cell); return; }
+      if (cell >= 0) { lastTap = null; opts.onTap?.(cell); return; }
       const now = performance.now();       // two taps beside the board turn the view back to where it began
       if (lastTap && now - lastTap.t < 350 && Math.hypot(cx - lastTap.x, cy - lastTap.y) < 30) { lastTap = null; reset(); } else lastTap = { t: now, x: cx, y: cy };
     },
@@ -423,10 +416,10 @@ export function createBoard3d(host, opts = {}) {
   canvas.addEventListener("lostpointercapture", e => { if (gesture.busy && !e.target.hasPointerCapture?.(e.pointerId)) lift(e); });
   canvas.addEventListener("contextmenu", e => e.preventDefault());
   slideBtn.addEventListener("click", () => { moving = !moving; slideBtn.setAttribute("aria-pressed", String(moving)); });
-  topBtn.addEventListener("click", () => { dropTip(); top(); });
+  topBtn.addEventListener("click", () => top());
 
   // ---------- drawing: a frame only when something moved ----------
-  let shown = false, held = false, frameId = 0, lastFrame = 0, lostTimer = 0, skinStale = false;
+  let shown = false, held = false, drawn = false, frameId = 0, lastFrame = 0, lostTimer = 0, skinStale = false;
   const still = calm();
   /** Advances the glide and the drops to `now`; says whether more frames are due. */
   function step(now) {
@@ -447,7 +440,7 @@ export function createBoard3d(host, opts = {}) {
   }
   function frame(now) {
     frameId = 0;
-    if (!shown || held || document.hidden) return;
+    if (!shown || (held && drawn) || document.hidden) return;             // held before its first picture (a first visit, welcome.js), it draws that one
     if (now - lastFrame < FRAME_MS - 2) { frameId = requestAnimationFrame(frame); return; }
     lastFrame = now;
     if (skinStale) { skinStale = false; applySkin(false); }
@@ -455,13 +448,13 @@ export function createBoard3d(host, opts = {}) {
     if (dirty) {
       if (shadowDirty) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
       renderer.render(scene, camera);
-      dirty = false;
+      dirty = false; drawn = true;
     }
     if (more) frameId = requestAnimationFrame(frame);
   }
   function wake() {
     dirty = true;
-    if (!shown || held) return;
+    if (!shown || (held && drawn)) return;
     if (!frameId) frameId = requestAnimationFrame(frame);
   }
   function show(on) {
@@ -481,7 +474,7 @@ export function createBoard3d(host, opts = {}) {
   applySkin(true);
 
   function dispose() {
-    clearTimeout(tipTimer); clearTimeout(lostTimer);
+    clearTimeout(lostTimer);
     show(false); ro.disconnect(); mo.disconnect(); mq.removeEventListener?.("change", onScheme);
     for (const g of [boxGeo, faceGeo, tileGeo, roomGeo, tableGeo, columnGeo, ...glyphGeo]) g.dispose();
     for (const t of textures) t.dispose();

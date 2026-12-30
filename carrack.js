@@ -7,13 +7,15 @@ import {
   hasFactor, sourcesOf, portValue, closedTo, active, fleetsAt,
 } from "./carrack-rules.js";
 import { PORTS, LANES, GOODS, REGIONS, BY_REGION, W, H, labelBox } from "./carrack-map.js";
-import { createGlobe } from "./carrack-board.js";
+import { createGlobe, nameAt, DOT } from "./carrack-board.js";
 import { seatPage } from "./seats-ui.js";
 import { shuffle } from "./seats.js";
 import { bindSwitcher, APPS } from "./apps.js";
 import { part, choice, action, line, onPause } from "./menu.js";
 import { ramp } from "./ramp.js";
 import { createCourse, progressOf } from "./course.js";
+import { greet } from "./welcome.js";
+import { walked, markWalked } from "./walk.js";
 import { COURSE, mapStage } from "./carrack-course.js";
 import { botOrders } from "./carrack-bot.js";
 import { verdict } from "./carrack-coach.js";
@@ -22,7 +24,7 @@ import { busy } from "./loading.js";
 import { sure } from "./sure.js";
 import { seatRounds } from "./random.js";
 import { IN_FRAME, noteStreak } from "./suite.js";
-import { wants3D, onDefaultChange } from "./mode3d.js";
+import { wants3D, onDefaultChange, onTried } from "./mode3d.js";
 import "./pwa.js";
 
 const $ = id => document.getElementById(id);
@@ -61,6 +63,7 @@ delete look.map;
 if (look.view !== "globe" && look.view !== "flat") delete look.view;
 const mapNow = () => (wants3D(look.view, "globe") ? "globe" : "flat");
 const saveLook = () => write(VIEW, look);
+onTried(VIEW, "view", () => { delete look.view; saveLook(); });
 
 let toastTimer = 0;
 function toast(msg, ms = 2600) {
@@ -247,7 +250,7 @@ function drawFlat(s, seat, reachSet) {
     if (ui.sel === p.i || ui.sail === p.i) svg += `<circle class="cr-ring on" cx="${p.x}" cy="${p.y}" r="8"/>`;
     if (s.fort[p.i]) svg += `<rect class="cr-fort" x="${p.x - 5.6}" y="${p.y - 5.6}" width="11.2" height="11.2"/>`;
     svg += `<circle class="cr-dotp${own < 0 ? " free" : ""}" cx="${p.x}" cy="${p.y}" r="3.6"${own >= 0 ? ` style="fill:${seatColour(own)}"` : ""}/>`;
-    svg += `<text class="cr-name" x="${box.x.toFixed(1)}" y="${(box.y + 6.3).toFixed(1)}">${esc(p.name)}</text>`;
+    svg += `<text class="cr-name" data-name="${p.i}" x="${box.x.toFixed(1)}" y="${(box.y + 6.3).toFixed(1)}">${esc(p.name)}</text>`;
     const items = [...fleetsHere(s, p.i).map(f => ({ ...f, kind: "fleet" })), ...factorsHere(s, p.i).map(k => ({ seat: k, kind: "fac" }))];
     if (items.length) {
       const spot = spots.get(p.i), y0 = +spot.y.toFixed(1);
@@ -280,6 +283,8 @@ $("flat").addEventListener("click", e => {
     const d = (p.x - x) ** 2 + (p.y - y) ** 2;
     if (d < bd) { bd = d; best = p.i; }
   }
+  const named = bd < DOT * DOT ? null : nameAt(svg, e.clientX, e.clientY);
+  if (named != null && active(V.state, named)) best = named;
   tapPort(best < 0 ? null : best);
 });
 
@@ -660,9 +665,10 @@ function choosePower() {
     dlg.showModal();
   });
 }
-async function newGame() {
+/** `first`: nobody has played here yet, so no list of nine powers to choose from: Venice, three fleets at home and the near seas round it. */
+async function newGame({ first = false } = {}) {
   if ($("endDlg").open) $("endDlg").close();
-  const mine = await choosePower();
+  const mine = first ? "venice" : await choosePower();
   if (!mine) return;
   opts.mine = mine; saveOpts();
   ui.tab = "orders"; ui.roundKey = ""; ui.draftKey = "";
@@ -706,41 +712,15 @@ ${POWERS.map(p => `<p><b>${esc(p.name)}</b>. ${esc(SPECIAL[p.id])}</p>`).join(""
 <p>Dates are the history's: the Peterhof closed 1494 to 1514; da Gama at Calicut 1498; Goa 1510; Malacca 1511; Egypt 1517; Iwami silver 1526; Potosí 1545; the galleons from 1565; Yuegang opened 1567; the VOC 1602; Banda 1621; Japan closed 1633 to 1639; the Ming fall 1644. Figures that historians dispute (the enslaved, deaths at Banda) are given as argued in the event's note.</p>`;
 function showRules() { $("rulesHead").textContent = "Rules"; $("rulesBody").innerHTML = RULES; $("rulesDlg").showModal(); }
 
-let step = 0;
-function walkSteps() {
-  const s = V?.state, seat = V?.seat ?? 0;
-  const pw = s ? POWERS[s.pw[seat]] : POWERS[0];
-  const home = s ? PORTS.filter(p => s.fl[seat][p.i] > 0).map(p => `${p.name} (${s.fl[seat][p.i]})`).join(", ") : "";
-  return [
-    ["You are " + pw.name, `<p>${esc(SPECIAL[pw.id])}</p>${s ? `<p>You start with <b>${s.si[seat]} silver</b>, fleets at ${esc(home)}, and hold ${held(s, seat)} ${held(s, seat) === 1 ? "port" : "ports"}. Your colour on the map is <i class="cr-dot" style="background:${seatColour(seat)}"></i>.</p>` : ""}<p>You play the whole game against the other powers: computers, or friends at a table. Nobody sees anyone's orders until the year resolves.</p>`],
-    ["The map", `<p>Thirty-six ports from Lübeck to Nagasaki. Lines are sea lanes: solid is open water, dashed is the monsoon (one way a year), dotted a caravan road, × pirates. A round dot is a port: coloured when a power holds it, hollow when none does. A coloured square with a number is that power's fleets, a diamond a factor, a frame round the dot a fort.</p><p>The list in the top right is the standing now. Tap any port to read it.</p>`],
-    ["Your first order", `<p>Tap a port where you have a fleet. The <b>Orders</b> tab offers <i>Sail from here</i>. The ports you can reach in three days are ringed; tap one, choose how many fleets, and add the order. A toll or pirates may be on the way, and the tab says so.</p><p>A fleet in a port with a free source of goods is worth a factor next.</p>`],
-    ["Factors, fleets and forts", `<p>A <b>factor</b> (2 silver) is a counting-house in a port you do not hold: it counts a point and puts you in a good's source (two factors together earn 1 silver a year). It needs a fleet in the port. Later, a <b>claim</b> (4) turns a factor in an unheld port into a port you hold, worth 2 and its yearly value.</p><p>Build fleets and forts only at ports you hold.</p>`],
-    ["Goods and monopolies", `<p>The <b>Standings</b> tab lists the six goods and who is in each source port. One port in a good pays 1 a year. The most ports of a good, at least two, alone, is a <b>monopoly</b>: 3 a year and 3 standing. Contest a rival's monopoly by getting a factor into their source ports.</p>`],
-    ["Fighting, and what it costs", `<p>To attack, sail with the attack option in the destination's list. It shows your chance of taking the port. Attacking a port is a bombardment of the people living there: <b>one grievance token, win or lose</b>, −2 standing each at the end, paid down only in silver. Four tokens bring unrest at home.</p>`],
-    ["The year resolves", `<p>Send your orders (three at most). When every power has, the <b>Last year</b> tab tells it: sailings, builds, battles with the dice, income, and the era's events from history set down plainly, with the grievance they cost the powers concerned.</p><p>Eight years run from 1480 to 1650. Most standing wins.</p>`],
-  ];
-}
-function showWalk() {
-  const steps = walkSteps(), [title, html] = steps[step];
-  $("rulesHead").textContent = `First game ${step + 1}/${steps.length}`;
-  $("rulesBody").innerHTML = `<h3 class="cr-walk-h">${esc(title)}</h3>${html}<div class="cr-walk-go"><button type="button" class="btn" id="walkBack" ${step ? "" : "disabled"}>Back</button><button type="button" class="btn primary" id="walkNext">${step === steps.length - 1 ? "Play" : "Next"}</button></div>`;
-  $("walkBack").onclick = () => { step--; showWalk(); };
-  $("walkNext").onclick = () => { if (step === steps.length - 1) $("rulesDlg").close(); else { step++; showWalk(); } };
-  if (!$("rulesDlg").open) $("rulesDlg").showModal();
-}
-function openWalk() { step = 0; write(SEEN, 1); showWalk(); }
-
 function openMenu() {
   levelNow();   // the ramp read before the shared level row is made (22 Nov 2026: no row until a game had read it)
   const body = $("menuBody");
   body.replaceChildren();
   const play = part(body, "play");
-  if (page.host) play.append(action("New game", newGame, "primary"));
+  if (page.host) play.append(action("New game", () => newGame(), "primary"));
   page.menu(play);
   const cp = progressOf("carrack", COURSE);
   play.append(action(cp.done ? `Learn: ${cp.done} of ${cp.of} lessons done` : "Learn Carrack, from the first year", () => course.open()));
-  play.append(action("First game: a walkthrough", openWalk, "link"));
   const content = part(body, "content");
   content.append(choice("Powers at the table", [2, 3, 4, 5, 6].map(n => [n, String(n)]), opts.n, v => { opts.n = Number(v); saveOpts(); }));
   content.append(line("Applies from the next game. At a table the other seats go to the friends who sit down."));
@@ -772,6 +752,31 @@ $("panelBtn").addEventListener("click", () => { look.min = !look.min; saveLook()
 onDefaultChange(() => { if (!look.view && V) draw(); });   // Settings' 2D mode, live
 onPause(() => {}, () => {});
 window.__carrack = { page, get view() { return V; }, ui, opts, look, get globe() { return globe; } };
-if (!page.view.G && !page.atTable && !IN_FRAME && !new URLSearchParams(location.search).get("table")) newGame();
+if (!page.view.G && !page.atTable && !IN_FRAME && !new URLSearchParams(location.search).get("table")) newGame({ first: !read(SEEN, 0) });
 draw();
-if (!read(SEEN, 0) && !IN_FRAME && !page.atTable && !new URLSearchParams(location.search).get("table")) setTimeout(openWalk, 400);
+
+// ---------- the first visit ----------
+// The first game was seven sheets of text over the choice of a power (the audit, 30 Dec 2026); now the first year is played on
+// the map: a port, a sailing, the orders sent.
+const walkPort = p => $("board").querySelector(`[data-name="${p}"]`)?.closest("g");      // its dot, name and fleets
+/** The port of yours with the most fleets free, where the first order starts. */
+const homePort = () => { const f = V.state.fl[V.seat]; return f.indexOf(Math.max(...f)); };
+const actBtn = act => $("panel").querySelector(`[data-act="${act}"]`);
+if (read(SEEN, 0) && !walked("carrack", "first")) markWalked("carrack", "first");      // the text version, read before this one
+let walkYear = 0;
+greet("carrack", {
+  lessons: course, blurb: "Trading powers from the Baltic to Japan, 1480 to 1650. The most standing after eight years wins.",
+  ready: () => !!V?.G && V.state.step === "orders" && !!walkPort(homePort()),
+  again: () => { if (!V?.G || V.state.step === "over") return newGame({ first: true }); ui.tab = "orders"; ui.sel = ui.sail = ui.to = null; draw(); },
+  steps: () => [
+    { say: () => `You are *${POWERS[V.state.pw[V.seat]].name}*. A coloured dot is a port someone holds, a square with a number that many fleets, a diamond a trading house.`, at: () => walkPort(homePort()), begin: () => write(SEEN, 1) },
+    { say: () => `Your fleets lie at *${PORTS[homePort()].name}*. Tap it.`, at: () => walkPort(homePort()), until: () => ui.sel === homePort() || ui.sail != null },
+    { say: "What you can do there is listed here. *Sail from here*.", at: () => actBtn("sail"), until: () => ui.sail != null },
+    { say: "The ports within three days are ringed. Tap one, on the map or in the list. A free port is worth the most.", at: () => $("board"), until: () => ui.to != null || ui.draft.length > 0 },
+    { say: "Choose how many fleets go, then add the order.", at: () => [$("panel").querySelector('.cr-n-row + .cr-acts [data-act="add"]'), $("panel").querySelector(".cr-n-row")], until: () => ui.draft.length > 0, done: "One order, of up to three a year." },
+    { say: "Nobody sees your orders. Send them, and every power's are carried out at once.", at: () => $("bar"), begin: () => { walkYear = V.state.round; }, until: () => V.state.round !== walkYear || V.state.pend[V.seat] !== 0 || ui.tab === "year" },
+    { say: "*Last year* tells what came of it: sailings, battles, income, and that year's history.", at: () => $("tabs") },
+    { say: "A fleet in a port may *found a factor*, a trading house, for 2 silver: a point, and a foot in that port's goods. The most ports of one good is a monopoly: 3 silver a year.", at: () => $("tabs").querySelector('[data-tab="standings"], [data-tab="stand"]') || $("tabs") },
+  ],
+  spots: { Map: () => $("board"), "Coach help": () => $("panel") },
+});

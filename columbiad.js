@@ -21,6 +21,8 @@ import { PROOFS } from "./columbiad-proofs.js";
 import { OWNER, waysOf } from "./columbiad-hint.js";
 import { busy } from "./loading.js";
 import { calm as calmNow } from "./motion.js";
+import { greet } from "./welcome.js";
+import { walked, walkNow } from "./walk.js";
 
 const $ = id => document.getElementById(id);
 // CAMP: { at (the level being played, 0 on), stars (the most won in each), bull (whether the ring's inner third was struck) }.
@@ -219,9 +221,9 @@ function render() {
   renderTip();
   if (typeof measure === "function") measure();
   const seen = read(SEEN, false);
-  $("hint").hidden = !!seen || IN_FRAME || phase !== "aim";
+  $("hint").hidden = !!seen || IN_FRAME || phase !== "aim" || !!walkNow() || !walked("columbiad", "first");      // the walk says it, the first time
   if (!$("hint").hidden) $("hint").textContent = "Pull back like a slingshot: the shot flies the other way, and a longer pull is more power. Press Launch; the arrows fine-tune.";
-  else if (phase === "aim" && S.shots === 0 && lvl.note && !noted.has(lvl.id)) { noted.add(lvl.id); say(lvl.note, 5200); }
+  else if (phase === "aim" && S.shots === 0 && lvl.note && !noted.has(lvl.id) && !(camp.at === 0 && !walked("columbiad", "first"))) { noted.add(lvl.id); say(lvl.note, 5200); }
 }
 function say(words, ms = 2400) {
   const n = $("say");
@@ -675,3 +677,23 @@ measure();
 // (Korbi, 10 Nov 2026: the game opens on the campaign, the first level for a new player, not on the daily, whatever the tile was tapped for; the daily is in the menu)
 setupLevel();
 settleAway();
+
+// ---------- the first visit ----------
+const onPage = p => (p ? { x: p[0], y: p[1] } : null);
+const worldPoint = (x, y) => { const r = scene.getBoundingClientRect(), [px, py] = view.screenOf(x, y); return [r.left + px, r.top + py]; };
+/** The bodies in the sky and the ring: what the walk's words are about, so its bubble leaves them in view. */
+const inSky = () => [...worldOf(lvl).bodies.flatMap((b, i) => { if (i === worldOf(lvl).fi) return []; const p = bodyAt(lvl, i, 0), [x, y] = worldPoint(...p); return [{ x, y, r: Math.abs(worldPoint(p[0] + b.r, p[1])[0] - x) }]; }),
+  { ...onPage(worldPoint(...ringAt(lvl, lvl.target, 0))), r: 30 }, { ...onPage(worldPoint(...padAt(lvl, 0))), r: 30 }];
+let first = null;                          // the aim as the walk found it
+greet("columbiad", {
+  ready: () => phase === "aim" && camp.at === 0 && !daily,
+  on: () => camp.at === 0 && !daily,
+  again: () => playLevel(0),
+  steps: () => [
+    { say: "The glowing ring is where the shell has to go. The Moon pulls at it on the way: aim past the Moon, and let it bend the shot in.", at: () => ({ ...onPage(worldPoint(...ringAt(lvl, lvl.target, 0))), r: 30 }) },
+    { say: "Aim as with a slingshot: put a finger on the sky and pull back from the gun. The shot flies the other way, and a longer pull is more power.", at: () => ({ ...onPage(worldPoint(...padAt(lvl, 0))), r: 26 }),
+      begin: () => { first = { ...aim }; }, until: () => S.shots > 0 || phase !== "aim" || aim.angle !== first.angle || aim.charge !== first.charge },
+    { say: "The dotted line shows the start of the way. The arrows aim finer. Then *Launch*.", at: () => $("fire"), until: () => S.shots > 0 || phase !== "aim" },
+    { say: "Missed? The trail shows where that one went: change the aim a little and fire again. Fewer shots, more stars.", when: () => phase !== "done", at: () => $("stars") },
+  ].map(s => ({ keep: inSky, ...s })),
+});

@@ -191,7 +191,7 @@ export function createCartel3d(host, { onLost = () => {} } = {}) {
   }
   const ro = new ResizeObserver(() => redraw());
   ro.observe(host);
-  canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); onLost(); });
+  canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); if (!dead) onLost(); });   // dead: its own closing gives the context back, which is no failure (3D, flat, 3D stayed flat: 30 Dec 2026)
   canvas.addEventListener("webglcontextrestored", () => redraw());
 
   /**

@@ -14,6 +14,7 @@ import { roundOver } from "./random.js";
 import { sure } from "./sure.js";
 import { today, arrivedForToday, IN_FRAME } from "./suite.js";
 import { calm as calmNow } from "./motion.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 const DAILY = "ingot:daily", MODE = "ingot:mode", COMMISSIONS = "ingot:commission", FOUNDRY = "ingot:foundry", LEVEL = "ingot:level";
@@ -476,3 +477,7 @@ if (forToday && !IN_FRAME && !(S.kind === "daily" && S.day === today()) && !dayD
 }
 // a first visit (nothing kept, no swipe made yet): the lesson first
 if (!IN_FRAME && !read(TAUGHT, false) && !started() && !read(bestKey("ingot"), 0)) startLesson();
+
+// ---------- the first visit ----------
+// (its own lesson comes first, and How to play is in the menu already)
+greet("ingot", { taught: () => !!read(TAUGHT, false) && !teach });

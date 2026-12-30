@@ -666,7 +666,7 @@ export function createScene(host, hooks = {}) {
       fit();
       if (u >= 1) viewAt = -1; else busy = true;
     }
-    if (play && !play.held) {
+    if (play && !play.held && !paused) {                                // paused, a shot stands still; what changes on the board is still drawn
       const dt = clamp(now - play.at, 0, 120);
       play.at = now;
       play.acc += dt * STEPS_PER_MS;
@@ -694,7 +694,7 @@ export function createScene(host, hooks = {}) {
   }
   function frame(now) {
     frameId = 0;
-    if (!shown || paused || document.hidden) return;
+    if (!shown || document.hidden) return;
     if (!frames && !lite && !defaultIs3D()) goLite(false);
     if (now - lastDraw < 14) { frameId = requestAnimationFrame(frame); return; }
     const began = performance.now();
@@ -704,7 +704,7 @@ export function createScene(host, hooks = {}) {
     frames++;
     const took = performance.now() - began;
     if (frames > 20 && !lite) { slow = slow * 0.92 + took * 0.08; if (slow > 22) goLite(); }     // a phone that cannot keep up: the soft shadows and the sharp pixels go, the physics never
-    if (moving || dirty || play) frameId = requestAnimationFrame(frame);
+    if (moving || dirty || (play && !paused)) frameId = requestAnimationFrame(frame);
   }
   function goLite(redraw = true) {
     lite = true; ratioCap = 1;
@@ -712,7 +712,7 @@ export function createScene(host, hooks = {}) {
     if (redraw) wake();
   }
   function wake() {
-    if (!shown || paused) return;
+    if (!shown) return;
     dirty = true;
     if (!frameId) frameId = requestAnimationFrame(frame);
   }
@@ -857,7 +857,7 @@ export function createScene(host, hooks = {}) {
     },
     get playing() { return !!play; },
     get view() { return { ...view, closeup: closeupOn, easing: viewAt >= 0 }; },
-    pause() { paused = true; touch.cancel(); if (frameId) { cancelAnimationFrame(frameId); frameId = 0; } },
+    pause() { paused = true; touch.cancel(); },
     resume() { paused = false; if (play) play.at = performance.now(); wake(); },
     setShown(on) { shown = on; if (on) wake(); },
     redraw() { applySkin(); },

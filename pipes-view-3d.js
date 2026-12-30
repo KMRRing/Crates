@@ -447,6 +447,7 @@ export function createView({ board, onGesture, onLost, onEvent, detail: detail0 
     const r = host.getBoundingClientRect();
     w = Math.max(1, Math.round(r.width)); h = Math.max(1, Math.round(r.height));
     renderer.setSize(w, h, false);
+    blank = true;
     azH = P.homeAz(w / h, cols, rows); if (!lookOn) { elT = P.homeEl(w / h); el = elT; azT = az = azH; }
     // 13 Nov 2026, Korbi: "there's a gear that has the upright symbol but it's actually horizontal": a movement turned a quarter to fit
     // the screen turns the hand's pieces with it (pipes.css), so a tile shows its piece as it will lie
@@ -456,13 +457,14 @@ export function createView({ board, onGesture, onLost, onEvent, detail: detail0 
   const ro = new ResizeObserver(resize);
   ro.observe(host);
 
+  let blank = true;                          // no picture on the canvas yet (new, or resized): it gets one even while the game stands still
   let raf = 0, last = 0;
   const camBusy = () => Math.abs(az - azT) > 1e-3 || Math.abs(el - elT) > 1e-3 || Math.abs(zoom - zoomT) > 1e-3 || Math.abs(ex - exT) > 1e-3 || Math.abs(panX - panXT) > 1e-3 || Math.abs(panY - panYT) > 1e-3;
   const running = () => motion && driveOn && tMs < runEnd + 700;
   const moving = () => running() || camBusy() || tilting() || (frame && G_.some(r => r.jam || r.locked) && motion) || (parts?.busy?.() && motion);
   function frameFn(ts) {
     raf = 0;
-    if (!shown || held || document.hidden) return;
+    if (!shown || (held && !blank) || document.hidden) return;
     const dt = Math.min(0.06, last ? (ts - last) / 1000 : 0.016), busy = camBusy() || tilting();
     if (!busy && ts - last < FRAME_MS - 2) { raf = requestAnimationFrame(frameFn); return; }
     const t0 = performance.now();
@@ -480,6 +482,7 @@ export function createView({ board, onGesture, onLost, onEvent, detail: detail0 
     if (camBusy()) { az += (azT - az) * k; el += (elT - el) * k; zoom += (zoomT - zoom) * k; ex += (exT - ex) * k; panX += (panXT - panX) * k; panY += (panYT - panY) * k; if (!camBusy()) { az = azT; el = elT; zoom = zoomT; ex = exT; panX = panXT; panY = panYT; } setCamera(); glassFade(); }
     layout();
     renderer.render(scene, camera);
+    blank = false;
     // the detail steps down if the frames are slow, and never back up
     if (settle > 0) settle--;
     else if (ftimes.push(performance.now() - t0) >= 30) { const slow = P.tooSlow(ftimes); ftimes = []; if (autoDetail && detail > 0 && slow) lowerDetail(); }
@@ -487,7 +490,7 @@ export function createView({ board, onGesture, onLost, onEvent, detail: detail0 
     else if (frame && !frame.solved && driveOn && motion) raf = requestAnimationFrame(frameFn);
   }
   function wakeLoop() {
-    if (!raf && shown && !held && !document.hidden) raf = requestAnimationFrame(frameFn);
+    if (!raf && shown && (!held || blank) && !document.hidden) raf = requestAnimationFrame(frameFn);
   }
   function lowerDetail() {
     detail--; settle = P.SETTLE; ftimes = [];
@@ -677,7 +680,7 @@ export function createView({ board, onGesture, onLost, onEvent, detail: detail0 
     animate(ev, done) { if (frame) layout(); renderer.render(scene, camera); if (ev?.type === "run" && frame) playFinish(done); else done?.(); },
     /** A solved level already showing (opened again): turning at once. */
     runNow() { held = false; this.wake(); },
-    stop() { finishTimers.forEach(clearTimeout); finishTimers = []; finishDone = null; held = true; if (raf) cancelAnimationFrame(raf); raf = 0; },
+    stop() { finishTimers.forEach(clearTimeout); finishTimers = []; finishDone = null; held = true; if (raf && !blank) { cancelAnimationFrame(raf); raf = 0; } },
     resume() { held = false; if (frame) { layout(); renderer.render(scene, camera); } wakeLoop(); },
     /** Rings a square once (the workings strip's chips). */
     pulse(c) { marks.pulse(c, screenOf, pxPer()); },
@@ -700,7 +703,7 @@ export function createView({ board, onGesture, onLost, onEvent, detail: detail0 
     },
     setLayerFocus(l) { focus = l; layout(); wakeLoop(); },
     look(on) { setLook(!!on); },
-    setMotion(on) { motion = !!on && !reduced(); held = !on; if (!on) { if (raf) cancelAnimationFrame(raf); raf = 0; } else wakeLoop(); if (frame && !motion) { layout(); renderer.render(scene, camera); } },
+    setMotion(on) { motion = !!on && !reduced(); held = !on; if (on) wakeLoop(); else if (raf && !blank) { cancelAnimationFrame(raf); raf = 0; } if (frame && !motion) { layout(); renderer.render(scene, camera); } },
     /** A tap on the plate wakes a movement that has stopped after its 20 seconds. */
     wake() { if (frame?.solved) { runEnd = tMs + RUN_MS; wake0 = tMs; } wakeLoop(); },
     get stats() { return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, detail }; },

@@ -28,6 +28,7 @@ import { getSync } from "./net.js";
 import { busy, whileBusy, waitMark } from "./loading.js";
 import "./pwa.js";
 import { calm } from "./motion.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 const LEX = ENGLISH;                      // the daily's, the team's and the race's
@@ -980,3 +981,14 @@ if (code && !IN_FRAME) joinRoom(code); else solo();
 
 // for tests and debugging
 window.__assay = { get state() { return S; }, get table() { return T; }, get camp() { return camp; }, get track() { return track; }, typeKey, start, startLevel, playLevel, setTrack, duel, team, switchTo, get prefs() { return prefs; }, setPref, showDone };
+
+// ---------- the first visit ----------
+greet("assay", {
+  ready: () => !!S && !S.over && !S.duel,
+  steps: () => [
+    { say: () => (S.mode === "classic" ? `A word of ${S.len} letters is hidden. Guess one: type any word, then *Enter*.` : "Something is hidden here. Type a first guess of the right length, then *Enter*."), at: () => $("keys"), keep: () => $("boards"), until: () => S.guesses.length > 0 || !!S.over },
+    { say: "Green is the right letter in the right place. Yellow is in there, but somewhere else. Grey isn't in it at all.", at: () => $("boards") },
+    { say: "Every guess narrows it down, and the keys remember what you have learnt.", at: () => $("keys"), keep: () => $("boards") },
+    { say: () => `You have ${($("count").textContent.match(/of (\d+)/) || [])[1] || "six"} guesses.`, at: () => $("count") },
+  ],
+});

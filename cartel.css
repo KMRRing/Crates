@@ -110,6 +110,7 @@ html.calm .ct-log-line.fresh { animation: none; }
   overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .ct-notes::-webkit-scrollbar { display: none; }
 .ct-notes li { flex: none; white-space: nowrap; font-size: .7rem; padding: .02rem .45rem; border-radius: 3px; border: 1px solid rgba(226, 184, 101, .35); color: #F6EEE6; }
+.ct3 .ct-notes li { border-color: var(--tile-edge); color: var(--ink-soft); }   /* with the table in 3D they lie on the page, not on its wood: they were white on parchment (the audit, 30 Dec 2026) */
 
 /* your turn: the tray under the table */
 /* the turn panel keeps one height whatever it shows (the tallest move fits on most phones; it scrolls inside only on

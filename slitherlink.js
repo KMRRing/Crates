@@ -6,7 +6,7 @@
 import { SIZES, HEX_SIZES, SHAPES, TWIST_NAMES, LEVELS, DAILY, NONE, LINE, CROSS, INSIDE, OUTSIDE, puzzleOf, generate, nextMark, withMark, solvedBy, breaks, hintFor, levelOn, startMarks, fitsBoard, twistOn, labelOf } from "./slitherlink-engine.js";
 import { LEVELS as LADDER, CHAPTERS, COUNT, chapterOf, seedOf, kindOf, parOf, starsFor } from "./slitherlink-levels.js";
 import { scale } from "./wide.js";
-import { wants3D, onDefaultChange } from "./mode3d.js";
+import { wants3D, onDefaultChange, onTried } from "./mode3d.js";
 import { sound } from "./slitherlink-sound.js";
 import { edgeAtPoint } from "./slitherlink-3d-geo.js";
 import { bindSwitcher, APPS } from "./apps.js";
@@ -20,6 +20,7 @@ import { busy, load3d } from "./loading.js";
 import { sure } from "./sure.js";
 import { cellEdit, tallyEdit, onceEdit } from "./board-share.js";
 import slkCoop from "./slitherlink-coop.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 const RUN = "slitherlink:run", TIMES = "slitherlink:times", PREFS = "slitherlink:prefs", SPARES = "slitherlink:spares";
@@ -66,6 +67,7 @@ if (!shadeOn(prefs.twist)) prefs.twist = "none";
 if (prefs.view !== "3d" && prefs.view !== "flat") delete prefs.view;
 let viewShown = wants3D(prefs.view, "3d") ? "3d" : "flat";
 const savePrefs = () => { if (!IN_FRAME) write(PREFS, prefs); };
+onTried(PREFS, "view", () => { delete prefs.view; savePrefs(); });
 // Korbi, 4 November 2026: the menu is the minimum it needs to be. Size and level are one hidden ramp, its first rung the old
 // saved choice; the ladder steps up after a puzzle solved without a hint.
 const RUNGS = rungs(SIZES, Object.keys(LEVELS));
@@ -810,7 +812,7 @@ async function solo() {
   const todays = forToday && !IN_FRAME && !(S?.mode === "daily" && S.seed === today());
   if (S) { const s = S; S = null; begin(s); if (!IN_FRAME) refill(chosenKind()); }       // yours is on the board while it asks about today's
   if (todays && (!S || !started() || await sure("Today's puzzle is waiting. Leave the one you've started?", { yes: "Today's puzzle", no: "Keep mine" }))) { start("daily"); return; }
-  if (!S) { if (IN_FRAME) render(); else start("random"); }
+  if (!S) { if (IN_FRAME) render(); else playLevel(camp.at ?? 0); }         // a first visit starts on level 1 (Korbi, 20 Dec 2026; the audit found it on a free puzzle, 30 Dec)
 }
 
 /** The board of a party of two: the room's, drawn each time it moves (coop-page.js). */
@@ -845,3 +847,25 @@ async function joinPartner() {
 if (viewShown === "3d") setView("3d", false);
 onDefaultChange(is3D => { if (!prefs.view) setView(is3D ? "3d" : "flat", false); });      // Settings' 2D mode, live
 if (COOP) joinPartner().catch(e => { console.error(e); solo(); }); else solo();
+
+// ---------- the first visit ----------
+let reason = null;                         // the next step the rules settle, as Hint finds it, and free
+const edgeBox = e => { const [x1, y1, x2, y2] = P.view.epos[e], a = onScreen(x1, y1), b = onScreen(x2, y2); return { x: Math.min(a.x, b.x) - 6, y: Math.min(a.y, b.y) - 6, w: Math.abs(a.x - b.x) + 12, h: Math.abs(a.y - b.y) + 12 }; };
+const reasoned = last => ({
+  say: () => {
+    if (!reason) return "Draw the edges you are sure of, and cross off the ones that can't be part of it.";
+    const lines = reason.set.every(([, v]) => v === LINE), many = reason.set.length > 1;
+    return `${reason.text} ${lines ? `Tap ${many ? "each" : "it"} once to draw ${many ? "them" : "it"}.` : `Tap ${many ? "each" : "it"} twice: once draws a line, twice crosses it off.`}`;
+  },
+  begin: () => { const h = hintFor(P, S.marks), st = h?.step; reason = st ? { set: st.set.map(([e, v]) => [e, String(v)]), text: st.tech === "full" && S.grid[st.cell] === "0" ? "A *0* takes none of its sides, so they are all crossed off." : explain(st) } : null; },
+  when: () => !S.done, at: () => (reason ? reason.set.map(([e]) => edgeBox(e)) : $("board")), until: () => S.done || !reason || reason.set.every(([e, v]) => S.marks[e] === v), next: last,
+});
+greet("slitherlink", {
+  ready: () => !!S && !!P && !S.done && !COOP,
+  again: () => { if (S?.done) return playLevel(camp.at ?? 0); },
+  steps: () => [
+    { say: "One loop runs along these lines, never crossing itself or branching. A number says how many of the four sides of its square the loop takes.", at: () => (modelOn() ? $("model") : $("board")) },
+    reasoned(false), reasoned(false), reasoned(true),
+    { say: "Now go round by yourself. *Hint* gives the next step with its reason, for 30 seconds on the clock.", at: () => $("hintBtn") },
+  ],
+});

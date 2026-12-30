@@ -14,6 +14,8 @@ import { seatRounds } from "./random.js";
 import { IN_FRAME, noteStreak } from "./suite.js";
 import { scale } from "./wide.js";
 import { createCourse, progressOf } from "./course.js";
+import { greet } from "./welcome.js";
+import { button } from "./walk.js";
 import { COURSE, tileStage } from "./bones-course.js";
 import { createRush } from "./bones-rush-ui.js";
 import { bestsLine } from "./rush-core.js";
@@ -428,3 +430,11 @@ window.__bones = { page, get table3() { return table3; }, get view() { return V;
 // the first time, a game is dealt at once: the table is the menu
 if (!page.view.G && !page.atTable && !IN_FRAME && !new URLSearchParams(location.search).get("table")) newGame();
 draw();
+
+// ---------- the first visit ----------
+greet("bones", {
+  lessons: course, blurb: "Match the ends of the line and be first out of tiles.", ready: () => !!V?.G,
+  controls: [
+    { say: "On your turn the tiles that fit stand up: tap one to lay it. When it fits both ends, tap the end you want.", at: () => $("hand") },
+  ],
+});

@@ -17,13 +17,15 @@ import "./pwa.js";
 import { part, choice, toggle, action, line, onPause, isPaused, todayPart } from "./menu.js";
 import { ramp } from "./ramp.js";
 import { rungs, startFor, split } from "./ramp-steps.js";
-import { today, noteDayTime, arrivedForToday, IN_FRAME, reportDuo } from "./suite.js";
+import { today, noteDayTime, arrivedForToday, IN_FRAME, reportDuo, PLAYED_BEFORE } from "./suite.js";
 import { roundOver } from "./random.js";
 import { busy } from "./loading.js";
 import { sure } from "./sure.js";
 import { tallyEdit, onceEdit } from "./board-share.js";
 import { recordEdits, cursorsOf as partnerCursors } from "./digits-coop.js";
 import sudokuCoop from "./sudoku-coop.js";
+import { greet } from "./welcome.js";
+import { button } from "./walk.js";
 
 
 const $ = id => document.getElementById(id);
@@ -865,7 +867,7 @@ async function loadSolo() {
   const todays = forToday && !IN_FRAME && !(S?.mode === "daily" && S.grid.seed === today());
   if (S) begin(S);                                   // yours is on the board while it asks about today's
   if (todays && (!startedSolo() || await sure("Today's grid is waiting. Leave the one you've started?", { yes: "Today's grid", no: "Keep mine" }))) { await start("daily"); return; }
-  if (!S && !IN_FRAME) await start("daily");         // a first visit opens today's grid; a partner's frame shows only theirs
+  if (!S && !IN_FRAME) await start(PLAYED_BEFORE ? "daily" : "random");         // today's grid, but a newcomer's first is an easy one (suite.js); a partner's frame shows only theirs
 }
 
 /** The grid of a party of two: the room's, drawn each time it moves (coop-page.js). */
@@ -907,3 +909,21 @@ const forToday = arrivedForToday();
 if (COOP) joinPartner().catch(e => { console.error(e); loadSolo(); });
 else if (duel.inAddress) duel.join().then(ok => { if (!ok) loadSolo(); });
 else loadSolo();
+
+// ---------- the first visit ----------
+// the first square is worked out with the player, as Hint would find it, and free
+let firstCell = null, digitsThen = 0;
+const digitsNow = () => S.entries.v.reduce((n, v) => n + (v ? 1 : 0), 0);
+function findFirst() {
+  const h = hintFor({ view: { ...soloView(), shape: SH }, placed: S.entries.v, notes: S.entries.n, solutionAt: i => P.solution[i] }), at = h?.step?.place?.[0];
+  firstCell = at == null ? null : { at, text: h.text };
+}
+greet("sudoku", {
+  ready: () => !M && !!S && !!P && !S.done && !!$("board").childElementCount,
+  steps: () => [
+    { say: () => ({ x: "Every row, column, heavy box and both long diagonals hold 1 to 9, once each.", jigsaw: "Every row, column and heavy outlined region holds 1 to 9, once each.", killer: "Every row, column and heavy box holds 1 to 9, once each. The numbers in a dashed cage add up to its corner." }[S.grid.rules] || "Every row, column and heavy box holds 1 to 9, once each."), at: () => $("board") },
+    { say: () => (firstCell ? `${firstCell.text} Tap it.` : "Tap an empty square."), begin: findFirst, at: () => (firstCell ? board.cellEl(firstCell.at) : $("board")), until: () => (firstCell ? S.sel === firstCell.at || !!S.entries.v[firstCell.at] : S.sel >= 0) },
+    { say: "Now the number.", at: () => $("pad"), begin: () => { digitsThen = digitsNow(); }, until: () => digitsNow() > digitsThen || (firstCell && !!S.entries.v[firstCell.at]) },
+    { say: "*Notes* writes small numbers for what a square might still be. *Hint* shows the next square like this one, for 30 seconds on the clock.", at: () => [button("Notes"), button("Hint")] },
+  ],
+});

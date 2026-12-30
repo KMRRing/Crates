@@ -18,7 +18,8 @@ import { sure, notice } from "./sure.js";
 import { roundOver } from "./random.js";
 import { IN_FRAME } from "./suite.js";
 import { load3d } from "./loading.js";
-import { walk } from "./walk.js";
+import { greet } from "./welcome.js";
+import { walk, walked } from "./walk.js";
 
 const $ = id => document.getElementById(id);
 const SVG = "http://www.w3.org/2000/svg";
@@ -79,6 +80,7 @@ function resume() { const g = savedGame(); if (g) begin(g); else newRun(); }
 /** The twist a chapter brings, said once, the first time a level of it opens. */
 async function introduce() {
   if (!inVoyage() || IN_FRAME || S.turns > 0 || S.status !== "play") return;
+  if (level() === LEVELS[0] && !walked("drift", "first")) return;             // its walk says it, on the quay itself
   const ch = CHAPTERS[level().chapter], seen = read(SEEN, [], Array.isArray);
   if (seen.includes(ch.id)) return;
   write(SEEN, [...seen, ch.id]);
@@ -380,7 +382,7 @@ function walkFirst() {
       done: "The wind blew: every crate slid until something stopped it." },
     { say: "Three crates of one good in a line ship, and count towards the orders. Lay so the wind lines them up.", at: () => $("orders"), until: () => shipped() > 0,
       done: "Shipped." },
-    { say: "Fill every order within the turns. Par is how few turns it can take.", at: () => $("strip"), until: () => S.status !== "play", done: "Orders filled." },
+    { say: "Fill every order within the turns. Par is how few turns it can take.", at: () => $("strip"), until: () => S.status !== "play", next: true },
   ], { on: () => inVoyage() && level() === LEVELS[0] });
 }
 
@@ -618,12 +620,11 @@ $("nextBtn").addEventListener("click", () => playLevel(Math.min(cur + 1, LEVELS.
 // drift:view is the player's own choice ("3d" or "flat"), written only when they make it; else the suite's default (mode3d.js)
 async function makeView() {
   view?.dispose();
-  view = null;
+  view = flatView;                         // until the 3D is loaded: the menu and a pause ask the view things in the meantime
   if (wants3D(read(VIEW, null), "3d")) {
     try { view = (await load3d(import("./drift-3d.js"))).create3D(field); }
     catch (err) { console.warn("Drift: no 3D here, so the quay is drawn flat.", err); }
   }
-  view ||= flatView;
   field.classList.toggle("is3d", !view.flat);
 }
 new MutationObserver(() => view?.theme()).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-mode"] });
@@ -636,3 +637,6 @@ window.__drift = { get state() { return S; }, get rules() { return R; }, get vie
 
 await makeView();
 resume();
+
+// ---------- the first visit: its walk comes with the first level (above); then the settings ----------
+greet("drift", { taught: () => walked("drift", "first"), replay: () => { setMode("voyage"); playLevel(0); } });

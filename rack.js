@@ -13,6 +13,7 @@ import { IN_FRAME, noteStreak } from "./suite.js";
 import { wants3D } from "./mode3d.js";
 import { load3d } from "./loading.js";
 import "./pwa.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 const OPTS = "rack:opts", RECORD = "rack:record", VIEW = "rack:view";
@@ -349,3 +350,28 @@ if (!page.view.G && !page.atTable && !IN_FRAME && !new URLSearchParams(location.
 draw();
 applyView();
 setTimeout(() => warm(levelNow()), 400);                                    // the computer's word list, built while you look at the board
+
+// ---------- the first visit ----------
+const yours = () => !!V?.G && !V.over && V.seat != null && myTurn(V);
+/** Where a square is on the page, on whichever board is showing. */
+const square = i => (in3d && board3d ? { ...board3d.cellScreen(i), r: 14 } : $("board").querySelector(`[data-i="${i}"]`));
+const middle = (CELLS - 1) / 2;
+greet("rack", {
+  hold: true,
+  ready: () => !!V?.G && !V.over && V.seat != null && $("rack").childElementCount > 0 && !making3d,
+  again: () => { if (!V?.G || V.over) newGame(); },
+  steps: () => [
+    { hold: true, say: "Make words on the board from your seven tiles. The small number is what a tile is worth; the highest score wins.", at: () => $("rack") },
+    { hold: true, say: "Some squares count more: *2L* and *3L* a letter, *2W* and *3W* the whole word.", at: () => $("boardBox"), dock: true },
+    { hold: true, say: "Drag to turn the board and pinch to zoom. *Slide* makes a finger move it instead, *Top* looks straight down, and two taps beside it put it back.", at: () => $("board3d").querySelector(".rk3-bar"), when: () => in3d },
+  ],
+  moments: [
+    { id: "turn", when: yours, steps: () => [
+      { say: "Your turn. Tap a tile.", at: () => $("rack"), until: () => !yours() || sel != null || pend.size > 0 },
+      { say: isEmptyBoard(V.state.board) ? "Now a square for it. The first word has to cross the star." : "Now a square for it. Your word has to join a word that's there.",
+        at: () => (isEmptyBoard(V.state.board) ? square(middle) : $("boardBox")), dock: true, until: () => !yours() || pend.size > 0 },
+      { say: "Go on until it's a word. Here you see what it's worth, or why it can't stand. Tap a tile on the board to take it back.", at: () => $("status"), keep: () => $("rack") },
+      { say: "*Play* it when it's good. *Swap* changes tiles you can't use, for your turn. Stuck? The menu has *Show me the best word*.", at: () => $("bar"), when: yours, next: true, until: () => !yours() },
+    ] },
+  ],
+});

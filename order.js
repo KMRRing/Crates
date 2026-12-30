@@ -19,6 +19,7 @@ import { showPicture, pictureName, nameIn } from "./pics.js";
 import { sideways } from "./wide.js";
 import { bindSwitcher, APPS } from "./apps.js";
 import { part, choice, action, line, todayPart } from "./menu.js";
+import { topicsPart } from "./topics-ui.js";
 import { sure } from "./sure.js";
 import { today, arrivedForToday, dailyDue, soloHref, IN_FRAME } from "./suite.js";   // the day, the same for everyone (UTC)
 import { roundOver } from "./random.js";
@@ -26,6 +27,8 @@ import { createTogether } from "./together.js";
 import { roomInAddress, joiningWords } from "./rooms.js";
 import { busy, waitMark } from "./loading.js";
 import "./pwa.js";
+import { greet } from "./welcome.js";
+import { around } from "./walk.js";
 
 const $ = id => document.getElementById(id);
 const RUN = "order:run", BEST = "order:best", DAILY = "order:daily", SEEN = "order:seen";
@@ -313,11 +316,9 @@ const backToSolo = () => { if (together.room) together.leave(); else location.re
 
 // ---------- the menu ----------
 let pick = null;                                              // the menu's Order choice: { mode }
-/** What the menu says of the topics for a mode: where they stand and a link to Settings' control (none for the stories,
- *  which have no topics). Alone, a random run is dealt from them and today's from every topic; at a table, the next game
- *  is dealt from the dealer's. */
-function topicsFor(box, mode, solo = false) {
-  if (topicsIn(mode).length) box.append(...topicsPart(box, solo ? "Today's run deals every topic" : "The table's next game is dealt from the topics of whoever deals it"));
+/** The menu's way to the topics, for a mode dealt from them (the stories have none). */
+function topicsFor(box, mode) {
+  if (topicsIn(mode).length) box.append(...topicsPart());
 }
 function openMenu() {
   const body = $("menuBody");
@@ -382,3 +383,16 @@ window.addEventListener("pageshow", e => { if (e.persisted) together.resync(); }
 
 // for tests and debugging
 window.__order = { get state() { return S; }, get table() { return G; }, place, together };
+
+// ---------- the first visit ----------
+const orNow = () => G || S;
+let orLives = 3, orPlaced = 0;
+greet("order", {
+  ready: () => !!orNow() && !orNow().over && !!document.querySelector(".or-gap"),
+  steps: [
+    { say: () => (orNow().mode === "dates" ? "Your line runs from the earliest at the top to the latest." : orNow().mode === "quantities" ? "Your line runs from the smallest at the top to the largest." : "Your line tells a story, from its beginning at the top."), at: () => around($("line").children) },
+    { say: "Where does this one go? Tap the gap it belongs in.", at: () => $("card"), keep: () => [...document.querySelectorAll(".or-gap")], begin: () => { orLives = orNow().lives; orPlaced = orNow().placed; }, until: () => orNow().lives < orLives || orNow().placed > orPlaced || orNow().over,
+      done: () => (orNow().lives < orLives ? "Not there: it goes where it belongs, and a life is gone." : "In its place.") },
+    { say: "The line grows by a card a turn, and the gaps get tighter. Three wrong and the run is over.", at: () => $("lives") },
+  ],
+});

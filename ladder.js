@@ -16,6 +16,7 @@ import { today, noteDayTime, arrivedForToday, dailyDue, IN_FRAME } from "./suite
 import { roundOver } from "./random.js";
 import { busy } from "./loading.js";
 import { createLadderRoom } from "./ladder-room.js";
+import { greet } from "./welcome.js";
 
 
 const $ = id => document.getElementById(id);
@@ -622,3 +623,16 @@ async function solo() {
 // a table in the address: its ladder, with no solo one dealt under it
 if (room.inAddress) room.join().then(ok => { if (!ok) solo(); });
 else solo();
+
+// ---------- the first visit ----------
+let rung = null;                           // the first rung, as Hint would lay it, and free
+greet("ladder", {
+  ready: () => !!G?.run && !G.run.done && G.mode === "solo" && !!$("ladder").childElementCount,
+  steps: () => [
+    { say: () => `Get from *${CAPS(G.P.first ?? G.P.from ?? G.run.top[0])}* to *${CAPS(G.P.last ?? G.P.to ?? G.run.bottom[0])}*, changing one letter at a time. Every rung must be a real word.`, at: () => $("say") },
+    { say: () => (rung ? `Try *${CAPS(rung.word)}*: tap the letter that changes, type the new one, then *Enter*.` : "Tap the letter to change, type the new one, then *Enter*."), at: () => $("ladder"), keep: () => $("kbd"),
+      begin: () => { rung = hintFor(G.P, G.run, G.side); rung = rung && { ...rung, n: G.run.top.length + G.run.bottom.length }; }, until: () => G.run.done || G.run.top.length + G.run.bottom.length > (rung?.n ?? 2) },
+    { say: "*Par* is the fewest steps there are. Each one over it costs a minute.", at: () => $("par") },
+    { say: "Stuck? *Work up* builds from the last word instead, and the two ends meet.", at: () => $("flipBtn") },
+  ],
+});

@@ -10,15 +10,16 @@ import { LEVELS as LADDER, CHAPTERS, COUNT, chapterOf, seedOf, kindOf, parOf, st
 import { scale } from "./wide.js";
 import { bindSwitcher, APPS } from "./apps.js";
 import "./pwa.js";
-import { part, choice, ticks, action, line, onPause, isPaused, todayPart } from "./menu.js";
+import { part, choice, ticks, action, line, onPause, isPaused, todayPart, viewRow } from "./menu.js";
 import { ramp } from "./ramp.js";
 import { rungs, startFor, split } from "./ramp-steps.js";
 import { today, noteDayTime, arrivedForToday, IN_FRAME } from "./suite.js";
-import { wants3D, onDefaultChange } from "./mode3d.js";
+import { wants3D, onDefaultChange, onTried } from "./mode3d.js";
 import { roundOver } from "./random.js";
 import { busy, load3d } from "./loading.js";
 import { sure } from "./sure.js";
-import { walk } from "./walk.js";
+import { greet } from "./welcome.js";
+import { walk, walked } from "./walk.js";
 import { createPatterns } from "./campaign.js";
 
 const $ = id => document.getElementById(id);
@@ -58,6 +59,7 @@ prefs.twists = Array.isArray(prefs.twists) ? prefs.twists.filter(t => TWISTS[t] 
 if (prefs.view !== "model" && prefs.view !== "2d") delete prefs.view;
 let viewShown = wants3D(prefs.view, "model") ? "model" : "flat";
 const savePrefs = () => { if (!IN_FRAME) write(PREFS, prefs); };
+onTried(PREFS, "view", () => { delete prefs.view; savePrefs(); });
 // Korbi, 4 November 2026: the menu is the minimum it needs to be. Size and level are one hidden ramp, its first rung the old
 // saved choice; the ladder steps up after a puzzle solved without a hint. One ramp for the square board, one for the hex board
 // (7 across has no Expert: docs/lanterns.md) and one for the square board with twists on (no Expert: it rarely comes and takes long).
@@ -669,7 +671,7 @@ function walkFirst() {
     reasoned(),
     reasoned(),
     { say: "Stuck later on? Hint shows the next step that can be worked out, for 30 seconds on the clock.", at: () => $("hintBtn") },
-    { say: "Now the rest: every open cell lit, no lantern lit by another, every number met.", at: board, until: () => !!S.done, done: "Solved." },
+    { say: "Now the rest: every open cell lit, no lantern lit by another, every number met.", at: board, until: () => !!S.done, next: true },
   ], { on: () => isLevel(S) && S.lv === 0 });
 }
 
@@ -699,7 +701,7 @@ function showRules() {
     <p>Tap a cell to light a lantern on it, again to dot it (a note that it has none), again to clear it; hold a cell, or right-click it, to dot it at once. Only the lanterns count: the puzzle is solved the moment exactly its answer is lit. Undo and Redo step through your marks, and the menu clears the board.</p>
     <p>A broken rule shows at once, the line under the board saying which: two lanterns shining on each other, a rock with too many, a rock that can't get its number any more, a cell that nothing can light now (outlined in red), all in oxblood. That comes from the rules, never the answer. A number turns green once its rock has all its lanterns. Hint (+${HINT}&nbsp;s) puts a wrong mark right first; otherwise it makes the next step a person would take and says why, the cells it settled ringed in gilt.</p>
     <h4>The sea</h4>
-    <p>The same puzzle, played in 3D: the white cells are shoals, the rocks stand out of the water with their numbers, and a lantern is a lighthouse whose beams sweep out along its rays. 3D is the 3D button under the board or the menu's Play in 3D; the puzzle, the clock and your marks are the same in both. Drag to turn the board, pinch or scroll to zoom, double-tap the water to put it back.</p>
+    <p>The same puzzle, played in 3D: the white cells are shoals, the rocks stand out of the water with their numbers, and a lantern is a lighthouse whose beams sweep out along its rays. 3D is the 3D button under the board, or View in the menu; the puzzle, the clock and your marks are the same in both. Drag to turn the board, pinch or scroll to zoom, double-tap the water to put it back.</p>
     <h4>Levels</h4>
     <p>A puzzle's level is the hardest step it needs, never how many numbers it shows. <b>Easy</b>: the plain rules (a lantern's line has no other; a rock with all its lanterns is closed; a rock that needs every cell round it gets them; a cell with one place to be lit from gets a lantern there). <b>Medium</b>: looking ahead one step too (a lantern that would at once leave a cell dark, or a rock short, isn't there). <b>Hard</b>: a short supposition, a lantern put in or taken out and followed for a couple of steps until a rule breaks. <b>Expert</b>: a supposition followed to the end, with as few numbers as will do. When no puzzle of the level comes of a size, the nearest is dealt and the line says so.</p>
     <p>The menu's <b>Levels</b> are a ladder in chapters, one new twist each, ending in a gauntlet that mixes them. Solving a level opens the next; any open level can be played again at any time, and is kept as you left it. The first time a level is the same puzzle for everyone; after that it is a new one. Stars are for the score: one for solving it, two for a score within twice the par, three within the par. <b>Free play</b> chooses the board and any twists; the size and level climb as you solve.</p>
@@ -789,7 +791,8 @@ function openMenu() {
   const play = part(body, "play");
   play.append(action("New puzzle", () => (levels ? confirmLevelBlock() : confirmStart(track === "infinite" ? "infinite" : "random")), "primary"));
   if (S && !S.done && started()) play.append(action("Clear the board", clearBoard));
-  play.append(action(viewShown === "model" ? "Play in 2D" : "Play in 3D", () => setView(viewShown === "model" ? "flat" : "model"), "link"), action("The rules", showRules, "link"));
+  play.append(action("The rules", showRules, "link"));
+  part(body, "settings").append(viewRow(viewShown === "model", on => setView(on ? "model" : "flat")));
   content.append(choice("Play", [["levels", "Levels"], ["free", "Free play"], ["infinite", "Infinite"]], track, v => { setTrack(v).then(() => openMenu()); }));
   if (track === "infinite") {
     const n = patterns.ticked().length;
@@ -899,3 +902,6 @@ async function solo() {
 if (viewShown === "model") setView("model", false);
 onDefaultChange(is3D => { if (!prefs.view && S) setView(is3D ? "model" : "flat", false); });   // Settings' 2D mode, live
 solo();
+
+// ---------- the first visit: its walk comes with the first level (above); then the settings ----------
+greet("lanterns", { taught: () => walked("lanterns", "first"), replay: async () => { await setTrack("levels"); await playLevel(0); }, spots: { View: () => $(viewShown === "model" ? "model" : "board") } });

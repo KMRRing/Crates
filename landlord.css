@@ -60,6 +60,7 @@ html[data-theme="office"][data-mode="night"] { --ll-in: #479EF5; }
 .ll-kitty-name { font-size: .66rem; font-weight: 800; color: var(--ink-soft); text-transform: var(--caps); letter-spacing: calc(.1em * var(--track)); }
 .ll-centre { grid-area: centre; display: grid; align-content: center; justify-items: center; gap: .3rem; text-align: center; min-width: 0; }
 .ll-said { margin: 0; font-size: .86rem; color: var(--ink-soft); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.ll-said small { display: block; font-size: .72rem; }
 .ll-beat { margin: 0; font-size: .86rem; }
 .ll-next { display: block; width: min(9rem, 80%); height: .3rem; border-radius: 2px; background: var(--rule); overflow: hidden; }
 .ll-next i { display: block; height: 100%; background: var(--ll-in); transform-origin: left; }

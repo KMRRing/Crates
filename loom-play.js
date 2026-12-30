@@ -469,6 +469,15 @@ export function createPlay(host) {
       }
       part(body, "about").append(line(`${lv.story} ${thr ? HOW_THREADS_LONG : HOW}`));
     },
+    /** The thread whose clue says most by itself, for the first visit: { clue, of, sure (how many crossings its one float covers wherever it lies), box (round those, on the page), laid() }, or null. */
+    sureFloat() {
+      let col = -1, clue = 0;
+      for (let c = 0; c < p.w; c++) { const runs = p.clues[p.h + c], n = runs.length === 1 ? runs[0][0] : 0; if (2 * n > p.h && n > clue) { col = c; clue = n; } }
+      if (col < 0) return null;
+      const lo = p.h - clue, hi = clue - 1, a = cloth.where(lo * p.w + col), r = cloth.canvas.getBoundingClientRect();
+      const covered = Array.from({ length: hi - lo + 1 }, (_, k) => (lo + k) * p.w + col);
+      return { clue, of: p.h, sure: covered.length, box: { x: r.left + a.x, y: r.top + a.y, w: a.s, h: a.s * covered.length }, laid: () => covered.every(i => cells[i] === WARP) };
+    },
     pause() { if (weaving) { cancelAnimationFrame(weaving); weaving = 0; stopped = true; } },
     resume() { if (stopped) { stopped = false; woven(); } },
     debug: { cloth, get lv() { return lv; }, get p() { return p; }, get cells() { return cells; }, get notes() { return notes; }, setMode, get run() { return run; }, get pending() { return hand.pending; }, get thr() { return thr; }, begin, fresh, showDone, render, hint, conclude, click, save, undo, redo, solve() { for (let i = 0; i < p.n; i++) cells[i] = p.sol[i]; paintAll(); } },

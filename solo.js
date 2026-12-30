@@ -383,6 +383,9 @@ export function createSolo({ setPoolParam, setBoardParam }) {
   return {
     settings: () => store.settings,
     pool: () => store.pool,
+    /** What the first visit's walk points at (app.js): the board's groups, the words picked, and where the run stands. */
+    get now() { const g = game(); return g && board ? { groups: info, picked: selected, found: g.found.length, mistakes: g.mistakes, naming: pendingGroup !== null, done: !!g.done } : null; },
+    fresh,
     /** runCode: from a ?run= link opened on this device. */
     start(pool, code, runCode) {
       active = true;

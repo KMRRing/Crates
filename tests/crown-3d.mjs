@@ -101,7 +101,7 @@ const page = read("crown.js"), view = read("crown-3d.js"), html = read("crown.ht
 check(/defaultIs3D/.test(page) && /from "\.\/mode3d\.js"/.test(page), "with no choice of the player's the suite's setting decides (mode3d.js)");
 check((page.match(/localStorage\.setItem\(VIEW/g) || []).length === 1 && /function setView/.test(page) && !/localStorage\.setItem\(VIEW[^)]*defaultIs3D/.test(page), "the choice is written in one place, only when the player picks (never the default)");
 check(/const VIEW = "crown:view"/.test(page), "the key is the game's own (crown:view)");
-check(/Play in 2D/.test(page) && /Play in 3D/.test(page), "the menu says Play in 3D / Play in 2D");
+check(/viewRow\(!!board3d/.test(page), "the menu's Settings has the View row, 3D or Flat, as every game with both");
 check(!/^import .*crown-3d/m.test(page) && /import\("\.\/crown-3d\.js"\)/.test(page), "three.js comes only when the 3D board is wanted");
 check(/!IN_FRAME && !lost3d/.test(page), "a partner's watching frame and a device that lost WebGL draw the flat board");
 check(/onLost: \(\) => \{ lost3d = true/.test(page) && /webglcontextlost/.test(view), "a lost WebGL context sends the page back to the flat board");

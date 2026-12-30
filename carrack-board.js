@@ -10,6 +10,12 @@ import { calm } from "./motion.js";
 const NS = "http://www.w3.org/2000/svg";
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const CHAR_W = 5.0, NAME_H = 8.5, TAP = 15, PAD = 30;
+export const DOT = 6;                                  // a tap this near a port's dot (board units) is on it, whatever name lies there
+/** The port whose name is under a tap at (cx, cy) on the page, or null: a name is a bigger thing to hit than its dot (30 Dec 2026, the audit). */
+export function nameAt(root, cx, cy, slack = 4) {
+  const t = [...root.querySelectorAll("[data-name]")].find(n => { const r = n.getBoundingClientRect(); return cx > r.left - slack && cx < r.right + slack && cy > r.top - slack && cy < r.bottom + slack; });
+  return t ? Number(t.dataset.name) : null;
+}
 const quiet = () => calm();
 
 /** A name's box beside a dot at (x, y), by the side `at` (e w n s ne nw se sw). */
@@ -128,7 +134,7 @@ export function createGlobe(host, { onTap }) {
       if (p.fort) s += `<rect class="cr-fort" x="${(x - 5.6).toFixed(1)}" y="${(y - 5.6).toFixed(1)}" width="11.2" height="11.2"/>`;
       s += `<circle class="cr-dotp${p.free ? " free" : ""}" cx="${xy[0]}" cy="${xy[1]}" r="3.6"${p.free ? "" : ` style="fill:${p.fill}"`}/>`;
       const nb = names.get(p.i);
-      if (nb) s += `<text class="cr-gname" x="${nb.x.toFixed(1)}" y="${(nb.y + 6.3).toFixed(1)}">${esc(p.name)}</text>`;
+      if (nb) s += `<text class="cr-gname" data-name="${p.i}" x="${nb.x.toFixed(1)}" y="${(nb.y + 6.3).toFixed(1)}">${esc(p.name)}</text>`;
       if (q.chips) {
         p.items.forEach((it, j) => {
           const x0 = q.chips.x + j * 8.5, y0 = q.chips.y;
@@ -173,7 +179,7 @@ export function createGlobe(host, { onTap }) {
     const r = host.getBoundingClientRect(), x = (cx - r.left) / size.k, y = (cy - r.top) / size.k;
     let best = null, bd = TAP * TAP;
     for (const q of shown) { const d = (q.x - x) ** 2 + (q.y - y) ** 2; if (d < bd) { bd = d; best = q.i; } }
-    onTap(best);
+    onTap(bd < DOT * DOT ? best : nameAt(host, cx, cy) ?? best);
   };
   host.addEventListener("pointerdown", e => {
     if (e.button > 0) return;

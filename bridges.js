@@ -15,17 +15,18 @@ import { branchPath } from "./rooms.js";
 import { MIN_ZOOM, clampView, region, toBoard, place, zoomAbout, viewBoxOf, pinchZoom, wheelFactor } from "./bridges-zoom.js";
 import { raceLevel, matchOf, matchValid, nameOf, reportOf } from "./bridges-race.js";
 import { sure } from "./sure.js";
-import { walk } from "./walk.js";
+import { greet } from "./welcome.js";
+import { walk, walked } from "./walk.js";
 import { createPatterns } from "./campaign.js";
 import { miniature } from "./bridges-mini.js";
 import { scale } from "./wide.js";
 import { bindSwitcher, APPS } from "./apps.js";
 import "./pwa.js";
-import { part, choice, action, line, toggle, onPause, isPaused, todayPart } from "./menu.js";
+import { part, choice, action, line, toggle, onPause, isPaused, todayPart, viewRow } from "./menu.js";
 import { ramp } from "./ramp.js";
 import { rungs, startFor, split } from "./ramp-steps.js";
 import { today, noteDayTime, arrivedForToday, IN_FRAME } from "./suite.js";
-import { wants3D, onDefaultChange } from "./mode3d.js";
+import { wants3D, onDefaultChange, onTried } from "./mode3d.js";
 import { roundOver } from "./random.js";
 import { busy, load3d } from "./loading.js";
 
@@ -67,6 +68,7 @@ if (!TWISTS[prefs.twist]) prefs.twist = "none";
 if (prefs.view !== "model" && prefs.view !== "2d") delete prefs.view;
 let viewShown = wants3D(prefs.view, "model") ? "model" : "chart";
 const savePrefs = () => { if (!IN_FRAME) write(PREFS, prefs); };
+onTried(PREFS, "view", () => { delete prefs.view; savePrefs(); });
 // Korbi, 4 November 2026: the menu is the minimum it needs to be. A free puzzle has no twist (the twists stay in the Levels
 // campaign); its size and level are one hidden ramp, its first rung the old saved choice; the ladder steps up after a puzzle
 // solved without a hint.
@@ -895,7 +897,7 @@ function walkFirst() {
     reasoned(),
     reasoned(),
     { say: "Stuck later on? Hint shows the next step that can be worked out, for 30 seconds on the clock.", at: () => $("hintBtn") },
-    { say: "Now the rest: every island its number, and all of them joined into one network.", at: board, until: () => !!S.done, done: "Solved." },
+    { say: "Now the rest: every island its number, and all of them joined into one network.", at: board, until: () => !!S.done, next: true },
   ], { on: () => isLevel(S) && S.lv === 0 });
 }
 
@@ -984,6 +986,7 @@ function levelList(ticks = false) {
   });
   return all;
 }
+const viewSetting = () => viewRow(viewShown === "model", on => setView(on ? "model" : "chart"));
 function openMenu() {
   rampNow();   // the ramp read before the shared level row is made (22 Nov 2026: no row until a game had read it)
   const body = $("menuBody");
@@ -992,7 +995,8 @@ function openMenu() {
     const play = part(body, "play");
     play.append(action("Another puzzle", coopAnother, "primary"));
     if (S && !S.done && started()) play.append(action("Clear the board", clearBoard));
-    play.append(action(viewShown === "model" ? "Play in 2D" : "Play in 3D", () => setView(viewShown === "model" ? "chart" : "model"), "link"), action("The rules", showRules, "link"));
+    play.append(action("The rules", showRules, "link"));
+    part(body, "settings").append(viewSetting());
     const together = part(body, "together");
     together.append(line(`Co-op with ${coop.otherName}: one board for you both. If you both change one link at once, the later change stands.`));
     if (coop.board?.layers?.split != null) together.append(toggle("Split numbers", splitting, setSplit));
@@ -1003,7 +1007,8 @@ function openMenu() {
   }
   if (duel.on) {                                                // at a table: the match, the rules, the next match's difficulty
     const play = part(body, "play"), m = duel.match;
-    play.append(action(viewShown === "model" ? "Play in 2D" : "Play in 3D", () => setView(viewShown === "model" ? "chart" : "model"), "link"), action("The rules", showRules, "link"));
+    play.append(action("The rules", showRules, "link"));
+    part(body, "settings").append(viewSetting());
     duel.menu(part(body, "together"));
     const content = part(body, "content");
     if (m) content.append(line(`This match: ${nameOf(m)}${hasTwist(m.twist) ? ` · ${twistName(m.twist)}` : ""}.`));
@@ -1013,7 +1018,7 @@ function openMenu() {
   const levels = track === "levels", content = part(body, "content"), play = part(body, "play");
   play.append(action("New puzzle", () => (levels ? confirmLevelBlock() : confirmStart(track === "infinite" ? "infinite" : "random")), "primary"));
   if (S && !S.done && started()) play.append(action("Clear the board", clearBoard));
-  play.append(action(viewShown === "model" ? "Play in 2D" : "Play in 3D", () => setView(viewShown === "model" ? "chart" : "model"), "link"));
+  part(body, "settings").append(viewSetting());
   play.append(action("The rules", showRules, "link"));
   content.append(choice("Play", [["levels", "Levels"], ["free", "Free play"], ["infinite", "Infinite"]], track, v => { setTrack(v).then(() => openMenu()); }));
   if (track === "infinite") {
@@ -1276,3 +1281,6 @@ else if (duel.inAddress) duel.join().then(ok => { if (!ok) solo(); });
 else solo();
 if (viewShown === "model") setView("model", false);
 onDefaultChange(is3D => { if (!prefs.view && S) setView(is3D ? "model" : "chart", false); });   // Settings' 2D mode, live
+
+// ---------- the first visit: its walk comes with the first level (above); then the settings ----------
+greet("bridges", { taught: () => walked("bridges", "first"), replay: async () => { await setTrack("levels"); await playLevel(0); }, spots: { View: () => $(viewShown === "model" ? "model" : "board") } });

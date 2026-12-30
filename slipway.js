@@ -11,7 +11,8 @@ import { bindSwitcher, APPS } from "./apps.js";
 import "./pwa.js";
 import { part, action, line, toggle, isPaused, volume } from "./menu.js";
 import { sure } from "./sure.js";
-import { walk } from "./walk.js";
+import { greet } from "./welcome.js";
+import { walk, walked } from "./walk.js";
 import { IN_FRAME } from "./suite.js";
 import { roundOver } from "./random.js";
 import { levelOn } from "./playlog.js";
@@ -238,7 +239,7 @@ function walkFirst() {
     { say: "The list says which pieces to cut: here a bar of three cubes and a single cube.", at: () => $("rules") },
     { say: "Tap the seam between the cube marked 1 and its neighbour: the saw cuts straight through the block there.", at: () => $("cube"), until: () => S.cuts.length > 0,
       done: "Cut: two pieces, each its own colour." },
-    { say: "When every number and the list hold, the block is done. A wrong cut? Undo takes it back.", at: () => $("undoBtn"), until: () => !!S.done, done: "Cut true." },
+    { say: "When every number and the list hold, the block is done. A wrong cut? Undo takes it back.", at: () => $("undoBtn"), until: () => !!S.done, next: true },
   ], { on: () => level === LEVELS[0] });
 }
 function drawClock() { $("clock").textContent = clock(Math.round(S.ms / 1000)); }
@@ -401,3 +402,6 @@ else begin();
 
 // for tests and debugging
 window.__slipway = { get state() { return S; }, get level() { return level; }, use, apply, undoLast, newRun, showHint, get hint() { return hint; }, get hits() { return hits; }, setTool: t => { tool = t; render(); }, get chiselLeft() { return chiselLeft(); } };
+
+// ---------- the first visit: its walk comes with the first round (above); then the settings ----------
+greet("slipway", { taught: () => walked("slipway", "first"), replay: () => newRun(LEVELS[0].id) });

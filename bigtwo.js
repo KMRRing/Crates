@@ -19,6 +19,8 @@ import { createBigTwo3d, plateOf } from "./bigtwo-3d.js";
 import { seatRounds } from "./random.js";
 import { IN_FRAME, noteStreak } from "./suite.js";
 import { createCourse, progressOf } from "./course.js";
+import { greet } from "./welcome.js";
+import { button } from "./walk.js";
 import { cardStage } from "./course-cards.js";
 import { COURSE, judge, hold } from "./bigtwo-course.js";
 import "./pwa.js";
@@ -479,3 +481,13 @@ onPause(() => three?.pause(true), () => three?.pause(false));
 window.__bigtwo = { page, get view() { return V; }, opts, get sel() { return sel; }, course };
 if (!page.view.G && !page.atTable && !IN_FRAME && !new URLSearchParams(location.search).get("table")) newGame();
 draw();
+
+// ---------- the first visit ----------
+greet("bigtwo", {
+  lessons: course, blurb: "Be first out of cards. Every play must beat the one before it.", ready: () => !!V?.G,
+  controls: [
+    { say: "Tap cards to pick them, then *Play*. *Pass* when you can't beat what's down, or would rather wait.", at: () => [$("hand"), button("Play")] },
+    { say: "*Hint* picks a play for you, and says why.", at: () => button("Hint") },
+  ],
+  spots: { Coach: () => button("Hint") },
+});

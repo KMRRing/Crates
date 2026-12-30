@@ -23,13 +23,13 @@
    the UI audit: as columns they stood too tall for a short cloth, their medallions under the banner, and a name was cut short).
    No one sits across, so a row has the room; a name is whole and one line. The plate's edge, not its middle, keeps to the rim. */
 .ll3 .tk-plate:is(.at-l, .at-r) { width: max-content; max-width: 50%; display: grid; grid-template-columns: auto auto; grid-template-areas: "med info" "med tally";
-  column-gap: .45rem; row-gap: .12rem; align-items: center; justify-items: start; text-align: left; padding: .5rem .4rem 1.3rem; margin: -.5rem 0 -1.3rem; top: 34%; }
+  column-gap: .45rem; row-gap: .12rem; align-items: center; justify-items: start; text-align: left; padding: .5rem .4rem 1.3rem; margin: -.5rem 0 -1.3rem; top: 38%; }
 .ll3 .tk-plate:is(.at-l, .at-r) .tk-med { grid-area: med; }
 .ll3 .tk-plate:is(.at-l, .at-r) .tk-info { grid-area: info; text-align: left; min-height: 0; }
 .ll3 .tk-plate:is(.at-l, .at-r) .tk-tally { grid-area: tally; flex-direction: row; align-items: center; gap: .3rem; }
 .ll3 .tk-plate .tk-name { display: block; -webkit-line-clamp: unset; white-space: nowrap; font-size: .8rem; letter-spacing: calc(.02em * var(--track)); }
-.ll3 .tk-plate.at-l { left: .3rem; translate: 50% 0; transform-origin: 0 100%; }
-.ll3 .tk-plate.at-r { left: calc(100% - .3rem); translate: -50% 0; transform-origin: 100% 100%; }
+.ll3 .tk-plate.at-l { left: .8rem; translate: 50% 0; transform-origin: 0 100%; }
+.ll3 .tk-plate.at-r { left: calc(100% - 1.1rem); translate: -50% 0; transform-origin: 100% 100%; }
 .ll3 .tk-centre { top: 44%; }
 /* Korbi, 7 Nov 2026: you lower, so the middle has room; 10 Nov 2026: your cards on the table lay over your medallion and name, so you sit
    on the near rim and your cards lie further in */

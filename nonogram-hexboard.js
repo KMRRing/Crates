@@ -385,6 +385,20 @@ export function createHexBoard(canvas, { onStroke = () => {}, onLine = () => {},
     get small() { layout(); return !!lay?.small; },
     redraw: () => { readColours(); draw(); },
     get layout() { layout(); return lay; },
+    /** Where some cells of one line lie on the page, one point each, and where a line's clue does (for the first visit's walk, nonogram.js). */
+    boxOf(cells) {
+      layout();
+      if (!lay || !cells.length) return null;
+      const b = canvas.getBoundingClientRect(), { m, s, ox, oy } = lay;
+      return cells.map(i => ({ x: b.left + ox + m.cx[i] * s, y: b.top + oy + m.cy[i] * s, r: s * .9 }));
+    },
+    clueBox(line) {
+      layout();
+      const nums = lay?.m.clues[line]?.nums;
+      if (!nums?.length) return null;
+      const b = canvas.getBoundingClientRect(), { s, ox, oy } = lay, xs = nums.map(n => n.x), ys = nums.map(n => n.y), pad = .7;
+      return { x: b.left + ox + (Math.min(...xs) - pad) * s, y: b.top + oy + (Math.min(...ys) - pad) * s, w: (Math.max(...xs) - Math.min(...xs) + 2 * pad) * s, h: (Math.max(...ys) - Math.min(...ys) + 2 * pad) * s };
+    },
     /** Where a cell's centre is on the canvas, in CSS px. */
     centre(i) { layout(); return lay ? { x: lay.ox + lay.m.cx[i] * lay.s, y: lay.oy + lay.m.cy[i] * lay.s } : null; },
   };

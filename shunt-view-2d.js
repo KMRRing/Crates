@@ -10,7 +10,8 @@
 //                                           fx (effect of the preview), pulse ({ e (a lever), hold (the cradle) } or null), done }
 //   view.animate(model, move, done)         plays a shove ({ moved, at, e }) that has just been made, then draw()s the model and calls done
 //   view.hit(clientX, clientY)              -> { kind: "entry", e, legal } | { kind: "hold" } | { kind: "plate" } | null
-//   view.leverAt(e) -> [clientX, clientY]   where a lever is on the page (the tests tap it)
+//   view.leverAt(e) -> [clientX, clientY]   where a lever is on the page (the tests tap it, the first visit rings it)
+//   view.trayBox() -> { x, y, w, h }        and where the queue is
 //   view.setMotion(on)                      gears turn (off: reduced motion, or the game paused)
 //   view.dispose()                          lets go of the board and the tray (the other view takes them over)
 //   view.kind = "2d"
@@ -382,6 +383,7 @@ export function createView({ board, tray }) {
       const l = LEVERS[e], m = board.getScreenCTM(), p = new DOMPoint(l.x, l.y).matrixTransform(m);
       return [p.x, p.y];
     },
+    trayBox() { const r = tray.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; },
     setMotion(on) { motion = !!on && !reduced(); if (motion) wake(); else { if (raf) cancelAnimationFrame(raf); raf = 0; if (model) view.draw(model); } },
   };
   const onVis = () => wake();

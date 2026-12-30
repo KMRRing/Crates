@@ -4,7 +4,7 @@
 // has three lines; nonogram-board.js draws the one, nonogram-hexboard.js the other. This file keeps the run, the clock
 // and the strokes, names the picture, plays the computer (a partner with half the clues)
 // and plays together on duel.js: a race on the same picture, or the clues split between you on one grid.
-import { cellAt, withCell, emptyGrid, EMPTY, CROSS, agrees, drawn, wrongCells, knownFrom, nextStep, scoreOf, creditFor, ownerOf, MISTAKE, HINT, WRONG_NAME, CREDIT } from "./nonogram-engine.js";
+import { linesOf, cellAt, withCell, emptyGrid, EMPTY, CROSS, agrees, drawn, wrongCells, knownFrom, nextStep, scoreOf, creditFor, ownerOf, MISTAKE, HINT, WRONG_NAME, CREDIT } from "./nonogram-engine.js";
 import { flags } from "./menu-flags.js";
 import { regionOf } from "./region.js";
 import { PICTURES, TOPICS, REGIONS, BANDS, SIZES, DAILY, puzzleOf, pictureOf, dealPicture, dailyPicture, namesOf, askOf, siblingsOf, poolOf, madeAlready, remember, ringsOf } from "./nonogram-pictures.js";
@@ -31,6 +31,7 @@ import { cellEdit, tallyEdit, onceEdit } from "./board-share.js";
 import nonogramCoop, { lookValue, looksOf } from "./nonogram-coop.js";
 import { check as checkTyped, normalize } from "./typing.js";
 import * as pile from "./pile.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 const RUN = "nonogram:run", SETTINGS = "nonogram:settings", TIMES = "nonogram:times", SEEN = "nonogram:seen", STATS = "nonogram:stats";
@@ -1205,3 +1206,74 @@ if (settings.mode === "cloth" && !COOP && !duel.inAddress && !hashPicture() && !
   else if (duel.inAddress) duel.join().then(ok => { if (!ok) solo(); });
   else solo();
 }
+
+// ---------- the first visit ----------
+let proof = null;                          // what the clues prove next: { line, cells, ink, why }
+const kindOf = k => (P.hex ? "line" : k < P.h ? "row" : "column");
+/** The line whose clue says most by itself: one run, longer than half of it, so its middle is filled wherever the run lies. */
+function plainLine() {
+  let best = null;
+  if (!P.hex) linesOf(P.w, P.h).forEach((cells, k) => {
+    const clue = P.clues[k], n = clue.length === 1 ? clue[0][0] : 0;
+    if (2 * n > cells.length && (!best || n > best.n) && cells.every(i => cellAt(S.grid, i) === EMPTY)) best = { n, line: k, ink: clue[0][1], cells: cells.slice(cells.length - n, n), of: cells.length };
+  });
+  return best;
+}
+/** The longest stretch of these cells that lie side by side in their line: what one drag can draw. */
+function stretch(line, cells) {
+  if (P.hex) return cells;
+  const out = [[]];
+  for (const i of linesOf(P.w, P.h)[line]) if (cells.includes(i)) out.at(-1).push(i); else if (out.at(-1).length) out.push([]);
+  return out.reduce((a, b) => (b.length > a.length ? b : a));
+}
+/** The next thing the clues prove, in words. */
+function findProof(first) {
+  const plain = first ? plainLine() : null;
+  if (plain) return { ...plain, why: plain.n === plain.of ? `This ${kindOf(plain.line)}'s clue is *${plain.n}*, and it has ${plain.of} cells: all of them are filled.`
+    : `This ${kindOf(plain.line)}'s clue is *${plain.n}*, and it has ${plain.of} cells. Wherever a run of ${plain.n} lies, it covers the ringed ones.` };
+  const st = nextStep(P, knownFrom(P, S.grid, P.answer));
+  if (!st) return null;
+  const ink = st.cells[0][1], cells = stretch(st.line, st.cells.filter(([, c]) => c === ink).map(([i]) => i)), clue = P.clues[st.line].map(([n]) => n).join(" "), what = ink ? "filled" : "blank";
+  return { line: st.line, cells, ink, why: st.rule === "contradiction" ? `The ringed ${cells.length > 1 ? "cells are" : "cell is"} ${what}: anything else there clashes with another line.`
+    : !clue ? `This ${kindOf(st.line)}'s clue is *0*: all its cells are blank.`
+    : st.rule === "simple" ? `This ${kindOf(st.line)}'s clue is *${clue}*. Push its ${clue.includes(" ") ? "runs" : "run"} to one end, then to the other: the ringed ${cells.length > 1 ? "cells are" : "cell is"} ${what} both times.`
+    : `This ${kindOf(st.line)}'s clue is *${clue}*, and some of it is drawn. Every way the rest can lie, the ringed ${cells.length > 1 ? "cells are" : "cell is"} ${what}.` };
+}
+const drawnRight = () => !stroke && proof.cells.every(i => cellAt(S.grid, i) === (proof.ink || CROSS));     // the finger lifted: the next step is about the grid as it leaves it
+/** The button to press first, where a touch draws something else than the step wants. */
+const wantedTool = () => { const want = proof.ink || CROSS; return tool === want ? null : [...$("tools").children].find(b => Number(b.dataset.tool) === want); };
+const prove = first => ({
+  begin: () => { proof = findProof(first); },
+  say: () => {
+    if (!proof) return "Draw what the clues prove, line by line.";
+    const pick = !wantedTool() ? "" : `Choose ${!proof.ink ? "*Cross*" : P.colours > 1 ? "the ringed colour" : "*Fill*"}, and `, act = proof.cells.length > 1 ? "drag along them." : "tap it.";
+    return `${proof.why} ${pick || act[0].toUpperCase()}${pick ? act : act.slice(1)}`;
+  },
+  at: () => (proof ? [board.clueBox(proof.line), board.boxOf(proof.cells), wantedTool()].flat() : $("board")), keep: () => (proof ? $("tools") : null),
+  until: () => S.done || !proof || drawnRight(),
+  ...(first ? {} : { done: "So it goes on, row by column, until the picture shows." }),
+});
+const undoOf = () => $("clActs").querySelector("button");           // Cloth's Undo: it wakes with the first float laid
+const firstFloat = () => cloth?.play.sureFloat();
+if (settings.mode === "cloth") greet("nonogram", {
+  id: "cloth",
+  ready: () => !!undoOf() && !!$("clClothHost").firstElementChild,
+  steps: [
+    { say: "A cloth: threads going down, the *warp*, crossed by threads going across, the *weft*. At every crossing one of the two shows.", at: () => $("clClothHost") },
+    { say: "The numbers are a nonogram's: over how many crossings running its thread shows, in order. Beside a row, the weft's; above a column, the warp's.", at: () => $("clClothHost"), dock: true },
+    { say: () => { const f = firstFloat(); return `The weft shows everywhere to begin with. ${!f ? "Where a warp thread belongs on top, tap where it comes up, then where it goes back under, or drag along it."
+      : `This column's clue is *${f.clue}*, and it has ${f.of} crossings: wherever that run lies, ${f.sure > 1 ? "it covers the ringed ones. Tap the first of them, then the last, or drag along them." : "it covers the ringed one. Tap it twice."}`}`; },
+      at: () => firstFloat()?.box ?? $("clClothHost"), dock: true, until: () => (firstFloat() ? firstFloat().laid() : !undoOf().disabled), done: () => (firstFloat()?.clue > firstFloat()?.sure ? "That thread is on top now. How it runs on, the rows will say." : "") },
+    { say: "Not sure yet? *Mark warp* and *Mark weft* only pencil it in.", at: () => $("clMarker") },
+  ],
+});
+else greet("nonogram", {
+  ready: () => !!S && !!P && !S.done && !board.revealed,
+  again: () => { if (S?.done) start("random"); },
+  steps: () => [
+    { say: "A picture is hidden in this grid. Each number is a run of filled cells in its line, in order, with at least one blank between two runs.", at: () => board.clueBox(plainLine()?.line ?? 0) },
+    prove(true), prove(false),
+    { say: "*Fill* and *Cross* are what a touch draws. A cross is only a note to yourself that a cell is blank.", at: () => $("tools") },
+    { say: "*Hint* draws the next cell the clues prove, for 30 seconds. *Name it* when you see what the picture is: sooner is worth more.", at: () => [$("hintBtn"), $("nameBtn")] },
+  ],
+});

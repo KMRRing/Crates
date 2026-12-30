@@ -19,6 +19,7 @@ import { noteStreak, IN_FRAME } from "./suite.js";
 import { scale } from "./wide.js";
 import { tableView } from "./table3d-view.js";
 import { load3d } from "./loading.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 const STORE = "cartel:game", TABLE = "cartel:table", PACE = "cartel:pace", COUNTED = "cartel:counted";
@@ -877,3 +878,33 @@ const page = seatPage({
 });
 use3D();
 window.__cartel = { snapshot, get t3() { return T3; }, get game() { return g; }, get mind() { return mind; }, get view() { return V; }, page };
+
+// ---------- the first visit ----------
+const mineNow = () => !!g && !g.over && ME != null && g.turn === ME && !g.pending;
+/** Your gold dice or your plain ones, where they lie: on the 3D cloth, or on the flat table. */
+const diceOf = gold => { const f = [...(document.querySelector(".ct3-mine") || $("mine")).querySelectorAll("figure")]; return f.length ? f.filter(x => !!x.querySelector("figcaption")?.textContent.trim() === gold) : $("mine"); };
+const tile = text => [...document.querySelectorAll("#controls .ct-action")].find(b => b.textContent.replace(/\u00AD/g, "").startsWith(text));
+greet("cartel", {
+  hold: true,
+  ready: () => !!g && !g.over && ME != null && $("mine").childElementCount > 0 && !T3loading,
+  again: () => { if (!g || g.over) startGame(); },
+  steps: () => {
+    const roles = g.players[ME].dice.filter(d => d.kind === "gold").map(d => ROLES[d.face]);
+    return [
+      { hold: true, say: `Everyone hides five dice. The two *gold* ones are your lives: lose both and you're out. Their faces are roles, too: yours are the *${roles.join("* and the *")}*.`, at: () => diceOf(true) },
+      { hold: true, say: "The plain dice are money, and every die counts in the bidding. The last player with a gold die wins.", at: () => diceOf(false) },
+    ];
+  },
+  moments: [
+    { id: "turn", when: () => mineNow() && g.step === "act" && !ui.panel && !mustHit(g), steps: [
+      { say: "Your turn has two halves. First, one move: *Take* a die from the bank, or *Reroll* any of yours, unseen.", at: () => [tile("Take"), tile("Reroll")] },
+      { say: "Or *Claim* a role to use its power: steal, look at a hand, take 3 dice. You can claim one you don't have, but if a player challenges and you were bluffing, you pay them 3 dice.", at: () => tile("Claim") },
+      { say: "*Verhansung* was the League's expulsion of a town: pay 7 dice and a player loses a gold one. Now make your move.", at: () => $("controls").querySelector(".ct-actions"), keep: () => $("mine"), until: () => !mineNow() || g.step !== "act" },
+      { say: "Then you bid: how many dice on the whole table show this face. 1s count as any face. Each bid has to be higher than the last.", at: () => $("controls").querySelector(".ct-panel-bid"), when: () => mineNow() && g.step === "bid" },
+      { say: "Don't believe the bid before you? *Call* it: whoever is wrong pays 3 dice. *Ask* is one free question about a player's hand. Now bid.", at: () => $("controls").querySelector(".ct-panel-bid"), when: () => mineNow() && g.step === "bid", until: () => !mineNow() || g.step !== "bid" },
+    ] },
+    { id: "claim", late: true, when: () => $("challengeDlg").open, steps: () => [
+      { say: "They may not have the role they claim. *Challenge*, and whoever is wrong pays the other 3 dice. *Let it go*, and it happens.", at: () => [$("allowBtn"), $("challengeBtn")], keep: () => [$("challengeText"), $("challengeKnow")], until: () => !$("challengeDlg").open },
+    ] },
+  ],
+});

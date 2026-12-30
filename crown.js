@@ -9,13 +9,15 @@ import { inHand, mustSquares, tapSquare } from "./crown-tap.js";
 import { boardSvg, centreOf, pieceSvg } from "./crown-draw.js";
 import { seatPage } from "./seats-ui.js";
 import { bindSwitcher, APPS } from "./apps.js";
-import { part, choice, toggle, action, line, onPause, isPaused, todayPart } from "./menu.js";
+import { part, choice, toggle, action, line, onPause, isPaused, todayPart, viewRow } from "./menu.js";
 import { defaultIs3D } from "./mode3d.js";
 import { seatRounds } from "./random.js";
 import { IN_FRAME, noteDayTime, arrivedForToday, today } from "./suite.js";
 import { ramp } from "./ramp.js";
 import { sure } from "./sure.js";
 import { createCourse, progressOf } from "./course.js";
+import { greet } from "./welcome.js";
+import { button } from "./walk.js";
 import { COURSE, boardStage, dayCourse, dayStreak, streakNow } from "./crown-course.js";
 import "./pwa.js";
 import { load3d } from "./loading.js";
@@ -39,7 +41,7 @@ const levelNow = () => lesson || ramp("crown", LEVEL_NAMES.map(([k]) => k), { st
 const saveOpts = () => write(OPTS, opts);
 
 // ---------- the 3D board (crown-3d.js, loaded when it is wanted) ----------
-// Menu, Play in 3D / Play in 2D. With no choice of the player's own the suite's setting decides (mode3d.js); a choice is kept under
+// Menu, View. With no choice of the player's own the suite's setting decides (mode3d.js); a choice is kept under
 // `crown:view` only when they make it, never the default. A partner's watching frame, and any device without WebGL, draw the flat board.
 const VIEW = "crown:view";
 const chosenView = () => { try { const v = localStorage.getItem(VIEW); return v === "3d" || v === "2d" ? v : null; } catch { return null; } };
@@ -505,7 +507,7 @@ function openMenu() {
     content.append(choice("Opponent", [["computer", "Computer"], ["friend", "Two on this phone"]], opts.vs, v => { opts.vs = v; saveOpts(); }));
   }
   const set = part(body, "settings");
-  if (!IN_FRAME && (board3d || !lost3d)) set.append(action(board3d ? "Play in 2D" : "Play in 3D", () => setView(board3d ? "2d" : "3d")));
+  if (!IN_FRAME && (board3d || !lost3d)) set.append(viewRow(!!board3d, on => setView(on ? "3d" : "2d")));
   if (board3d) set.append(action("Reset the 3D view", () => board3d?.resetView(), "link"));
   set.append(line("The rules and the opponent apply from the next game."));
   const r = read(RECORD, { played: 0, won: 0, drawn: 0 }), st = read("crown:run", { now: 0, best: 0 }), days = read("crown:streak", { now: 0, best: 0 });
@@ -527,3 +529,12 @@ const forToday = arrivedForToday();      // from the games screen's tile: today'
 if (!page.view.G && !page.atTable && !IN_FRAME && !new URLSearchParams(location.search).get("table")) newGame();
 if (forToday && dayShot && !page.atTable) dayShot.open(DAY.chapters[0].lessons[0].id);
 draw();
+
+// ---------- the first visit ----------
+greet("crown", {
+  lessons: course, blurb: "Jump the other side's pieces until it has none left to move.", ready: () => !!V?.G,
+  controls: [
+    { say: "Tap a piece, then the square it goes to. A ringed piece must jump, and goes on jumping while it can.", at: () => $("board") },
+    { say: "*Hint* shows a good move. *Undo* takes one back.", at: () => [button("Undo"), button("Hint")] },
+  ],
+});

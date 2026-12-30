@@ -25,6 +25,8 @@
 .og-guess input { flex: 1; min-width: 0; font: inherit; font-size: 1rem; padding: .6rem .7rem; border: 1.5px solid var(--tile-edge); border-radius: 8px; background: var(--tile); color: var(--ink); }
 .og-go { min-height: 2.875rem; padding: 0 1.1rem; border: 0; border-radius: 8px; background: var(--plate); color: var(--plate-ink); font: inherit; font-weight: 800; cursor: pointer; }
 .og-more { display: flex; justify-content: space-between; align-items: center; flex: none; }
+.og-more .link { position: relative; }
+.og-more .link::after { content: ""; position: absolute; inset: -.7rem -.6rem; }              /* a finger's room, more than it shows */
 .og-quiet { border: 1.5px solid var(--tile-edge); background: none; color: var(--ink); border-radius: 8px; padding: .45rem .8rem; font: inherit; font-weight: 700; cursor: pointer; }
 .og-quiet:disabled { opacity: .45; cursor: default; }
 .og-result { flex: none; display: grid; gap: .4rem; }

@@ -548,11 +548,13 @@ export function createTable(host, opts = {}) {
   mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-mode"] });
   const dark = matchMedia("(prefers-color-scheme: dark)");
   dark.addEventListener?.("change", applySkin);
-  canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); opts.onLost?.(); });
+  let dead = false;                                              // its own closing gives the context back, which is no failure (3D, flat, 3D stayed flat: 30 Dec 2026)
+  canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); if (!dead) opts.onLost?.(); });
   applySkin();
 
   /** Disposes everything: back to the flat table. */
   function dispose() {
+    dead = true;
     ro.disconnect(); mo.disconnect(); dark.removeEventListener?.("change", applySkin);
     if (frameId) cancelAnimationFrame(frameId);
     frameId = 0;

@@ -19,6 +19,8 @@ import { seatRounds } from "./random.js";
 import { IN_FRAME, noteStreak } from "./suite.js";
 import { sure } from "./sure.js";
 import { createCourse, progressOf } from "./course.js";
+import { greet } from "./welcome.js";
+import { button } from "./walk.js";
 import { COURSE, boardStage } from "./flank-course.js";
 import "./pwa.js";
 
@@ -375,3 +377,13 @@ $("rulesClose").addEventListener("click", () => $("rulesDlg").close());
 window.__flank = { page, get view() { return V; }, opts, course, board, prime, mind };
 if (!page.view.G && !page.atTable && !IN_FRAME && !new URLSearchParams(location.search).get("table")) newGame();
 draw();
+
+// ---------- the first visit ----------
+greet("flank", {
+  lessons: course, blurb: "Catch the other side's discs between yours and they turn. Most discs at the end wins.", ready: () => !!V?.G,
+  controls: [
+    { say: "Tap a marked square to play there: every line of discs you close off turns to your colour.", at: () => $("board") },
+    { say: "*Hint* marks the best square and says who is ahead.", at: () => button("Hint") },
+  ],
+  spots: { Coach: () => button("Hint") },
+});

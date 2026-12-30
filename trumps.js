@@ -25,6 +25,8 @@ import { seatRounds } from "./random.js";
 import { IN_FRAME, noteStreak } from "./suite.js";
 import { TILES, tileOf, gameInAddress } from "./trumps-tiles.js";
 import { createCourse, progressOf } from "./course.js";
+import { greet } from "./welcome.js";
+import { button } from "./walk.js";
 import { COURSE, cardStage } from "./trumps-course.js";
 import { createRush } from "./trumps-rush-ui.js";
 import { bestsLine } from "./rush-core.js";
@@ -819,3 +821,37 @@ wearTile();
 window.__trumps = { page, get view() { return V; }, opts, laufende, course, rush };
 if (!page.view.G && !page.atTable && !IN_FRAME && !new URLSearchParams(location.search).get("table")) newGame();
 draw();
+
+// ---------- the first visit ----------
+// Schafkopf has its lessons; Jass and Belote are walked at the table.
+const held = () => V.state.hands[V.seat]?.length ?? 0;
+let heldThen = 0;
+const playOne = { say: "On your turn tap a card to play it. The ones you may not play now are dimmed.", at: () => $("hand"), begin: () => { heldThen = held(); }, until: () => held() < heldThen, next: true, done: "Highest card takes the trick, and the trick's cards are your points." };
+const WALKS = {
+  jass: [
+    { say: "Swiss *Jass*, the Schieber. Four players, nine cards each, and the player across from you is your partner: your points count together.", at: () => $("seatTop") },
+    { say: "Someone first names trumps: a suit, *Obenabe* (no trumps, aces high) or *Undenufe* (no trumps, sixes high). Or they push the choice to their partner.", at: () => $("centre") },
+    playOne,
+    { say: "In trumps the *Under* is highest and worth 20, then the *nine*, 14. A trump may always be played, even when you could follow suit.", at: () => $("hand") },
+    { say: "Your side's points and theirs. The last trick adds 5, all nine tricks 100.", at: () => $("info") },
+  ],
+  belote: [
+    { say: "French *Belote*. Four players, eight cards each, and the player across from you is your partner: your points count together.", at: () => $("seatTop") },
+    { say: "A card is turned up. Whoever takes it makes its suit trumps, and their side must then score more than the other.", at: () => $("centre") },
+    playOne,
+    { say: "In trumps the *jack* is highest and worth 20, then the *nine*, 14. If you can't follow suit you must trump, unless your partner is winning the trick.", at: () => $("hand") },
+    { say: "Your side's points and theirs. The last trick adds 10; king and queen of trumps in one hand add 20.", at: () => $("info") },
+  ],
+};
+const firstTile = tileNow();
+greet(`trumps:${firstTile}`, {
+  app: firstTile, ready: () => !!V?.G,
+  ...(firstTile === "schafkopf" ? {
+    lessons: course, blurb: "Bavaria's game: the Obers and Unters are always trumps, and your partner is a secret until their ace falls.",
+    controls: [
+      { say: "First each of you may call a game: tap one, or *Weiter* to pass. In a *Sauspiel* you call an ace, and whoever holds it is your partner.", at: () => $("controls") },
+      { say: "Then tap a card to play it. The ones you may not play now are dimmed. The players need 61 of the 120 points.", at: () => $("hand") },
+    ],
+    spots: { Coach: () => button("Hint") },
+  } : { steps: WALKS[firstTile] }),
+});

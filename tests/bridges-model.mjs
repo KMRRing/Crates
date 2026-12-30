@@ -272,7 +272,7 @@ const cell = (sea, r, c) => (r + sea.margin) * sea.w + (c + sea.margin);
   check(/from "\.\/vendor\/three\.js"/.test(d3) && /from "\.\/bridges-model\.js"/.test(d3), "the picture uses the three.js the app keeps on the device, so it works offline");
   check(/\.brg-card\.is-model/.test(css) && /\.brg3-n\b/.test(css) && /\.brg3-gl\b/.test(css), "the stylesheet has the model's plates, canvas and the card's other state");
   check(/prefs\.view/.test(js) && /"model"/.test(js) && /catch \(err\)/.test(js.slice(js.indexOf("async function setView"), js.indexOf("async function setView") + 600)), "the choice is kept with the prefs, and where there is no WebGL the chart stays");
-  check(/>3D</.test(html) && /<b>2D<\/b>/.test(js) && /Play in 3D/.test(js) && !/Show the model|<b>Model<\/b>/.test(js + html), "the button says 3D, and 2D when it is on; the menu says Play in 3D / 2D");
+  check(/>3D</.test(html) && /<b>2D<\/b>/.test(js) && /viewRow\(viewShown === "model"/.test(js) && !/Show the model|<b>Model<\/b>/.test(js + html), "the button says 3D, and 2D when it is on; the menu has the View row, 3D or Flat, every game with both has");
   const mouth = js.slice(js.indexOf("async function setView"), js.indexOf("async function setView") + 700);
   check(/createModel\(\$\("model"\), \{/.test(mouth) && /press,/.test(mouth) && /playable: \(\) => !!S && !S\.done && !IN_FRAME && !paused/.test(mouth) && /blocked: l => S\.marks\[l\] === "0" && crossed\(P, S\.marks, l\)/.test(mouth), "the model is given the page's press, and plays only while a run is on (not won, not watching a partner, not paused)");
   check(/model\.update\(S\.marks, br \|\| breaks\(P, S\.marks\), S\.lit\)/.test(js), "a hint's link is handed to the model with the marks");

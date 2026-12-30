@@ -14,6 +14,8 @@ import { createBoast3d, plateOf } from "./boast-3d.js";
 import { seatRounds } from "./random.js";
 import { IN_FRAME, noteStreak } from "./suite.js";
 import { createCourse, progressOf } from "./course.js";
+import { greet } from "./welcome.js";
+import { button } from "./walk.js";
 import { diceStage } from "./course-dice.js";
 import { COURSE, judge, words as bidEnglish } from "./boast-course.js";
 import "./pwa.js";
@@ -437,3 +439,13 @@ window.__boast = { page, get view() { return V; }, opts, fillNames, course };
 // the first time, a game is dealt at once: the table is the menu
 if (!page.view.G && !page.atTable && !IN_FRAME && !new URLSearchParams(location.search).get("table")) newGame();
 draw();
+
+// ---------- the first visit ----------
+greet("boast", {
+  lessons: course, blurb: "Dice under cups: bid how many there are under all of them, or call the last bid a lie.", ready: () => !!V?.G,
+  controls: [
+    { say: "Your dice, which only you see. Ones are wild: each counts as any face.", at: () => $("mine") },
+    { say: "Set how many and tap a face, then the button that says your bid. It must beat the last one.", at: () => $("controls") },
+    { say: "Don't believe it? 开 *kāi* opens every cup. 劈 *pī* does too, for twice the lives.", at: () => [button("开"), button("開"), button("劈")] },
+  ],
+});

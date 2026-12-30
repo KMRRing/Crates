@@ -61,7 +61,7 @@ function takeSay(G, state) {
   if (state?.say == null) return;
   const s = typeof state.say === "string" ? { text: state.say } : state.say;
   delete state.say;
-  if (s?.text) G.say = { n: (G.say?.n || 0) + 1, text: s.text, lang: s.lang || "en-GB" };
+  if (s?.text) G.say = { n: (G.say?.n || 0) + 1, text: s.text, lang: s.lang || "en-GB", ...(s.en && { en: s.en }) };   // en: the same in English, for a line said in another language
 }
 
 /** A new game's record: seq follows the last; the seed is drawn here unless given. */

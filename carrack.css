@@ -148,8 +148,6 @@ html[data-theme="office"][data-mode="night"] { --cr-in: #479EF5; }
 /* ---------- the sheets ---------- */
 .cr-rules p { line-height: 1.45; }
 .cr-rules h3 { margin: 1rem 0 .4rem; font-size: .8rem; font-stretch: var(--wide); letter-spacing: calc(.12em * var(--track)); text-transform: var(--caps); color: var(--brass-lo); }
-.cr-rules h3.cr-walk-h { margin: .2rem 0 .5rem; font-size: 1.05rem; color: var(--cr-in); }
-.cr-walk-go { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: 1rem; }
 .cr-end-head { margin: .2rem 0 .6rem; }
 .cr-standings { list-style: none; margin: 0; padding: 0; display: grid; gap: .1rem; }
 .cr-standings li { display: grid; grid-template-columns: auto minmax(0, 1fr) 2.6rem; grid-template-areas: "d nm pts" ". sub pts"; gap: 0 .5rem; align-items: baseline; padding: .4rem .2rem; border-bottom: 1px solid var(--rule); }

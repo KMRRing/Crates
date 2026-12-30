@@ -9,13 +9,14 @@ import "./pwa.js";
 import { ramp } from "./ramp.js";
 import { part, action, line, toggle, onPause, todayPart, volume } from "./menu.js";
 import { sure } from "./sure.js";
-import { today, arrivedForToday, dailyDue, IN_FRAME } from "./suite.js";
+import { today, arrivedForToday, dailyDue, IN_FRAME, PLAYED_BEFORE } from "./suite.js";
 import { roundOver } from "./random.js";
 import { createDuel } from "./duel.js";
 import { branchPath } from "./rooms.js";
 import { waitMark, busy } from "./loading.js";
 import { sideways } from "./wide.js";
 import * as sfx from "./yield-sound.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -718,9 +719,21 @@ window.__yield = { get state() { return S; }, get derived() { return P; }, add, 
  *  tile sent you for it. Today's and the random one are kept apart, so going to today's loses nothing. */
 function solo(forToday = false) {
   if (IN_FRAME) { const kept = read(read(ON, "day") === "run" ? RUN : DAY, null); if (validRun(kept)) show(kept); else render(); return; }
-  if (forToday || read(ON, "day") === "day") showToday(); else showRandom();
+  if (forToday || read(ON, PLAYED_BEFORE ? "day" : "run") === "day") showToday(); else showRandom();   // (a newcomer's first is an easy one of their own: suite.js)
 }
 const sentForToday = arrivedForToday();
 // a match in the address: its sky, with no solo puzzle dealt under it
 if (duel.inAddress) duel.join().then(ok => { if (!ok) settling(() => solo(sentForToday)); });
 else settling(() => solo(sentForToday));
+
+// ---------- the first visit ----------
+let tryWord = "";
+greet("yield", {
+  ready: () => !!S && !!P && !isOver() && !!$("board").childElementCount,
+  steps: () => [
+    { say: "These stars spell words. From one letter to the next there must be a line between their stars.", at: () => $("board") },
+    { say: () => `Try *${tryWord.toUpperCase()}*: tap its stars in order, or drag across them, then *Enter*. Any word of four letters or more will do.`, begin: () => { tryWord = easiestLeft(P.words, foundSet()) || P.words[0]; }, at: () => $("board"), keep: () => [$("enterBtn"), $("word")], until: () => S.found.length > 0 },
+    { say: "Longer words score more. The brighter a line, the more words you haven't found run along it.", at: () => $("shadowBtn") },
+    { say: "Your points take you up the ranks, from the dark sky to the galaxy.", at: () => $("scale") },
+  ],
+});

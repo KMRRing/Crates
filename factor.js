@@ -10,7 +10,7 @@ import { buildSpots, tapMove } from "./factor-tap.js";
 import { cuesBetween } from "./factor-cues.js";
 import { sound } from "./factor-sound.js";
 import { declines, asked } from "./factor-skip.js";
-import { HEXES, RES } from "./factor-board.js";
+import { HEXES, VERTS, RES, pips } from "./factor-board.js";
 import { boardSvg, resIcon, ASPECT } from "./factor-draw.js";
 import { rulesHtml } from "./factor-sheet.js";
 import { handIcon, devIcon, roadIcon, fleetCard, cardBack, resFace } from "./factor-icons.js";
@@ -22,9 +22,10 @@ import { ramp } from "./ramp.js";
 import { part, choice, toggle, action, line, onPause, isPaused, volume } from "./menu.js";
 import { seatRounds } from "./random.js";
 import { IN_FRAME } from "./suite.js";
-import { wants3D, onDefaultChange } from "./mode3d.js";
+import { wants3D, onDefaultChange, onTried } from "./mode3d.js";
 import "./pwa.js";
 import { load3d } from "./loading.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 const OPTS = "factor:opts", RECORD = "factor:record";
@@ -51,6 +52,7 @@ if (opts.flat === true && !opts.view) opts.view = "flat";
 delete opts.flat;
 if (opts.view !== "3d" && opts.view !== "flat") delete opts.view;
 const flatNow = () => !wants3D(opts.view, "3d");
+onTried(OPTS, "view", () => { delete opts.view; saveOpts(); });
 const saveOpts = () => write(OPTS, opts);
 /** The camera kept on this device, as the 3D island wrote it. A watching frame reads it but never writes: its game is the partner's. */
 const keptView = () => { try { return localStorage.getItem(VIEW); } catch { return null; } };
@@ -626,3 +628,45 @@ window.__factor = { page, get view() { return V; }, opts, ui, draw, get island()
 if (!page.view.G && !page.atTable && !IN_FRAME && !new URLSearchParams(location.search).get("table")) newGame();
 await useView();
 onDefaultChange(() => { if (!opts.view) useView(); });   // Settings' 2D mode, live
+
+// ---------- the first visit ----------
+const island0 = () => (V?.G && !V.over && V.seat != null ? V.state : null);
+const mineTo = (...steps) => !!island0() && turnNow() && steps.includes(V.state.step);
+const barBtn = act => $("bar").querySelector(`[data-act="${act}"]`);
+/** The corner a newcomer does well to found on: the land round it pays the most often, in the most kinds. */
+function goodCorner() {
+  const s = V.state;
+  let best = null, top = -1;
+  for (const v of postSpots(s, V.seat, { setup: true })) {
+    const land = VERTS[v].hexes.filter(h => s.num[h]), worthOf = land.reduce((n, h) => n + pips(s.num[h]), 0) + new Set(land.map(h => s.kind[h])).size;
+    if (worthOf > top) { top = worthOf; best = v; }
+  }
+  return $("board").querySelector(`[data-v="${best}"] .ring`);
+}
+greet("factor", {
+  hold: true,
+  ready: () => !!island0() && viewReady,
+  again: () => { if (!island0()) newGame(); },
+  steps: () => [
+    { hold: true, dock: true, say: `An island to settle, against the others. A post is worth 1 point, a factory 2; the first to *${V.state.opts.vp ?? opts.vp}* wins.`, at: () => $("seats") },
+    { hold: true, say: "Every hex gives one good, whenever the dice come to its number. The more dots under it, the likelier: 6 and 8 pay most.", at: () => $("board").querySelector(".fc-num.hot") || $("board") },
+  ],
+  moments: [
+    { id: "found", when: () => mineTo("setup") && V.state.part === "post", steps: [
+      { say: "Found a post on a corner: every hex it touches will pay you. The ringed corner is a good one; tap it, or another.", at: goodCorner, until: () => !mineTo("setup") || V.state.part !== "post" },
+      { say: "Now a road beside it. Your next posts have to stand on your roads, so point it where you'd like to go.", when: () => mineTo("setup") && V.state.part === "road", at: () => $("board"), dock: true, until: () => !mineTo("setup") || V.state.part !== "road" },
+    ] },
+    { id: "turn", when: () => mineTo("roll"), steps: [
+      { say: "Your turn begins with the dice. Everyone with a post on a hex of that number is paid.", at: () => barBtn("roll"), until: () => !mineTo("roll") },
+      { say: "Your cards. A *road* costs timber and clay; a *post* timber, clay, wool and grain; a *factory*, in place of a post, 3 iron and 2 grain.", at: () => $("hand"), when: () => mineTo("main") },
+      { say: "Short of something? *Trade* with the others, or 4 of a kind for 1 at the bank. *Card* buys a development card.", at: () => [barBtn("trade"), barBtn("buy")], when: () => mineTo("main") },
+      { say: "What you can pay for is ringed on the island: tap it to build. *End* when you're done.", at: () => barBtn("end"), when: () => mineTo("main"), next: true, until: () => !mineTo("main") },
+    ] },
+    { id: "seven", late: true, when: () => mineTo("blockade"), steps: [
+      { say: "A seven pays nobody. Move the blockade onto a hex: it stops paying until it's moved again, and you take a card from a player beside it.", at: () => $("board"), dock: true, until: () => !mineTo("blockade") },
+    ] },
+    { id: "offer", late: true, when: () => mineTo("offer") && !$("pop").hidden, steps: [
+      { say: "Somebody wants to trade: take it, turn it down, or offer something else. *Ignore trades* turns them all down for you.", at: () => $("pop"), until: () => !mineTo("offer") },
+    ] },
+  ],
+});

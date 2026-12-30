@@ -4,7 +4,7 @@
 // along the foot, picked by a tap; the bidding's buttons while it's on.
 import { rules, check, playsFor, countsOf, rankOf, suitOf, RANKS, TYPE_NAMES, PLAY_TALK, DEALS, cardName, SHOW_MS, THROWN_MS, BIG, SMALL } from "./landlord-rules.js";
 import { botMove, LEVEL_NAMES } from "./landlord-bot.js";
-import { seatPage } from "./seats-ui.js";
+import { seatPage, fillNames } from "./seats-ui.js";
 import { cardHtml, backHtml } from "./cards.js";
 import { plateHtml, bubble, drawHandBox, wireDrag } from "./cardroom.js";
 import { bindSwitcher, APPS } from "./apps.js";
@@ -15,6 +15,8 @@ import { createLandlord3d, plateOf } from "./landlord-3d.js";
 import { seatRounds } from "./random.js";
 import { IN_FRAME, noteStreak } from "./suite.js";
 import { createCourse, progressOf } from "./course.js";
+import { greet } from "./welcome.js";
+import { button } from "./walk.js";
 import { cardStage } from "./course-cards.js";
 import { COURSE, judge } from "./landlord-course.js";
 import "./pwa.js";
@@ -192,7 +194,7 @@ function drawTable(v) {
   if (three) { three.dispose(); three = null; $("table").classList.remove("ll3"); }
   $("table").innerHTML = [0, 1, 2].map(seatHtml).join("") +
     `<div class="ll-kitty" title="The kitty (底牌)"><span class="ll-kitty-name">${esc(w.kitty)}</span>${kitty}</div>` +
-    `<div class="ll-centre"><p class="ll-said">${esc(v.said || "")}</p>${mid}</div>`;
+    `<div class="ll-centre"><p class="ll-said">${esc(v.said || "")}${v.said && v.G.say?.en ? `<small>${esc(fillNames(v.G.say.en, v.seats))}</small>` : ""}</p>${mid}</div>`;
   runBar();
 }
 
@@ -404,3 +406,12 @@ onPause(() => three?.pause(true), () => three?.pause(false));
 window.__landlord = { page, get view() { return V; }, opts, get sel() { return sel; }, course };
 if (!page.view.G && !page.atTable && !IN_FRAME && !new URLSearchParams(location.search).get("table")) newGame();
 draw();
+
+// ---------- the first visit ----------
+greet("landlord", {
+  lessons: course, blurb: "One landlord against two farmers: be first out of cards.", ready: () => !!V?.G,
+  controls: [
+    { say: "First the bidding. The highest bid is the landlord: three more cards, the lead, and two players against them.", at: () => $("bar") },
+    { say: "Then tap cards to pick them and *Play* them. *Pass* if you can't beat what's down. *Hint* picks a play for you.", at: () => $("hand") },
+  ],
+});

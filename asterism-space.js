@@ -144,6 +144,7 @@ export function createSpace(host, hooks = {}) {
   let tex = null, edges = [], groupsDone = null, regionOf = null;
   let born = null, gone = null, dust = null;             // per cell: when its star ignited / went out / its dot appeared
   let sweeps = [], winAt = null, bad = new Set(), lit = new Set(), why = new Set(), lastPlaced = -1;
+  let blank = true;                          // no picture on the canvas yet (new, or resized): it gets one even while the game stands still
   let raf = 0, last = 0, awakeUntil = 0, halted = false, dead = false, slowCount = 0;
   const stats = { ms: 0, frames: 0, avg: 0 };
 
@@ -268,6 +269,7 @@ export function createSpace(host, hooks = {}) {
     if (w === W && h === H && d === dpr && sky) return;
     W = w; H = h; dpr = d;
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    blank = true;
     canvas.style.width = `${W}px`; canvas.style.height = `${H}px`;
     cx = W / 2; cy = H / 2 + 2;
     fit();
@@ -391,7 +393,7 @@ export function createSpace(host, hooks = {}) {
 
   // ---------- the loop ----------
   function wake(ms = ASLEEP) { awakeUntil = Math.max(awakeUntil, performance.now() + ms); schedule(); }
-  function schedule() { if (!raf && !halted && !dead && !document.hidden && P && S) raf = requestAnimationFrame(tick); }
+  function schedule() { if (!raf && (!halted || blank) && !dead && !document.hidden && P && S) raf = requestAnimationFrame(tick); }
   function tick(now) {
     raf = 0;
     const busy = grabbed || vyaw !== 0 || vpitch !== 0 || homing || now - touchedAt < 1400 || sweeps.length > 0 || recent(now) || (winAt != null && now - winAt < 30000);
@@ -399,6 +401,7 @@ export function createSpace(host, hooks = {}) {
     if (now - last < 1000 / fps - 4) { schedule(); return; }
     const t0 = performance.now();
     frame(now);
+    blank = false;
     const ms = performance.now() - t0;
     stats.ms = ms; stats.frames++; stats.avg = stats.avg ? stats.avg * 0.9 + ms * 0.1 : ms;
     if (!mesh && stats.frames > 12 && ms > SLOW_MS) { if (++slowCount >= SLOW_FRAMES) { halted = true; hooks.slow?.(); return; } } else if (slowCount > 0 && ms < SLOW_MS / 2) slowCount--;
@@ -407,7 +410,7 @@ export function createSpace(host, hooks = {}) {
   const recent = now => { for (let i = 0; i < born.length; i++) if (now - born[i] < 1400 || now - gone[i] < 500) return true; return false; };
   const onVis = () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else wake(4000); };
   document.addEventListener("visibilitychange", onVis);
-  const pause = () => { halted = true; cancelAnimationFrame(raf); raf = 0; };
+  const pause = () => { halted = true; if (!blank) { cancelAnimationFrame(raf); raf = 0; } };
   const resume = () => { halted = false; wake(4000); };
 
   // ---------- a football or a hexagon board: cells as polygons (asterism-solid.js) ----------

@@ -14,13 +14,15 @@ import { part, choice, toggle, action, line, onPause, isPaused } from "./menu.js
 import { ramp } from "./ramp.js";
 import { roundOver } from "./random.js";
 import { IN_FRAME, noteStreak, today } from "./suite.js";
-import { wants3D, onDefaultChange } from "./mode3d.js";
+import { wants3D, onDefaultChange, onTried } from "./mode3d.js";
 import { MODES, modeOf, clockText, strikeMarks, clockFor, runDown, graceAgain, timeUp, noteRun, bestsLine, endTitle } from "./rush-core.js";
 import { rushMenu } from "./rush-menu.js";
 import { sideways, SIDEWAYS } from "./wide.js";
 import { busy } from "./loading.js";
 import { createTable3d, cardFace, levelHtml } from "./tribute-3d.js";
 import { createCourse, progressOf } from "./course.js";
+import { greet } from "./welcome.js";
+import { button } from "./walk.js";
 import { COURSE } from "./tribute-lessons.js";
 import { cardStage } from "./tribute-course.js";
 
@@ -44,6 +46,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 // G: the hand in play (the engine's state, the match's levels in it). S: the table: { names, humans }.
 let G = null, S = null;
 let opts = { mode: "deals", deals: 6, pace: "steady", counter: false, bots: "hard", coach: "hints", full: false, side: null, ...read(OPTS, {}) };
+onTried(OPTS, "view", () => { delete opts.view; write(OPTS, opts); });
 if (!COACH.includes(opts.coach)) opts.coach = "hints";
 // Korbi, 4 November 2026: the menu is the minimum it needs to be. Six hands, a steady pace, no card counter, no full
 // screen, the cards held by the screen's shape, whatever an older save chose (a match in hand keeps its own rules). The
@@ -1410,3 +1413,13 @@ if (code) {
   joining = busy(joiningWords(), { delay: 0 });
   together.join(code).then(ok => { if (!ok) { seated(); load(); } });
 } else load();
+
+// ---------- the first visit ----------
+greet("tribute", {
+  lessons: course, blurb: "Two against two with two packs: go out first, and get your partner out too.", ready: () => !!G && !!$("hand").childElementCount,
+  controls: [
+    { say: "Tap cards to pick them, or drag across a run of them, then play them with the button. *Pass* when you can't beat what's down.", at: () => $("hand") },
+    { say: "This hand's level card, high for everyone. Its heart is wild and stands for any card but a joker.", at: () => $("strip") },
+  ],
+  spots: { Coach: () => button("Hint"), "Your cards held sideways": () => $("hand"), View: () => $("table") },
+});

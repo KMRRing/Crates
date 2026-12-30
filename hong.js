@@ -15,12 +15,14 @@ import { part, choice, toggle, action, line, onPause, isPaused } from "./menu.js
 import { ramp } from "./ramp.js";
 import { roundOver } from "./random.js";
 import { IN_FRAME, today } from "./suite.js";
-import { defaultIs3D, onDefaultChange } from "./mode3d.js";
+import { defaultIs3D, onDefaultChange, onTried } from "./mode3d.js";
 import { MODES, modeOf, clockText, strikeMarks, clockFor, runDown, graceAgain, timeUp, noteRun, bestsLine, endTitle } from "./rush-core.js";
 import { rushMenu } from "./rush-menu.js";
 import { busy } from "./loading.js";
 import { SIDEWAYS, sideways } from "./wide.js";
 import { createCourse, progressOf } from "./course.js";
+import { greet } from "./welcome.js";
+import { button } from "./walk.js";
 import { COURSE } from "./hong-lessons.js";
 import { tileStage } from "./hong-course.js";
 
@@ -39,6 +41,7 @@ const clone = x => JSON.parse(JSON.stringify(x));
 // R: the coach's notes on your decisions this hand, for the review at its end.
 let G = null, S = null, R = [];
 let opts = { flowers: true, minFan: 3, rounds: 1, scoring: "fan", coach: "on", pace: "steady", numbers: true, bots: "hard", full: false, ...read(OPTS, {}) };
+onTried(OPTS, "view", () => { delete opts.view; write(OPTS, opts); });
 // Korbi, 4 November 2026: the menu is the minimum it needs to be. Classic rules (fan, flowers, 3 fan, the East round), a
 // steady pace, numbered tiles, one row, no full screen: whatever an older save chose. A game in hand keeps its own rules
 // (G.opts, in the run). The computer's strength is the hidden ramp (below); the old saved choice is its first step.
@@ -1498,3 +1501,13 @@ if (code) {
   joining = busy(joiningWords(), { delay: 0 });
   together.join(code).then(ok => { if (!ok) { seated(); load(); } });
 } else load();
+
+// ---------- the first visit ----------
+greet("hong", {
+  lessons: course, blurb: "Four players, 144 tiles: be first to four sets and a pair.", ready: () => !!G && !!$("hand").childElementCount,
+  controls: [
+    { say: "Your hand. On your turn you draw a tile and let one go: tap it to lift it, tap it again to let it go.", at: () => $("hand") },
+    { say: "When a tile someone lets go fits your hand, the buttons offer it here: *pung*, *chow*, *kong* or the win.", at: () => $("actions") },
+  ],
+  spots: { Coach: () => $("coach"), "Tile labels": () => $("hand"), View: () => $("table") },
+});

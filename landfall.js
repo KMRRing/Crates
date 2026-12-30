@@ -37,6 +37,7 @@ import { part, choice, toggle, action, line, onPause, volume, todayPart } from "
 import { sure } from "./sure.js";
 import { IN_FRAME, today, arrivedForToday } from "./suite.js";             // a partner watching's frame: it draws a copy, runs no clock and writes nothing
 import { calm } from "./motion.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -1301,7 +1302,7 @@ async function setView(v, remember = true) {
         if (sxs) { const t = sightTarget(); stage.raise(t.az, t.alt, true); }
         else if (S.phase === "ritual" || S.phase === "steer" || S.phase === "end") { stage.look.pitch = -78; stage.look.az = 0; }
         else { stage.look.pitch = 40; stage.look.az = isDay() ? skyData().sun.az : 0; }
-        dirty.chart = true; wake();
+        dirty.chart = true; owed = 4; wake();
       });
     } else {
       const old = stage;
@@ -1312,7 +1313,7 @@ async function setView(v, remember = true) {
       retarget();
     }
     if (remember) write(KEY.view, v);
-    dirty.sky = dirty.chart = true; wake();
+    dirty.sky = dirty.chart = true; owed = 4; wake();
   } finally { viewBusy = false; }
   return !!stage;
 }
@@ -1321,10 +1322,12 @@ onDefaultChange(is3D => { if (read(KEY.view, null) == null) setView(is3D ? "3d" 
 
 // ---------- the frame loop: draws only while something moves ----------
 let raf = 0, lastT = 0, lastPersist = 0, lastSky = 0, lastText = 0;
-function wake() { if (!raf && !document.hidden && !paused && !atlasOn) { lastT = performance.now(); raf = requestAnimationFrame(frame); } }
+let owed = 0;                                    // pictures to draw even while the game stands still: the view has just changed (the settings tour), or its size has
+function wake() { if (!raf && !document.hidden && (!paused || owed) && !atlasOn) { lastT = performance.now(); raf = requestAnimationFrame(frame); } }
 function frame(now) {
   raf = 0;
-  if (!S || paused || document.hidden) return;
+  if (!S || (paused && !owed) || document.hidden) return;
+  if (owed) owed--;
   const dt = Math.min(0.25, Math.max(0, (now - lastT) / 1000));
   lastT = now;
   let more = false;
@@ -1363,10 +1366,10 @@ function resized() {
   if (sideways() && full) setFull(false);
   box.delete(skyCv); box.delete(chartCv); box.delete(scopeCv);
   dirty.sky = dirty.chart = true;
-  wake();
+  owed = 2; wake();
 }
-new ResizeObserver(() => { fitTop(); dirty.sky = dirty.chart = true; wake(); }).observe($("app"));
-for (const c of [skyCv, chartCv, scopeCv]) new ResizeObserver(() => { dirty.sky = dirty.chart = true; wake(); }).observe(c);
+new ResizeObserver(() => { fitTop(); dirty.sky = dirty.chart = true; owed ||= 2; wake(); }).observe($("app"));
+for (const c of [skyCv, chartCv, scopeCv]) new ResizeObserver(() => { dirty.sky = dirty.chart = true; owed ||= 2; wake(); }).observe(c);
 addEventListener("resize", resized);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { sound.pause(); persist(); } else { if (!paused && !atlasOn) sound.resume(); wake(); }
@@ -1411,7 +1414,7 @@ if (!IN_FRAME && wants3D(read(KEY.view, null), "3d") && read(KEY.mode, "campaign
 if (S.phase === "sight") openScope(true);
 else if (S.phase === "book") openBook();
 else if (S.phase === "end") showEnd();
-if (!IN_FRAME) { sound.bed(S.phase !== "end"); sound.day(isDay() && S.phase !== "end"); if (!read(KEY.seen, 0) && read(KEY.mode, "campaign") !== "atlas") openHelp(); }
+if (!IN_FRAME) { sound.bed(S.phase !== "end"); sound.day(isDay() && S.phase !== "end"); }
 wake();
 if (!IN_FRAME && arrivedForToday()) setMode("atlas", "today");
 else if (!IN_FRAME && read(KEY.mode, "campaign") === "atlas") setMode("atlas");
@@ -1431,3 +1434,38 @@ window.__landfall = {
   /** Stands the reveal still at `u` seconds (a look at it), or lets it run again with no argument. */
   holdReveal(u) { if (reveal) { reveal.hold = u ?? undefined; dirty.chart = true; wake(); } },
 };
+
+// ---------- the first visit ----------
+// The first watch, on the instruments themselves (it was a sheet of four paragraphs, How a sight works, which stays in the menu).
+const atSea = () => !!S && !atlasOn && S.phase !== "end";
+const logged = () => /Log ([\d.]+) nm/.exec($("slate").textContent)?.[1] || "";
+const act = text => [...$("acts").children].find(b => b.textContent.startsWith(text));
+const polarOut = () => !!skyData().stars.find(t => t.hr === POLARIS_HR)?.vis;
+/** The pole star on the screen, or the button that turns to it when it is out of sight. */
+function polar() {
+  const s = skyData().stars.find(t => t.hr === POLARIS_HR), r = skyCv.getBoundingClientRect();
+  let p = null;
+  if (s && stage) p = stage.screenOf(s.az, s.alt);
+  else if (s) { p = project(curView(r.width, r.height), s.az, s.alt); if (p) p = { x: p.x + r.left, y: p.y + r.top }; }
+  return p && p.x > 10 && p.x < innerWidth - 10 && p.y > 10 && p.y < $("task").getBoundingClientRect().top ? { ...p, r: 24 } : $("northBtn");
+}
+/** How far the star stands from the horizon in the eyepiece, in minutes of arc. */
+const offBy = () => (sxs && !$("scope").hidden ? Math.abs(sxs.truth - sxs.exact) : Infinity);
+const chartMiddle = () => ({ x: 0, y: innerHeight * .22, w: innerWidth, h: innerHeight * .24 });
+greet("landfall", {
+  ready: () => atSea() && S.phase === "ritual" && !levelOf(S).noon && !levelOf(S).lop,
+  on: atSea,
+  again: () => { setMode("campaign"); begin(LEVELS[0].id); renderAll(); },
+  steps: [
+    { say: () => `You're out of sight of land, and don't know quite where. The slate has what the log says: *${logged()} miles* since the last watch.`, at: () => $("slate") },
+    { say: () => `Open the dividers to *${logged()}* along the ship's course: drag on the chart, then set it finer with these. *Step off* lays it down.`, at: () => [$("aux"), act("Step off")], keep: chartMiddle, until: () => S.phase !== "ritual" },
+    { say: "Now the sky. It's still too light for stars: *Wait* a few minutes at a time, until the pole star comes out.", at: () => act("Wait"), when: () => S.phase === "find" && !polarOut(), until: () => S.phase !== "find" || polarOut() },
+    { say: "There it is, the *pole star*, ringed. It stands as high as you are far north. Tap it.", at: polar, when: () => S.phase === "find", until: () => S.phase !== "find" || S.watch.picked === POLARIS_HR },
+    { say: "Raise the *Sextant* to measure how high it stands.", at: () => act("Sextant"), when: () => S.phase === "find", until: () => S.phase !== "find" },
+    { say: "Drag up or down in the eyepiece until the star sits on the horizon. It bobs with the swell: let it swing evenly above and below.", at: () => $("scopeCv"), dock: true, when: () => S.phase === "sight", until: () => S.phase !== "sight" || offBy() < 1 || sxs?.st.marks.length > 0 },
+    { say: "Now *Mark* it as it touches. Three marks, averaged, beat one.", at: () => $("markBtn"), when: () => S.phase === "sight", until: () => S.phase !== "sight" || sxs?.st.marks.length > 0 },
+    { say: "Mark again if you like, then *Read it*.", at: () => $("readBtn"), keep: () => $("markBtn"), when: () => S.phase === "sight", until: () => S.phase !== "sight" },
+    { say: "The almanac turns the reading into your latitude. *Plot* it.", at: () => $("plotBtn"), when: () => S.phase === "book" || $("bookDlg").open, until: () => S.phase !== "book" },
+    { say: "The fog has gone but for a strip along that latitude: you're somewhere in it. Steer for the landfall on the chart, then *Sail* to the next watch.", at: () => [$("aux"), act("Sail")], keep: chartMiddle, when: () => S.phase === "steer", next: true, until: () => S.phase !== "steer" },
+  ],
+});

@@ -4,7 +4,7 @@
 // hands the 3D board (carrom-3d.js) each state: a shot that has just been played is replayed on it from the state before, by the
 // same simulation that decided it, so both phones of a table watch the same shot.
 import { rules, LEVEL_NAMES, downOf, leftOf, NAME } from "./carrom-rules.js";
-import { freeXs, colourIds, XR } from "./carrom-engine.js";
+import { freeXs, colourIds, XR, baseY } from "./carrom-engine.js";
 import { createScene } from "./carrom-3d.js";
 import { seatPage } from "./seats-ui.js";
 import { applyMove } from "./seats.js";
@@ -15,6 +15,7 @@ import { seatRounds } from "./random.js";
 import { IN_FRAME, noteStreak } from "./suite.js";
 import { sure } from "./sure.js";
 import "./pwa.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 const OPTS = "carrom:opts", RECORD = "carrom:record", AIM = "carrom:aim";
@@ -308,3 +309,25 @@ window.__carrom = { page, get view() { return V; }, opts, get scene() { return s
 if (!page.view.G && !page.atTable && !IN_FRAME && !new URLSearchParams(location.search).get("table")) newGame(true);
 if (V) follow(V);       // a view that came before the board was ready
 draw();
+
+// ---------- the first visit ----------
+const shooting = () => !!V?.G && !animating && canShoot(V);
+const spotOn = (x, y, r = 22) => { const p = scene?.clientOf(x, y); return p ? { x: p[0], y: p[1], r } : $("stage"); };
+const striker = () => spotOn(aimX, baseY(V.toMove ?? viewer(V)));
+let slid = 0, shotsWere = 0;
+greet("carrom", {
+  hold: true,
+  ready: () => !!V?.G && !V.over && !!scene && !animating,
+  again: () => { if (!V?.G || V.over) newGame(true); },
+  steps: () => [
+    { hold: true, say: `Get your nine men, the *${NAME[viewer(V)].toLowerCase()}* ones, into the corner pockets before the other colour's are down.`, at: () => $("mine") },
+    { hold: true, say: "The red *queen* is worth 3 points, if one of your own men goes down right after her.", at: () => (V.state.queen === 0 ? spotOn(V.state.px[0], V.state.py[0], 16) : $("strip")) },
+  ],
+  moments: [
+    { id: "shot", when: shooting, steps: [
+      { say: "This is your striker. Slide it along the line to where you want to shoot from.", at: striker, begin: () => { slid = aimX; shotsWere = V.state.shots; }, next: true, until: () => aimX !== slid || V.state.shots !== shotsWere },
+      { say: "Now pull back from it, like a slingshot, and let go. The farther you pull, the harder it goes; the line shows where.", at: striker, when: shooting, until: () => V.state.shots !== shotsWere },
+      { say: "Pocket a man of yours and you shoot again. Pocket the striker and it's a foul: a man of yours comes back out.", at: () => $("status") },
+    ] },
+  ],
+});

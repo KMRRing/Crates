@@ -26,6 +26,7 @@ import { subjectsOn } from "./topics-on.js";
 import { flags } from "./menu-flags.js";
 import { today, noteComparable, arrivedForToday } from "./suite.js";   // the day, the same for everyone; comparable results
 import { roundOver } from "./random.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 const STORE = "punt:solo", LENGTH = "punt:length", BEST = "punt:best", RECORDS = "punt:records", MATHS_PICKS = "punt:maths";
@@ -1075,3 +1076,16 @@ if (code.length === 4) {
   joining = busy(joiningWords(), { delay: 0 });
   together.join(code).then(ok => { if (!ok) { joined(); soloStart(); } });
 } else soloStart();
+
+// ---------- the first visit ----------
+const chosen = () => { const q = question(); return typedNow(q) ? !!typed.trim() : pick.length === rightCount(q); };
+greet("punt", {
+  ready: () => !!S && !S.done && !!question(),
+  steps: [
+    { say: "You start with a purse of 1,000. On each question you stake part of it: a right answer doubles the stake, a wrong one loses it.", at: () => $("pot") },
+    { say: "First the answer you believe.", at: () => $("options"), when: () => S.phase === "bet", until: () => chosen() || S.phase !== "bet" },
+    { say: "How sure are you? Stake that share of your purse.", at: () => $("chips"), when: () => S.phase === "bet", until: () => pct > 0 || S.phase !== "bet" },
+    { say: "Commit it. Next time you have no idea, *Hold* costs nothing.", at: () => $("betBtn"), keep: () => $("passBtn"), when: () => S.phase === "bet", until: () => S.phase !== "bet" },
+    { say: () => `${lengthOf(S) === "endless" ? "A run goes on until you stop it" : `${S.questions.length} questions make a run`}. Your score is what your stakes made on average, so stake high only when you know.`, at: () => $("progress") },
+  ],
+});

@@ -12,6 +12,7 @@ import { ramp } from "./ramp.js";
 import { today, arrivedForToday, IN_FRAME } from "./suite.js";
 import { createDuel } from "./duel.js";
 import { sure } from "./sure.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -546,5 +547,18 @@ export function createSpeed({ id, pool, name, headline = "sprint", duel: raced =
   const sentForToday = watching ? false : arrivedForToday();
   if (duel?.inAddress) duel.join().then(ok => { if (!ok) solo(sentForToday); });
   else solo(sentForToday);
+
+  // ---------- the first visit ----------
+  greet(id, {
+    ready: () => !D && phase !== "over" && $("card").childElementCount > 0,
+    again: () => { if (phase === "over") { show(null); render(); } },
+    idle: () => phase !== "running",
+    steps: [
+      { say: "Sums against the clock. It starts when you do.", at: () => $("card").querySelector(".btn.primary"), when: () => phase !== "running", until: () => phase === "running" },
+      { say: "Type the answer. The moment it's right, it goes in by itself.", at: () => $("pad"), keep: () => $("card"), until: () => phase !== "running" || run.i > 0 },
+      { hold: true, say: "Right answers in a row are a streak, and a longer streak makes each one worth more.", at: () => $("streak").closest(".sm-cell"), when: () => phase === "running" },
+      { hold: true, say: "Can't do one? *Go* with nothing typed passes it, and ends the streak.", at: () => $("pad").querySelector(".k-go"), when: () => phase === "running" },
+    ],
+  });
   return { toast };
 }

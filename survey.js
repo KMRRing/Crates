@@ -22,6 +22,7 @@ import { today, noteDayTime, arrivedForToday, IN_FRAME } from "./suite.js";   //
 import { roundOver } from "./random.js";
 import { createDuel } from "./duel.js";
 import { load3d } from "./loading.js";
+import { greet } from "./welcome.js";
 
 
 const $ = id => document.getElementById(id);
@@ -626,3 +627,23 @@ async function solo() {
 // a match in the address: its block, with no solo one dealt under it
 if (duel.inAddress) duel.join().then(ok => { if (!ok) solo(); });
 else solo();
+
+// ---------- the first visit ----------
+let dig = null, goneThen = 0;              // a cube the readings settle, as Hint finds it, and free
+const cubeBox = i => { const [x, y] = view.where(i); return { x, y, r: 24 }; };
+const digStep = {
+  say: () => (dig?.exposed ? (dig.v === 0 ? `This row's reading says the ringed cube is *waste*. ${tool === "chip" ? "Tap it to chip it away." : "Choose *Chip*, then tap it."}` : "This row's reading says the ringed cube is *ore*. Choose *Mark*, then tap it, so you don't chip it by mistake.") : "Tap a cube you are sure is waste."),
+  begin: () => { goneThen = S.run.gone.length + S.run.marked.length + S.run.shown.length; dig = hint(P, structuredClone(S.run), i => (view.visible(i) ? 1 : 0)); if (dig?.exposed && dig.line >= 0) view.halo(dig.cell, [dig.line]); },
+  end: () => view.halo(-1, []), keep: () => $("tools"),
+  when: () => !S.run.done, at: () => (dig?.exposed ? cubeBox(dig.cell) : $("stage")), until: () => S.run.done || S.run.gone.length + S.run.marked.length + S.run.shown.length > goneThen,
+};
+greet("survey", {
+  ready: () => !!S && !!view && !S.run.done && !S.duel,
+  again: () => { if (S?.run.done) return playLevel(camp.at ?? 0); },
+  steps: () => [
+    { say: "Ore is buried in this block. Chip away the waste around it, from the outside in, and don't hit the ore.", at: () => $("stage") },
+    { say: "The number on a face counts the cubes of ore in the row straight behind it. A plain plate means they lie together, a ring that they lie in two pieces.", at: () => $("stage") },
+    digStep, digStep,
+    { say: "Drag to turn the block and read its other sides. *Hint* lights the row that settles the next cube.", at: () => $("tools") },
+  ],
+});

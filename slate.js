@@ -16,11 +16,12 @@ import { ramp } from "./ramp.js";
 import { part, action, isPaused, onPause, todayPart } from "./menu.js";
 import { sure } from "./sure.js";
 import { sideways, scale } from "./wide.js";
+import { greet } from "./welcome.js";
 
 // Korbi, 4 November 2026: the menu is the minimum it needs to be. The level is the hidden ramp, its first rung the level of the
 // board kept from before; the ladder steps up after a board solved without a clue.
 let oldLevel = null;
-const levelNow = () => ramp("slate", ["easy", "medium", "hard"], { start: oldLevel ??= S?.level || "easy" });
+const levelNow = () => ramp("slate", ["easy", "medium", "hard"], { start: oldLevel ??= S?.level || "easy", keeps: "glyph" });
 
 const $ = id => document.getElementById(id);
 // Saves, the room branch and the switcher id keep the game's first name (Glyph), so saved boards and rooms in
@@ -1243,3 +1244,17 @@ if (code.length === 4) {
 } else soloStart();
 window.__slate = { get state() { return S; }, get room() { return room; }, get slot() { return S && currentSlot(); }, get cursor() { return cursor; },
   get table() { return room?.data || null; } };
+
+// ---------- the first visit ----------
+let slateThen = 0;
+if (!/[?&]room=/.test(location.search)) greet("glyph", {
+  app: "slate", ready: () => !!S && !S.done && !!$("board").childElementCount,
+  steps: () => [
+    { say: "Fill the frame with real words, across and down. Each coloured field hides a rule that its letters must obey, and you work out what it is.", at: () => $("board") },
+    { say: () => `The outlined squares want a word of ${currentSlot().cells.length} letters. Type any that fits, then *Place* it.`, at: () => $("kbd"), keep: () => $("board"), begin: () => { slateThen = S.log.length; }, until: () => S.log.length > slateThen,
+      done: () => (S.log.at(-1)?.word ? "Judged. Green keeps its field's rule, red breaks it." : "Not a word it knows, so it isn't judged. Clear takes it off.") },
+    { say: "*Fields* lists what each colour may still be hiding: vowels only, letters that climb the alphabet, no letter twice. Strike out what it can't be.", at: () => $("fieldsBtn") },
+    { say: "A field filled against its rule costs a life.", at: () => $("lives") },
+    { say: "*Check* says whether these letters can still win. *Suggest* gives you a word. You have a few of each.", at: () => [$("checkBtn"), $("hintBtn")] },
+  ],
+});

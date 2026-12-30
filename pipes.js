@@ -12,6 +12,8 @@ import { IN_FRAME, today, arrivedForToday } from "./suite.js";           // a pa
 import { roundOver } from "./random.js";
 import { wants3D } from "./mode3d.js";
 import { calm } from "./motion.js";
+import { greet } from "./welcome.js";
+import { walked } from "./walk.js";
 
 const $ = id => document.getElementById(id);
 // VIEW: "3d" (the watch movement) or "2d" (the flat plate), kept only when the player picks one; with none the suite's 2D-mode setting decides (mode3d.js).
@@ -139,3 +141,6 @@ setMode(prefs.mode);
 if (wantsView()) await setView(true);
 // the games screen's tile opens today's plate while it is still to play
 if (arrivedForToday() && !IN_FRAME && cur().goDaily) cur().goDaily(today());
+
+// ---------- the first visit ----------
+greet("pipes", { taught: () => walked("pipes", "first"), replay: () => cur().first?.(), spots: { View: () => $("board") } });

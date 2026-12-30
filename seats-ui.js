@@ -9,8 +9,11 @@ import { IN_FRAME } from "./suite.js";
 import { onPause, isPaused, action, line } from "./menu.js";
 import { busy } from "./loading.js";
 
-/** A line with its seats named: {s2} becomes whoever sits in seat 2. */
-export const fillNames = (text, seats) => String(text || "").replace(/\{s(\d+)\}/g, (_, i) => seats[Number(i)]?.name ?? `Seat ${Number(i) + 1}`);
+/** A line with its seats named: {s2} becomes whoever sits in seat 2 (in a Chinese line a player with no name of their own is 你, not "You"). */
+export const fillNames = (text, seats, lang = "en-GB") => String(text || "").replace(/\{s(\d+)\}/g, (_, i) => {
+  const name = seats[Number(i)]?.name ?? `Seat ${Number(i) + 1}`;
+  return name === "You" && lang.startsWith("zh") ? "你" : name;
+});
 
 /**
  * opts: rules (the game), id (its storage prefix and table branch), app (its code's version at a table), pace,
@@ -47,7 +50,7 @@ export function seatPage({ rules, id, app = 1, pace = 900, botName, level = () =
     onView: v => {
       narrator.muted = !voice?.() || IN_FRAME;   // voice() only in the games that may speak (SPOKEN_TABLES)
       // solo, this phone speaks; at a table, the one that runs it; a seat named in a line ({s2}) by who sits there now
-      const say = v.G?.say ? { ...v.G.say, text: fillNames(v.G.say.text, v.seats) } : null;
+      const say = v.G?.say ? { ...v.G.say, text: fillNames(v.G.say.text, v.seats, v.G.say.lang) } : null;
       v.said = narrator.hear({ say }, v.mode === "solo" ? { driver: true } : v.me) || "";
       onView(v);
     },

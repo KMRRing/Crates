@@ -23,6 +23,7 @@ import { ramp } from "./ramp.js";
 import { sure } from "./sure.js";
 import { today, arrivedForToday, dailyDue, IN_FRAME } from "./suite.js";
 import { roundOver } from "./random.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 const RUN = "spyglass:run", BEST = "spyglass:best", DAILY = "spyglass:daily", LOOK = "spyglass:look";
@@ -520,3 +521,14 @@ $("focus").addEventListener("input", e => {
 });
 $("focus").addEventListener("change", () => { dragging = false; save(); });
 window.__spyglass = { get state() { return S; }, get phase() { return phase; }, guess, pass, next, newRun, setElapsed: x => { if (S) S.elapsed = x; } };
+
+// ---------- the first visit ----------
+greet("spyglass", {
+  ready: () => !!S && !S.over && (phase === "look" || phase === "dawn"),
+  again: () => { if (S?.over) newRun(); },
+  steps: [
+    { say: "A picture comes into focus by itself, over about twenty seconds.", hold: true, at: () => $("lens") },
+    { say: "Say what it is. It is worth 100 at first and 10 at the end, so answer as soon as you dare. You have one guess.", at: () => $("worth"), keep: () => $("opts"), until: () => S.scores.length > 0 || phase === "shown" },
+    { say: "Five pictures make a run.", at: () => $("where") },
+  ],
+});

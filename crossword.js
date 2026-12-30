@@ -26,6 +26,7 @@ import { scale, sideways } from "./wide.js";
 import * as pile from "./pile.js";
 import * as known from "./known.js";
 import "./pwa.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -1177,3 +1178,16 @@ window.addEventListener("pageshow", e => { if (e.persisted) together.resync(); }
 // for tests and debugging
 window.__crossword = { get state() { return S; }, get table() { return G; }, get cursor() { return cur; }, get view() { return view; }, get fit() { return fit; },
   typeLetter, backspace, tapCell, step, helpCheck, helpReveal, newGrid, setZoom, zoomStep, together };
+
+// ---------- the first visit ----------
+let lettersThen = 0;
+const lettersNow = () => { const pl = play(); return pl ? [...pl.letters].filter(c => c !== "." && c !== "#").length : 0; };
+greet("crossword", {
+  ready: () => !!play() && !!$("board").childElementCount,
+  steps: [
+    { say: "Tap a square to work on its answer. Tap it again to go down instead of across.", at: () => $("board") },
+    { say: "Its clue is here, with the number of letters. The arrows go to the next one.", at: () => $("clueBar") },
+    { say: "Type your answer. A letter you have in one answer helps the ones that cross it.", at: () => $("kbd"), begin: () => { lettersThen = lettersNow(); }, until: () => lettersNow() > lettersThen, next: true },
+    { say: "*Clues* lists them all, so start with one you know. The menu can check a word or show it, for some time on the clock.", at: () => [...$("kbd").querySelectorAll("button")].find(b => /clues/i.test(b.textContent)) },
+  ],
+});

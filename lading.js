@@ -15,7 +15,8 @@ import { sure } from "./sure.js";
 import { today, arrivedForToday, dailyDue, IN_FRAME } from "./suite.js";
 import { roundOver } from "./random.js";
 import { ramp } from "./ramp.js";
-import { walk } from "./walk.js";
+import { greet } from "./welcome.js";
+import { walk, walked } from "./walk.js";
 import "./pwa.js";
 
 const $ = id => document.getElementById(id);
@@ -232,3 +233,6 @@ else render();
 
 // for tests and debugging
 window.__lading = { get state() { return S; }, get cam() { return cam; }, answer, next, newRun };
+
+// ---------- the first visit: its walk comes with the first round (above); then the settings ----------
+greet("lading", { taught: () => walked("lading", "first"), replay: () => newRun(false) });

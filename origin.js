@@ -21,6 +21,7 @@ import { regionsOf } from "./origin-engine.js";
 import * as pile from "./pile.js";
 import { bindSwitcher, APPS } from "./apps.js";
 import { part, choice, action, line, toggle, todayPart } from "./menu.js";
+import { topicsPart } from "./topics-ui.js";
 import { sure } from "./sure.js";
 import { today, arrivedForToday, dailyDue, soloHref } from "./suite.js";   // the day, the same for everyone (UTC)
 import { roundOver } from "./random.js";
@@ -29,6 +30,7 @@ import { roomInAddress, joiningWords } from "./rooms.js";
 import { busy, waitMark } from "./loading.js";
 import "./pwa.js";
 import { calm } from "./motion.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 const RUN = "origin:run", BEST = "origin:best", DAILY = "origin:daily";
@@ -486,7 +488,7 @@ function openMenu() {
     const table = part(body, "together");
     if (G) {
       const all = people().map(p => `${p.me ? "you" : p.name}${p.here ? "" : " (away)"}`);
-      table.append(action("New game", dealAgain, "primary"), ...topicsPart(table, "The next game is dealt from your topics"),
+      table.append(action("New game", dealAgain, "primary"), ...topicsPart(),
         line(`At the table: ${all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${all.at(-1)}` : all.join("")}`));
     } else { const wait = line(joiningWords()); wait.prepend(waitMark()); table.append(wait); }
     table.append(action("Back to solo", backToSolo, "link"));
@@ -536,3 +538,16 @@ window.addEventListener("pageshow", e => { if (e.persisted) together.resync(); }
 
 // for tests and debugging
 window.__origin = { get state() { return S; }, get table() { return G; }, guess, giveUp, next, another, together };
+
+// ---------- the first visit ----------
+const roundNow = () => { const run = G || S; return run?.rounds[run.index] || null; };
+greet("origin", {
+  ready: () => !!roundNow(),
+  steps: [
+    { say: "One country is hidden behind this clue, the hardest of its clues. *?* says more about it.", at: () => $("clues") },
+    { say: "Type a country, or tap one on the globe, then *Guess*.", at: () => $("guessForm"), keep: () => $("mapBox"), until: () => roundNow().guesses.length > 0 || !!roundNow().done,
+      done: () => (roundNow().done === "found" ? "That's it." : "Not that one. Its colour says how near you are: blue is far, red is close.") },
+    { say: "Stuck? *Another clue* is easier, and costs 10 points. A wrong guess costs a few too.", at: () => $("clueBtn") },
+    { say: "Five countries make a run.", at: () => $("where") },
+  ],
+});

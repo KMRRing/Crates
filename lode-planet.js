@@ -125,14 +125,19 @@ export function createPlanetView(host, { onTrace = () => {}, onSubmit = () => {}
     const rx = Math.max(0, reach() - W / 2 + 6), ry = Math.max(0, reach() - H / 2 + 6);
     ox = Math.min(rx, Math.max(-rx, ox)); oy = Math.min(ry, Math.max(-ry, oy));
   }
-  /** The turn that brings cell i to face you, its face squared up to the screen and tipped a little (TILT), so the faces beside it show. */
-  function facingTurn(i) {
-    const nv = [N[3 * i], N[3 * i + 1], N[3 * i + 2]];
-    let t = between(nv, [0, 0, 1]);
+  const normal = i => [N[3 * i], N[3 * i + 1], N[3 * i + 2]];
+  /** The turn that brings cell i (or the direction `nv`) to face you, its face squared up to the screen and tipped a little (TILT), so the faces beside it show. */
+  function facingTurn(i, nv = normal(i), tip = TILT) {
+    const t = between(nv, [0, 0, 1]);
     const u = turned(matrix(t), [U[3 * i], U[3 * i + 1], U[3 * i + 2]]);
-    const ang = Math.atan2(u[1], u[0]), snap = Math.round(ang / (Math.PI / 2)) * (Math.PI / 2);
-    t = qmul(TILT, qmul(qaxis([0, 0, 1], snap - ang), t));
-    return qnorm(t);
+    const ang = Math.atan2(u[1], u[0]), snap = Math.round(ang / (Math.PI / 2)) * (Math.PI / 2), level = qmul(qaxis([0, 0, 1], snap - ang), t);
+    return qnorm(tip ? qmul(tip, level) : level);
+  }
+  /** Where some cells lie together: the direction of their middle, the cell nearest it, and how far round the planet they reach from there (the cosine of the farthest). */
+  function middleOf(cells) {
+    const sum = [0, 1, 2].map(a => cells.reduce((s, i) => s + N[3 * i + a], 0)), l = Math.hypot(...sum) || 1, dir = sum.map(x => x / l);
+    const near = i => normal(i).reduce((s, x, a) => s + x * dir[a], 0), by = [...cells].sort((a, b) => near(b) - near(a));
+    return { dir, cell: by[0], reach: near(by.at(-1)) };
   }
   const HOME = () => facingTurn(4);              // the middle of the first face
   q = HOME();
@@ -468,5 +473,9 @@ export function createPlanetView(host, { onTrace = () => {}, onSubmit = () => {}
     /** Where a cell's middle is on the last frame, and how squarely it faces you; `z` is that, `up` whether its top is drawn (tests). */
     where: i => ({ x: MX[i], y: MY[i], z: facing[i], size: Math.sqrt(AREA[i]), up: facing[i] > 0 }),
     pick,
+    /** How close together some cells lie: 1 for one cell, 0 for cells a quarter of the planet from their middle. */
+    together: cells => middleOf(cells).reach,
+    /** Turns the planet so that these cells lie before you. */
+    face(cells) { const m = middleOf(cells); spin = null; q = facingTurn(m.cell, m.dir, null); schedule(); },
   };
 }

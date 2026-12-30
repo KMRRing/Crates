@@ -12,7 +12,7 @@ import { MODES, isTable, tidy, tidyBoard, freshTable, readable, presentSlots, tr
   standingsOf, raceOver, newGameAt, resultOf } from "./lode-table.js";
 import { createBoardView } from "./lode-board.js";
 import { createPlanetView } from "./lode-planet.js";
-import { wants3D, onDefaultChange } from "./mode3d.js";
+import { wants3D, onDefaultChange, onTried } from "./mode3d.js";
 import { BANK } from "./core.js";
 import { subjectPreset, even, mixParam, mixFromParam } from "./topics.js";
 import { subjectsOn } from "./topics-on.js";
@@ -30,6 +30,7 @@ import { roomInAddress, joiningWords, branchPath } from "./rooms.js";
 import { busy, waitMark } from "./loading.js";
 import { leaderboard } from "./standings.js";
 import * as pile from "./pile.js";
+import { greet } from "./welcome.js";
 const clueFact = (clue, answer) => (clue && answer ? [`${clue}>clue>${answer}`] : []);   // the fact a clue pair is (kb/graph.js), for the shared pile
 
 dropdown(document.getElementById("region"));
@@ -67,6 +68,7 @@ settings.clues = "title";
 const levelNow = () => (settings.level = ramp("lode", Object.keys(LEVELS), { start: OLD_LEVEL }));
 levelNow();
 const saveSettings = () => { if (!IN_FRAME) write(SET, settings); };
+onTried(SET, "view", () => { delete settings.view; saveSettings(); });
 $("region").value = settings.region;
 // The topics are the suite's one set (Settings; topics-on.js), not kept here: read when a board is dealt, never once at
 // start-up, so a change reaches the next board and one already dealt keeps what it was dealt. An old settings object that
@@ -234,6 +236,7 @@ function sealedCells() {
   const open = readable(G, together.slot, present());
   return Uint8Array.from(open, x => (x ? 0 : 1));
 }
+let taught = null;                     // the first visit's word, its letters numbered as a hint numbers them, and free
 function drawBoard(ctx) {
   // at a team's table each word takes its finder's colour; until a table's board opens, its letters stay sealed, so
   // nobody starts early
@@ -241,7 +244,7 @@ function drawBoard(ctx) {
   const shown = ctx.run.revealed.map(w => ({ w, kind: "shown" }));
   view.set(ctx.board, {
     found: [...found, ...shown],
-    hint: ctx.run.hint,
+    hint: ctx.run.hint || taught,
     sealed: counting() ? new Uint8Array(ctx.board.letters.length).fill(1) : ctx.team ? sealedCells() : null,
     others: ctx.team && together.room ? tracesOf(G, together.room.here, together.room.uid) : [],
   });
@@ -805,3 +808,35 @@ async function solo() {
 const code = roomInAddress();
 if (code && !IN_FRAME) { joining = busy(joiningWords(), { delay: 0 }); together.join(code).then(ok => { if (!ok) { seated(); solo(); } }); }
 else solo();
+
+// ---------- the first visit ----------
+const onPlanet = () => S.board.shape === "cube";
+/** A word to trace first: a short one, or on the planet the one whose letters lie closest together, turned to face you. */
+function firstWord() {
+  const open = S.board.words.map((w, i) => ({ i, cells: w.cells })).filter(x => x.i && !S.run.found.includes(x.i));
+  if (!onPlanet()) return open.sort((a, z) => a.cells.length - z.cells.length)[0] ?? null;
+  const w = open.sort((a, z) => planet.together(z.cells) - planet.together(a.cells))[0] ?? null;
+  if (w) planet.face(w.cells);
+  return w;
+}
+let turnThen = "";
+let foundThen = 0;
+greet("lode", {
+  fresh: () => !!S && !started(),
+  trial: () => {
+    clockPause();
+    const kept = structuredClone(S), was = { ...settings };
+    S.run = { ...S.run, found: [], extra: [], ms: 0 };         // nothing begun, so the other board needn't ask
+    return () => { Object.assign(settings, was); saveSettings(); S = kept; message = null; save(); clockRun(); render(); };
+  },
+  ready: () => !!S && !S.run.done && !counting(),
+  again: () => { if (S?.run.done) start("random"); },
+  steps: () => [
+    { say: "Words are hidden in these letters. Each runs from a letter to one it touches, in any direction, and they all belong to one country.", at: () => $("stage") },
+    { say: "The words run round to the other side, too. Drag the sky beside the planet to turn it.", when: onPlanet, at: () => $("stage"), begin: () => { turnThen = planet.camera.q.join(); }, until: () => planet.camera.q.join() !== turnThen, next: true },
+    { say: () => (taught ? `Here is one, numbered: *${S.board.words[taught.w].shown || S.board.words[taught.w].text}*. Drag through its letters in order, or tap them and tap the last one again.` : "Drag through a word's letters in order, or tap them and tap the last one again."),
+      begin: () => { const w = firstWord(); foundThen = S.run.found.length; taught = w ? { w: w.i, step: 2 } : null; render(); }, end: () => { taught = null; render(); }, at: () => $("stage"), until: () => S.run.found.length > foundThen || S.run.done, done: "Found: its letters stay lit." },
+    { say: "This clue is for the country itself. One word gives its name and runs right across the board.", at: () => $("title").parentElement },
+    { say: "Any other word of four letters or more counts towards a hint. Three of them make one.", at: () => $("hintBtn") },
+  ],
+});

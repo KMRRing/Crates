@@ -504,7 +504,7 @@ export function createPlan(ctx) {
       { say: "The tray is the manifest: every piece in it goes into the hold.", at: () => $("tray") },
       { say: "Drag a piece from the tray into the hold, and let go where it fits.", at: () => $("tray"), until: () => placed().filter(Boolean).length > 0,
         done: "Stowed. Its sides that sit flush light up." },
-      { say: "Stow every piece so the hold is filled exactly. A piece dragged back off is a restow: three stars for none.", at: () => $("hold"), until: () => !!P.done, done: "All in: the hatch closes." },
+      { say: "Stow every piece so the hold is filled exactly. A piece dragged back off is a restow: three stars for none.", at: () => $("hold"), until: () => !!P.done, next: true },
     ], { on: () => on() && L === first });
   }
   /** The rules over the tray, each with how it stands now; and a line saying what matters most. */

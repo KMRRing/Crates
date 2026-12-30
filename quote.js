@@ -41,6 +41,7 @@ import "./pwa.js";
 import { part, choice, action, line, todayPart } from "./menu.js";
 import { today, noteComparable, arrivedForToday } from "./suite.js";          // the day, the same for everyone (UTC); a ranked set for your best
 import { roundOver } from "./random.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 const APP = 2;                       // this code's version of the table (2: up to six seats, everything kept by seat)
@@ -788,3 +789,14 @@ if (code) {
   joining = busy(joiningWords(), { delay: 0 });
   together.join(code).then(ok => { if (!ok) { joined(); soloStart({ opening: true }); } });
 } else soloStart({ opening: true });
+
+// ---------- the first visit ----------
+greet("quote", {
+  ready: () => !!S && !S.done && S.phase === "quote",
+  steps: [
+    { say: "You needn't know the number. Give a low and a high that you believe it lies between, as a trader quotes a price.", at: () => $("question") },
+    { say: "*Bid* is your low, *ask* your high. Type them, or drag along the scale.", at: () => $("market"), keep: () => $("dial"), until: () => S.phase !== "quote" || (!!$("bid").value.trim() && !!$("ask").value.trim()) },
+    { say: "*Quote*, and see where the number really is.", at: () => $("quoteBtn"), until: () => S.phase !== "quote" },
+    { say: "The closer both of your prices are to the truth, the more it pays. Too wide pays nothing, and a market that misses costs you.", at: () => $("verdict") },
+  ],
+});

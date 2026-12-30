@@ -16,6 +16,7 @@ import "./pwa.js";
 import { today, reportDuo } from "./suite.js";
 import { roundOver } from "./random.js";
 import { part, choice, action, line, onPause, todayPart } from "./menu.js";
+import { greet } from "./welcome.js";
 
 
 const $ = id => document.getElementById(id);
@@ -572,3 +573,22 @@ if (code.length === 4) {
   joining = busy(joiningWords(), { delay: 0 });
   together.join(code).then(ok => { if (!ok) { joined(); showStart(); } });
 } else showStart();
+
+// ---------- the first visit ----------
+const flying = () => !!run && !atTable() && !!last && !last.over && elapsed() > 0;
+let aimed = null;                          // the sum the walk is about: { sum, token (its answer on the shelf), hits (sums cleared before) }
+const cleared = () => (last?.recent || []).some(h => h.type === "clear" && h.sum === aimed?.sum.id);
+const inSight = el => { const f = $("field").getBoundingClientRect(), r = el?.getBoundingClientRect(); return !!r && r.top > f.top && r.bottom < f.bottom && r.left >= f.left - 2 && r.right <= f.right + 2; };
+/** A sum well in sight with its answer on the shelf. */
+const target = () => { for (const s of last?.sums || []) { const k = (last.shelves[mySeat] || []).findIndex(t => t?.real && t.sum === s.id); if (k >= 0 && s.progress < .45 && inSight(cards.get(s.id))) return { sum: s, k }; } return null; };
+greet("spot", {
+  ready: () => flying() && !!target(),
+  again: () => { startSolo("solo"); },
+  idle: () => !flying(),
+  steps: [
+    { hold: true, begin: () => { aimed = target(); }, say: () => `A sum is crossing: *${aimed?.sum.text ?? ""}*. Its answer is on the shelf.`, at: () => (aimed ? [cards.get(aimed.sum.id), $("shelf").children[aimed.k]] : $("shelf")) },
+    { dock: true, say: "Tap it before the sum has gone.", at: () => (aimed ? [cards.get(aimed.sum.id), $("shelf").children[aimed.k]] : $("shelf")), until: () => !aimed || cleared() || !last?.sums.some(s => s.id === aimed.sum.id), done: () => (cleared() ? "Right. A run of them multiplies what each is worth." : "Gone. There's always another.") },
+    { hold: true, say: "You have three lives. A sum missed costs one, and so does a wrong tap: some of the answers on the shelf belong to nothing.", at: () => $("lives") },
+    { hold: true, say: "After 45 seconds something more to do shows up here, *× 2* say: do it to every answer before you tap.", at: () => $("score").closest(".sp-hud") || $("score") },
+  ],
+});

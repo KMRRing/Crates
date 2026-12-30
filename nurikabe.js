@@ -9,15 +9,16 @@ import { LEVELS as LADDER, CHAPTERS, COUNT, LADDER_VERSION, chapterOf, seedOf, k
 import { scale } from "./wide.js";
 import { bindSwitcher, APPS } from "./apps.js";
 import "./pwa.js";
-import { part, action, line, choice, ticks, toggle, onPause, isPaused, todayPart, volume } from "./menu.js";
+import { part, action, line, choice, ticks, toggle, onPause, isPaused, todayPart, volume, viewRow } from "./menu.js";
 import { ramp } from "./ramp.js";
 import { rungs, startFor, split } from "./ramp-steps.js";
 import { today, noteDayTime, arrivedForToday, IN_FRAME } from "./suite.js";
-import { wants3D, onDefaultChange } from "./mode3d.js";
+import { wants3D, onDefaultChange, onTried } from "./mode3d.js";
 import { roundOver } from "./random.js";
 import { busy, load3d } from "./loading.js";
 import { sure } from "./sure.js";
-import { walk } from "./walk.js";
+import { greet } from "./welcome.js";
+import { walk, walked } from "./walk.js";
 import { createPatterns } from "./campaign.js";
 import { cellEdit, tallyEdit, onceEdit } from "./board-share.js";
 import nurikabeCoop from "./nurikabe-coop.js";
@@ -62,6 +63,7 @@ prefs.twists = TWIST_ORDER.filter(w => Array.isArray(prefs.twists) && prefs.twis
 if (prefs.view !== "model" && prefs.view !== "2d") delete prefs.view;
 let viewShown = wants3D(prefs.view, "model") ? "model" : "board";
 const savePrefs = () => { if (!IN_FRAME) write(PREFS, prefs); };
+onTried(PREFS, "view", () => { delete prefs.view; savePrefs(); });
 // Korbi, 4 November 2026: the menu is the minimum it needs to be. Size and level are one hidden ramp, its first rung the old
 // saved choice; the ladder steps up after a puzzle solved without a hint.
 const RUNGS = rungs(SIZES, Object.keys(LEVELS));
@@ -661,7 +663,7 @@ function walkFirst() {
     reasoned(),
     reasoned(),
     { say: "Stuck later on? Hint shows the next step that can be worked out, for 30 seconds on the clock.", at: () => $("hintBtn") },
-    { say: "Now the rest: every paddy its number of cells, the sea in one piece with no pool.", at: board, until: () => !!S.done, done: "Solved." },
+    { say: "Now the rest: every paddy its number of cells, the sea in one piece with no pool.", at: board, until: () => !!S.done, next: true },
   ], { on: () => isLevel(S) && S.lv === 0 && !coop });
 }
 
@@ -747,7 +749,8 @@ function openMenu() {
   const play = part(body, "play"), levels = track === "levels" && !COOP;
   play.append(action(COOP ? "Another puzzle" : "New puzzle", () => (levels ? confirmLevelBlock() : confirmStart(track === "infinite" && !COOP ? "infinite" : "random")), "primary"));
   if (S && !S.done && started()) play.append(action("Clear the board", clearBoard));
-  play.append(action(viewShown === "model" ? "Play in 2D" : "Play in 3D", () => setView(viewShown === "model" ? "board" : "model"), "link"), action("The rules", showRules, "link"));
+  play.append(action("The rules", showRules, "link"));
+  part(body, "settings").append(viewRow(viewShown === "model", on => setView(on ? "model" : "board")));
   if (!COOP) {
     content.append(choice("Play", [["levels", "Levels"], ["free", "Free play"], ["infinite", "Infinite"]], track, v => { setTrack(v).then(() => openMenu()); }));
   if (track === "infinite") {
@@ -888,3 +891,6 @@ async function joinPartner() {
 if (viewShown === "model") setView("model", false);
 onDefaultChange(is3D => { if (!prefs.view && S) setView(is3D ? "model" : "board", false); });   // Settings' 2D mode, live
 if (COOP) joinPartner().catch(e => { console.error(e); solo(); }); else solo();
+
+// ---------- the first visit: its walk comes with the first level (above); then the settings ----------
+greet("nurikabe", { taught: () => walked("nurikabe", "first"), replay: async () => { await setTrack("levels"); await playLevel(0); }, spots: { View: () => $(viewShown === "model" ? "model" : "board") } });

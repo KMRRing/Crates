@@ -25,6 +25,7 @@ import { roundOver } from "./random.js";
 import { levelOn } from "./playlog.js";
 import { IN_FRAME, today, arrivedForToday } from "./suite.js";
 import { KEYS, RUN_KEY, keeper, migrate, readMode, readSeen, readDaily, readSel, readCam, legacyCamp, specOf, savedRun as savedRunOf } from "./shunt-keep.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 // MODE: "levels", "infinite" or "daily". The campaign (`shunt:campaign`) is campaign.js's: the level being played and the stars won in
@@ -566,3 +567,19 @@ window.__shunt = {
     await resume();
   }
 })();
+
+// ---------- the first visit ----------
+// (after it the coach goes on, a lever at a time: coachFor)
+const glowing = () => { if (pulse?.hold) return $("swapBtn"); const p = pulse ? view.leverAt(pulse.e) : null; return p ? { x: p[0], y: p[1], r: 20 } : $("board"); };
+greet("shunt", {
+  ready: () => run?.kind === "level" && !done && !!pulse,
+  on: () => run?.kind === "level",
+  again: async () => { if (mode !== "levels") await setMode("levels"); playLevel(0); },
+  steps: () => [
+    { say: "These gears are waiting. They go in one at a time from the edge of the plate, and each pushes the whole line in front of it along.", at: () => view.trayBox() },
+    { say: "Tap the ringed lever, and you see where everything would go.", at: glowing, when: () => !run.moves.length, until: () => !!pv || run.moves.length > 0 },
+    { say: "Tap it again to shove the gear in.", at: glowing, when: () => !run.moves.length, until: () => run.moves.length > 0 },
+    { say: `Gears that touch mesh, and a chain of them is a train. This plate asks for one of ${goal().trains.m} or more.`, at: () => $("goal") },
+    { say: "Go on until the queue runs out: then the plate is judged. The glow marks a good shove, and a longer train earns more stars.", at: glowing },
+  ].map(s => ({ keep: () => [$("plate"), view.trayBox()], ...s })),
+});

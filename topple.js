@@ -31,7 +31,8 @@ import { IN_FRAME } from "./suite.js";
 import { ORDER, featuresOfRules, featuresOfHand, featuresAtCell } from "./topple-help.js";
 import { createHelp } from "./topple-help-ui.js";
 import { calm } from "./motion.js";
-import { walk } from "./walk.js";
+import { greet } from "./welcome.js";
+import { walk, walked } from "./walk.js";
 import { createPatterns } from "./campaign.js";
 
 const $ = id => document.getElementById(id);
@@ -1038,3 +1039,6 @@ window.__topple = {
 };
 
 resume();
+
+// ---------- the first visit: its walk comes with the first level (above); then the settings ----------
+greet("topple", { id: "parlour", taught: () => walked("topple", "parlour"), replay: () => { setMode("levels"); playLevel(0); } });

@@ -7,15 +7,16 @@ import { SIZES, HEX_SIZES, HEX_LEVELS, LEVELS, DAILY, TWISTS, NONE, BARGE, WATER
 import { scale } from "./wide.js";
 import { bindSwitcher, APPS } from "./apps.js";
 import "./pwa.js";
-import { part, choice, ticks, action, line, onPause, isPaused, todayPart } from "./menu.js";
+import { part, choice, ticks, action, line, onPause, isPaused, todayPart, viewRow } from "./menu.js";
 import { ramp } from "./ramp.js";
 import { rungs, startFor, split } from "./ramp-steps.js";
 import { today, noteDayTime, arrivedForToday, IN_FRAME } from "./suite.js";
-import { wants3D, onDefaultChange } from "./mode3d.js";
+import { wants3D, onDefaultChange, onTried } from "./mode3d.js";
 import { roundOver } from "./random.js";
 import { busy, load3d } from "./loading.js";
 import { sure } from "./sure.js";
-import { walk } from "./walk.js";
+import { greet } from "./welcome.js";
+import { walk, walked } from "./walk.js";
 import { createPatterns } from "./campaign.js";
 import { LEVELS as LADDER, CHAPTERS, COUNT, chapterOf, seedOf, kindOf, starsFor } from "./moor-levels.js";
 
@@ -52,6 +53,7 @@ prefs.twists = twistOn(prefs.twists);
 if (prefs.view !== "model" && prefs.view !== "2d") delete prefs.view;
 let viewShown = wants3D(prefs.view, "model") ? "model" : "chart";
 const savePrefs = () => { if (!IN_FRAME) write(PREFS, prefs); };
+onTried(PREFS, "view", () => { delete prefs.view; savePrefs(); });
 // Korbi, 4 November 2026: the menu is the minimum it needs to be. Size and level are one hidden ramp, its first rung the old
 // saved choice; the ladder steps up after a puzzle solved without a hint.
 // Each board has a ramp of its own (`moor:ramp` for the square one, as ever; `moor:ramp:hex`), and the twists ticked in the menu are dealt at whatever rung it is on.
@@ -709,8 +711,9 @@ function walkFirst() {
       done: "Marked. Now one you can be sure of." },
     reasoned(),
     reasoned(),
+    { say: "Drag along a row to mark it all water. Dragging the sea turns the view, and so does a finger anywhere while *Move* is on.", at: () => document.querySelector(".mr3-move"), when: () => !!document.querySelector(".mr3-move")?.offsetParent },
     { say: "Stuck later on? Hint shows the next step that can be worked out, for 30 seconds on the clock.", at: () => $("hintBtn") },
-    { say: "Now the rest: a barge at every dock, none touching, every row and column its number.", at: board, until: () => !!S.done, done: "Solved." },
+    { say: "Now the rest: a barge at every dock, none touching, every row and column its number.", at: board, until: () => !!S.done, next: true },
   ], { on: () => isLevel(S) && S.lv === 0 });
 }
 
@@ -812,7 +815,8 @@ function openMenu() {
     content.append(ticks("Twists", Object.entries(TWISTS), twistOn(prefs.twists).split("+").filter(t => TWISTS[t]), v => { prefs.twists = twistOn(v.join("+")); savePrefs(); refill(chosenKind()); }));
   }
   if (S && !S.done && started()) play.append(action("Clear the board", clearBoard));
-  play.append(action(viewShown === "model" ? "Play in 2D" : "Play in 3D", () => setView(viewShown === "model" ? "chart" : "model"), "link"), action("The rules", showRules, "link"));
+  play.append(action("The rules", showRules, "link"));
+  part(body, "settings").append(viewRow(viewShown === "model", on => setView(on ? "model" : "chart")));
   todayPart(body, { app: "moor", play: () => start("daily"), playing: S?.mode === "daily" && S.seed === today(), busy: started() });
   const best = S && !isLevel(S) ? bestOf(S) : null;
   const about = part(body, "about");
@@ -895,3 +899,6 @@ async function solo() {
 }
 solo().then(() => { if (viewShown === "model") setView("model", false); });
 onDefaultChange(is3D => { if (!prefs.view && S) setView(is3D ? "model" : "chart", false); });   // Settings' 2D mode, live
+
+// ---------- the first visit: its walk comes with the first level (above); then the settings ----------
+greet("moor", { taught: () => walked("moor", "first"), replay: async () => { await setTrack("levels"); await playLevel(0); }, spots: { View: () => $(viewShown === "model" ? "model" : "board") } });

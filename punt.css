@@ -77,8 +77,8 @@ html[data-mode="night"] { --pt-turf: #6FB28E; --pt-turf-ink: #0E1A14; --pt-win: 
 /* the commitment */
 .pt-betting { margin-top: .7rem; }
 #stake { width: 100%; margin: .55rem 0 .25rem; accent-color: var(--pt-turf); height: 1.75rem; }
-.pt-chips { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .35rem; }
-.pt-chips .btn { min-height: 2.25rem; padding: .2rem .2rem; font-size: .9rem; white-space: nowrap; }
+.pt-chips { display: flex; gap: .3rem; }                                               /* each as wide as its word needs: in equal columns Everything ran past the card */
+.pt-chips .btn { flex: 1 1 auto; min-width: 0; min-height: 2.25rem; padding: .2rem .25rem; font-size: .8rem; letter-spacing: .02em; white-space: nowrap; }
 .pt-buttons { display: grid; grid-template-columns: 1fr 2fr; gap: .6rem; margin-top: .55rem; }
 .pt-buttons .btn { min-height: 3rem; }
 

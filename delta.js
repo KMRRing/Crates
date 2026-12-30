@@ -14,6 +14,7 @@ import "./pwa.js";
 import { gameHref, GAMES, branchPath, otherHere, joiningWords } from "./rooms.js";
 import { ramp } from "./ramp.js";
 import { part, action, isPaused, onPause, todayPart } from "./menu.js";
+import { greet } from "./welcome.js";
 
 // Korbi, 4 November 2026: the menu is the minimum it needs to be. The level is the hidden ramp, its first rung the level of the
 // board kept from before; the ladder steps up after a board solved without a clue.
@@ -650,3 +651,24 @@ if (code.length === 4) {
   together.join(code).then(ok => { if (!ok) { joined(); soloStart(); } });
 } else await soloStart();
 
+// ---------- the first visit ----------
+/** A hex on the screen, as a box to ring. */
+const hexBox = k => {
+  const el = $("board").querySelector("svg"), m = el?.getScreenCTM();
+  if (!m) return null;
+  const [x, y] = centre(k), r = .95 * m.a;
+  return { x: x * m.a + m.e - r, y: y * m.d + m.f - r, w: 2 * r, h: 2 * r };
+};
+/** The pair with the shortest way between them, and the sum that way makes: "24 + 2 − 16 + 9 = 19". */
+const firstPair = () => [...S.board.sol].sort((a, b) => a.cells.length - b.cells.length)[0];
+const sumOf = p => `${S.board.nums[p.from]} ${p.cells.map(k => S.board.ops[k]).filter(Boolean).map(o => `${{ "-": "−", "/": "÷", "*": "×" }[o[0]] || o[0]} ${o.slice(1)}`).join(" ")} = ${S.board.nums[p.to]}`;
+if (!/[?&]room=/.test(location.search)) greet("delta", {
+  ready: () => !!S && !S.done && !!$("board").querySelector("svg"),
+  steps: () => [
+    { say: "Join the dark numbers in pairs. Every operation on the way changes the number, and it must arrive as its partner exactly.", at: () => $("board") },
+    { say: () => `Here *${sumOf(firstPair())}*. Drag from the ${S.board.nums[firstPair().from]} over those operations to the ${S.board.nums[firstPair().to]}, in that order.`,
+      at: () => { const p = firstPair(); return [p.from, ...p.cells.filter(k => S.board.ops[k]), p.to].map(hexBox); }, until: () => pathList(S.paths).length > 0 || S.done },
+    { say: "Paths never cross, never share a hexagon, and use every operation once. So one pair's way decides what is left for the others.", at: () => $("board") },
+    { say: "Draw a path again to change it. *Clear* takes them all off, and on harder boards *Clue* shows which numbers belong together.", at: () => [$("clueBtn"), $("clearBtn")] },
+  ],
+});

@@ -7,6 +7,8 @@ import { rules, legalCards, whyNot, sumPoints, trickWinner, pointsOf, cardName, 
 import { LEVEL_NAMES } from "./hearts-bot.js";
 import { seatPage } from "./seats-ui.js";
 import { createCourse, progressOf } from "./course.js";
+import { greet } from "./welcome.js";
+import { button } from "./walk.js";
 import { cardStage } from "./course-cards.js";
 import { COURSE, judge, hold, face as courseFace, label as courseLabel, withLabels } from "./hearts-course.js";
 import { cardHtml, backHtml } from "./cards.js";
@@ -308,3 +310,12 @@ onPause(() => three?.pause(true), () => three?.pause(false));
 window.__hearts = { page, course, get view() { return V; }, opts, get sel() { return sel; } };
 if (!page.view.G && !page.atTable && !IN_FRAME && !new URLSearchParams(location.search).get("table")) newGame();
 draw();
+
+// ---------- the first visit ----------
+greet("hearts", {
+  lessons: course, blurb: "Win no hearts, and never the queen of spades: points are bad here.", ready: () => !!V?.G,
+  controls: [
+    { say: "Most hands begin with a pass: tap three cards you'd rather not have, then *Pass*.", at: () => [$("hand"), $("bar")] },
+    { say: "Then tap a card to lift it and tap it again to play it. The dimmed ones may not be played now.", at: () => $("hand") },
+  ],
+});

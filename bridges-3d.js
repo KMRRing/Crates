@@ -511,6 +511,7 @@ export function createModel(host, opts = {}) {
     width = Math.max(1, Math.round(r.width)); height = Math.max(1, Math.round(r.height));
     rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     renderer.setSize(width, height, false);
+    blank = true;
     if (!orbited) el = homeElevation(width / height);            // the first view follows the card's shape
     fit();
     measure = true;
@@ -532,6 +533,7 @@ export function createModel(host, opts = {}) {
   }
 
   // ---------- drawing: only while it is shown and not paused; thirty frames a second while something is being done, fifteen while only the sea moves ----------
+  let blank = true;                          // no picture on the canvas yet (new, or resized): it gets one even while the game stands still
   let shown = false, held = false, frameId = 0, last = 0, busyUntil = 0, t0 = performance.now(), still = calm();
   let drawn = 0, drawMs = 0, calls = 0, shadowCalls = 0;           // frames drawn, what one costs on average, and the draw calls of one without and with the shadows (for tuning: stats)
   function draw(now) {
@@ -560,19 +562,20 @@ export function createModel(host, opts = {}) {
     renderer.shadowMap.needsUpdate = shadowDirty;
     shadowDirty = false;
     renderer.render(scene, camera);
+    blank = false;
     if (casting) shadowCalls = renderer.info.render.calls; else calls = renderer.info.render.calls;
     drawn++;
     drawMs = drawn === 1 ? performance.now() - began : drawMs * 0.9 + (performance.now() - began) * 0.1;
   }
   function frame(now) {
     frameId = 0;
-    if (!shown || held || document.hidden) return;
+    if (!shown || (held && !blank) || document.hidden) return;
     if (now - last >= (now < busyUntil ? BUSY_MS : CALM_MS) - 2) { last = now; draw(now); }
     if (!still || spinUntil > now) frameId = requestAnimationFrame(frame);
   }
   /** Something happened (a touch, a change of the marks): draw at full rate for a moment, and again once if the player asked for less motion. */
   function wake() {
-    if (!shown || held || !lay) return;
+    if (!shown || (held && !blank) || !lay) return;
     busyUntil = performance.now() + BUSY_FOR;
     if (still) draw(performance.now());
     if (!frameId) frameId = requestAnimationFrame(frame);
@@ -764,7 +767,7 @@ export function createModel(host, opts = {}) {
     /** Draws (or stops drawing). */
     show(on) { shown = !!on; if (shown) { resize(); wake(); } else if (frameId) { cancelAnimationFrame(frameId); frameId = 0; } },
     /** Holds the drawing still while the menu is open, then lets it go on. */
-    hold(on) { held = !!on; if (held && frameId) { cancelAnimationFrame(frameId); frameId = 0; } else wake(); },
+    hold(on) { held = !!on; if (held && frameId && !blank) { cancelAnimationFrame(frameId); frameId = 0; } else wake(); },
     /** After a win: the board turns slowly for a few seconds. */
     spin(ms = 7000) { spinUntil = performance.now() + ms; winUntil = performance.now() + 3200; glow(); wake(); },
     orbit, reset,

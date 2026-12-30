@@ -268,6 +268,8 @@ html.calm .pi-board .gear.jam .g-body, html.calm .pi-board .gear:is(.jam, .locke
 .pi-layers-row .pi-layer:first-of-type { width: auto; padding: 0 .55rem; }
 .pi-look { margin-left: auto; min-height: 1.9rem; padding: 0 .8rem; border: 0; border-radius: 4px; background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--brass); font: inherit; font-size: .72rem;
   font-weight: 800; font-stretch: var(--wide); text-transform: var(--caps); letter-spacing: calc(.08em * var(--track)); cursor: pointer; }
+.pi-look { position: relative; }
+.pi-look::after { content: ""; position: absolute; inset: -.45rem -.3rem; }                /* a finger's room, more than it shows */
 .pi-look[aria-pressed="true"] { background: var(--plate); color: var(--plate-ink); box-shadow: none; }
 .pi-go.on { background: var(--plate); color: var(--plate-ink); }
 .pi-book { margin: 1rem 0 0; font-size: .82rem; font-weight: 800; font-stretch: var(--wide); text-transform: var(--caps); letter-spacing: calc(.1em * var(--track)); }

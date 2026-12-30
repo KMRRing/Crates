@@ -57,6 +57,8 @@ html.calm .cb-say { transition: none; }
 .cb-gaugerow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: center; }
 .cb-fine { min-height: 1.4rem; padding: 0 .5rem; border: 1px solid var(--brass); border-radius: 3px; background: transparent; color: var(--ink-soft); font: inherit; font-size: .64rem; font-weight: 800; font-stretch: var(--wide); text-transform: var(--caps);
   letter-spacing: calc(.08em * var(--track)); cursor: pointer; touch-action: manipulation; }
+.cb-fine { position: relative; }
+.cb-fine::after { content: ""; position: absolute; inset: -.65rem -.5rem; }                /* a finger's room, more than it shows */
 .cb-fine[aria-pressed="true"] { background: var(--cb-in); color: var(--plate-ink); border-color: var(--cb-in); }
 .cb-time { display: grid; grid-template-columns: auto 2rem minmax(0, 1fr) 2rem; gap: .4rem; align-items: center; }
 .cb-time[hidden] { display: none; }

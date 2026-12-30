@@ -9,6 +9,7 @@ import * as E from "./solitaire-engine.js";
 import { createBoard } from "./solitaire-board.js";
 import { COURSE, boardStage } from "./solitaire-course.js";
 import { createCourse, progressOf } from "./course.js";
+import { greet } from "./welcome.js";
 import { bindSwitcher, APPS } from "./apps.js";
 import "./pwa.js";
 import { dropdown } from "./dropdown.js";
@@ -161,8 +162,10 @@ function begin(s, fresh = false) {
   clockRun();
 }
 
+let wanted = 0;                            // the last deal or game asked for: a deal still being looked for when another is asked for is dropped
 /** A new deal of a variant: today's, or a random one (the spare if there is one). */
 async function deal(mode, id = prefs.variant) {
+  const mine = ++wanted;
   let key, tryNo = null, certified = E.CHECKED(id);
   if (mode === "daily") key = today();
   else { const sp = takeSpare(id); if (sp) { key = sp.key; tryNo = sp.tryNo; } else key = randomKey(); }
@@ -177,6 +180,7 @@ async function deal(mode, id = prefs.variant) {
       } finally { done(); }
     }
     if (certified) keepTried(id, key, tryNo);
+    if (mine !== wanted) return;
   }
   begin({ id, mode, key, tryNo, certified, log: [] }, true);
   if (mode === "random") setTimeout(() => refill(id), 700);
@@ -195,6 +199,7 @@ async function restart() {
   begin({ ...S, log: [], redo: [], ms: 0, hints: 0, done: null, counted: false }, true);
 }
 async function switchTo(id) {
+  wanted++;
   if (S && id === S.id) return;
   const kept = read(GAME(id), null);
   if (validGame(kept) && !kept.done) { begin(kept); return; }
@@ -501,3 +506,20 @@ async function startUp() {
   if (!IN_FRAME && S) setTimeout(() => refill(S.id), 1500);
 }
 startUp();
+
+// ---------- the first visit ----------
+/** The front card of a column that has somewhere to go, where it lies on the screen (the first column's, when none has). */
+function movable() {
+  const i = Math.max(0, G.cols.findIndex((c, k) => c.length && E.bestMove(G, E.place(E.TAB, k), 1)));
+  return board.cardAt(G.cols[i].at(-1));
+}
+greet("solitaire", {
+  lessons: course, blurb: "A deck and one player: build the four suits up, ace to king.",
+  fresh: () => !!S && !S.log.length, ready: () => !!S && !!G,
+  spots: { "Stock on the right": () => (V().game === "klondike" ? board.slotRect(E.place(E.STK)) : null) },
+  controls: () => [
+    { say: "Tap a card and it goes where it goes best. Or drag it there yourself.", at: () => movable() },
+    ...(V().game === "freecell" ? [] : [{ say: V().game === "spider" ? "Tap the deck to deal a row, once no column is empty." : "Tap the deck for the next card.", at: () => board.slotRect(E.place(E.STK)) }]),
+    { say: "*Hint* shows a move on a way to win. *Undo* takes back as many as you like.", at: () => [$("undoBtn"), $("hintBtn")] },
+  ],
+});

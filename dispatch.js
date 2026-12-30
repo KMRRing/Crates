@@ -16,6 +16,7 @@ import { roundOver } from "./random.js";
 import { showPicture, pictureName } from "./pics.js";
 import { PLACES } from "./dispatch-bank.js";
 import { createChart, sealMark } from "./dispatch-map.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 const RUN = "dispatch:run", BEST = "dispatch:best", DAILY = "dispatch:daily";
@@ -244,3 +245,16 @@ else { render(); if (S.phase === "done") showDone(); }
 
 // for tests and debugging
 window.__dispatch = { get state() { return S; }, newRun, advance, handIn };
+
+// ---------- the first visit ----------
+greet("dispatch", {
+  ready: () => !!S && !!$("stage").childElementCount,
+  again: () => { if (S?.phase === "done") newRun(); },
+  steps: () => [
+    { say: "A day of meetings with people from history. Remember who it was, where, and what they did: you'll need all three without the card.", hold: true, when: () => S.phase === "read", at: () => $("stage").querySelector(".dp-scene") },
+    { say: "The bar is the time for all of them. *Next* when you have it.", hold: true, when: () => S.phase === "read", at: () => [$("stage").querySelector(".dp-time"), $("goBtn")], keep: () => $("stage").querySelector(".dp-scene") },
+    { say: () => `${S.ids.length - S.idx - 1} more, then your notes.`, when: () => S.phase === "read", at: () => $("goBtn"), keep: () => $("stage").querySelector(".dp-scene"), until: () => S.phase !== "read" },
+    { say: "These are your notes of the day, and some of it is wrong. Tap a name, a place or a line that isn't what you read, and put it right.", at: () => $("stage").querySelector(".dp-note") },
+    { say: "Then *Hand in* the notes. Your score is the share that's right.", at: () => $("goBtn") },
+  ],
+});

@@ -15,6 +15,7 @@ import { ramp } from "./ramp.js";
 import { sure } from "./sure.js";
 import { today, arrivedForToday, dailyDue, IN_FRAME } from "./suite.js";
 import { roundOver } from "./random.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 const RUN = "census:run", BEST = "census:best", SEEN = "census:seen", DAILY = "census:daily";
@@ -194,3 +195,14 @@ else begin();
 
 // for tests and debugging
 window.__census = { get state() { return S; }, newRun, finish };
+
+// ---------- the first visit ----------
+greet("census", {
+  ready: () => !!S && !S.over,
+  again: () => { if (S?.over) newRun(); },
+  steps: [
+    { say: "A set, and you name what is in it, in any order.", hold: true, at: () => [$("title"), $("ask")] },
+    { say: "Type one and *Add* it.", at: () => $("form"), until: () => S.found.length > 0 || S.misses > 0 || S.over, done: () => (S.found.length ? "One down." : "Not in the set. That costs nothing but time.") },
+    { say: "Get them all before the clock runs out. *Give up* shows what you missed.", hold: true, at: () => [$("clock"), $("giveBtn")] },
+  ],
+});

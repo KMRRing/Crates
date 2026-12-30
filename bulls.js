@@ -13,7 +13,7 @@ import { sure } from "./sure.js";
 import "./pwa.js";
 import { ramp } from "./ramp.js";
 import { part, choice, action, line, onPause, isPaused, todayPart } from "./menu.js";
-import { today, arrivedForToday, IN_FRAME, soloHref } from "./suite.js";   // the day, the same for everyone (UTC); a watching frame writes nothing
+import { today, arrivedForToday, IN_FRAME, soloHref, PLAYED_BEFORE } from "./suite.js";   // the day, the same for everyone (UTC); a watching frame writes nothing
 import { roundOver } from "./random.js";
 import { createTogether } from "./together.js";
 import { roomInAddress, joiningWords } from "./rooms.js";
@@ -24,6 +24,7 @@ import { BODIES, bodySheet, skyMarkup } from "./bulls-bodies.js";
 import { spinBodies } from "./bulls-lit.js";
 import { defaultIs3D } from "./mode3d.js";
 import { calm } from "./motion.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 const RUN = "bulls:run", PREFS = "bulls:prefs", STATS = "bulls:stats", LOCKS = "bulls:locks", DUELS = "bulls:duels", TODAY = "bulls:count", TABLE = "bulls:table";
@@ -1102,7 +1103,7 @@ async function solo() {
     return;
   }
   if (IN_FRAME) return;
-  if (!dayDone()) startBreak({ daily: true }); else startPicked(prefs.play);   // a first visit of the day opens on today's code
+  if (!dayDone() && PLAYED_BEFORE) startBreak({ daily: true }); else startPicked(prefs.play);   // a day's first visit opens on today's code; a newcomer's first code is one of their own
 }
 
 // for tests and debugging
@@ -1112,3 +1113,26 @@ window.__bulls = { get run() { return run; }, get table() { return G; }, get pre
 const code = roomInAddress();
 if (code) { joining = busy(joiningWords(), { delay: 0 }); together.join(code).then(ok => { if (!ok) { joined(); solo(); } }); }
 else solo();
+
+// ---------- the first visit ----------
+const breaking = () => !!run && !G && run.kind === "break";
+/** What a guess's marks say, in words. */
+function marksSay({ b, c }) {
+  if (!b && !c) return "No marks: none of these is in the code. That's worth knowing.";
+  const said = [b ? `*${planets() ? "★" : "●"}* ${b} ${b === 1 ? "is" : "are"} in the right place` : "", c ? `*○* ${c} ${c === 1 ? "is" : "are"} in the code, but somewhere else` : ""].filter(Boolean).join(", and ");
+  return `${said}. Which ones, it doesn't say.`;
+}
+greet("bulls", {
+  ready: () => breaking() && !run.done,
+  again: () => { if (!breaking() || run.done || run.rows.length) startBreak(); },
+  steps: () => {
+    const { p, limit } = model();
+    return [
+      { say: `A code of ${p} is hidden here. Work it out within ${limit} guesses.`, at: () => $("shield") },
+      { say: `Start with any ${p}: each tap fills the next place. The code may hold the same one twice.`, at: () => $("pad"), keep: () => $("entry"), when: () => !run.rows.length, until: () => run.rows.length > 0 || run.input.every(x => x >= 0) },
+      { say: "Now *Guess*.", at: () => $("goBtn"), when: () => !run.rows.length, until: () => run.rows.length > 0 },
+      { say: () => marksSay(run.rows[0]), at: () => $("rows").children[0], when: () => run.rows.length > 0 },
+      { say: "Change the guess to test what the marks told you, and guess again. *Notes* lets you rule one out, or mark it in.", at: () => $("notesBtn"), keep: () => [$("pad"), $("entry"), $("goBtn")] },
+    ];
+  },
+});

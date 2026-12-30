@@ -159,8 +159,7 @@ export function createPuzzle(deps) {
       { say: "Tap a gear in your hand to pick it up.", at: () => $("queue"), until: () => !!sel() || placed() > 0, done: "Now where it goes." },
       { say: "Tap a square on the plate to lay it there. A laid gear taps back up with a long press.", at: () => $("board"), until: () => placed() > 0,
         done: "Laid. It meshes with any gear beside it." },
-      { say: `Every gear in the hand goes on the plate, as one train from the motor to the dial. ${LEVELS[0].aha}`, at: () => $("board"), until: () => !!run.solved,
-        done: "It runs." },
+      { say: `Every gear in the hand goes on the plate, as one train from the motor to the dial. ${LEVELS[0].aha}`, at: () => $("board"), until: () => !!run.solved, next: true },
     ], { on: () => !extra && index === 0 });
   }
   /** One tile: a kind (or kind@rot) at the turn it will be laid in. */
@@ -674,6 +673,8 @@ export function createPuzzle(deps) {
     resume() { view?.resume?.(); if (run?.solved && last?.solved) view?.runNow?.(); if (tickMode) { const m = tickMode; tickMode = ""; ticking(m, !!last?.solved); } },
     resize() { if (last) view?.draw(last); },
     useView, get viewKind() { return kind; },
+    /** The first level, for the menu's How to play. */
+    first: () => go(LEVELS[0].id),
     look, toggleLift, levelList, go, goDaily, goRandom, again, next, undo, clear: clearAll, hint: giveHint, tap,
     get id() { return saved.id; },
     get level() { return spec; },

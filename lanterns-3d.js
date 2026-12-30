@@ -451,6 +451,7 @@ export function createModel(host, opts = {}) {
     width = Math.max(1, Math.round(r.width)); height = Math.max(1, Math.round(r.height));
     rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     renderer.setSize(width, height, false);
+    blank = true;
     if (!orbited) el = homeElevation(width / height);
     fit();
     measure = true;
@@ -484,6 +485,7 @@ export function createModel(host, opts = {}) {
   }
 
   // ---------- drawing: only while it is shown and not paused ----------
+  let blank = true;                          // no picture on the canvas yet (new, or resized): it gets one even while the game stands still
   let shown = false, held = false, frameId = 0, winUntil = 0, lastT = performance.now();
   const t0 = performance.now(), still = calm();
   let drawn = 0;
@@ -525,17 +527,18 @@ export function createModel(host, opts = {}) {
     if (winUntil && now > winUntil) winUntil = 0;
     if (camDirty || measure) placeChips();
     renderer.render(scene, camera);
+    blank = false;
     drawn++;
   }
   function frame(now) {
     frameId = 0;
-    if (!shown || held || document.hidden) return;
+    if (!shown || (held && !blank) || document.hidden) return;
     draw(now);
     if (!still || spinUntil > now) frameId = requestAnimationFrame(frame);
   }
   /** Something happened (a touch, a change of the marks): draw at full rate for a moment, and again once if the player asked for less motion. */
   function wake() {
-    if (!shown || held || !world) return;
+    if (!shown || (held && !blank) || !world) return;
     if (still) draw(performance.now());
     if (!frameId) frameId = requestAnimationFrame(frame);
   }
@@ -686,7 +689,7 @@ export function createModel(host, opts = {}) {
     /** The run's marks, what they break (breaks() of the engine) and the hint showing ({ set, focus } or null). */
     update(m, broken, h) { marks = m; br = broken; hint = h; refresh(); },
     show(on) { shown = !!on; if (shown) { resize(); wake(); } else if (frameId) { cancelAnimationFrame(frameId); frameId = 0; } },
-    hold(on) { held = !!on; if (held && frameId) { cancelAnimationFrame(frameId); frameId = 0; } else wake(); },
+    hold(on) { held = !!on; if (held && frameId && !blank) { cancelAnimationFrame(frameId); frameId = 0; } else wake(); },
     /** After a win: the board turns slowly for a few seconds and the beams brighten. */
     spin(ms = 7000) { spinUntil = performance.now() + ms; winUntil = performance.now() + 3200; wake(); },
     orbit, reset,

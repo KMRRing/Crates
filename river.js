@@ -20,6 +20,8 @@ import { IN_FRAME } from "./suite.js";
 import { busy, waitMark } from "./loading.js";
 import { sure } from "./sure.js";
 import { createCourse, progress } from "./river-learn.js";
+import { greet } from "./welcome.js";
+import { button as onPage } from "./walk.js";
 import { createRush } from "./river-rush-ui.js";
 import { bestsLine } from "./rush-core.js";
 
@@ -750,3 +752,13 @@ if (!code && rush.boot()) {
   if (X.waitingOn(G) === 1) kick();                              // the computer's move: it loads the engine, the mark showing
   else engine.start().then(() => { engineUp = true; render(); advise(); }, () => {});   // yours: it loads quietly meanwhile
 } else advise();
+
+// ---------- the first visit ----------
+greet("river", {
+  lessons: course, blurb: "Chinese chess: two armies across a river. Trap the other general.", ready: () => $("board").childElementCount > 0,
+  controls: [
+    { say: "Tap a piece and the points it can reach are marked. Tap one, or drag the piece there.", at: () => $("board") },
+    { say: "*Hint* draws the strongest moves. *Take back* undoes your last one.", at: () => [onPage("Take back"), onPage("Hint")] },
+  ],
+  spots: { Coach: () => onPage("Hint"), Pieces: () => $("board") },
+});

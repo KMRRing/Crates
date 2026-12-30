@@ -619,7 +619,7 @@ export function createBoard(host, { view: saved = null, onView = () => {}, onTap
   mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-mode"] });
   const mq = matchMedia("(prefers-color-scheme: dark)");
   mq.addEventListener?.("change", applySkin);
-  canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); onLost(); });
+  canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); if (!dead) onLost(); });   // dead: its own closing gives the context back, which is no failure (3D, flat, 3D stayed flat: 30 Dec 2026)
   canvas.addEventListener("webglcontextrestored", invalidate);
   applySkin();
   resize();

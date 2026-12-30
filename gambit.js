@@ -25,6 +25,8 @@ import { IN_FRAME } from "./suite.js";
 import { busy, waitMark } from "./loading.js";
 import { bestsLine } from "./rush-core.js";
 import { createCourse, progressOf } from "./course.js";
+import { greet } from "./welcome.js";
+import { button as onPage } from "./walk.js";
 import { COURSE } from "./chess-lessons.js";
 import { chessStage } from "./chess-stage.js";
 
@@ -794,3 +796,13 @@ if (code) {
 } else if (!IN_FRAME && new URLSearchParams(location.search).has("moves")) fromCourse().then(started => { if (!started) resumeGame(); });
 else if (!IN_FRAME && new URLSearchParams(location.search).has("learn")) { history.replaceState(null, "", location.pathname); resumeGame(); openLessons(); }
 else resumeGame();
+
+// ---------- the first visit ----------
+greet("gambit", {
+  lessons: course, blurb: "Two armies, one king each: trap the other's.", ready: () => $("board").childElementCount > 0,
+  fresh: () => !G.movesOf(S).length,
+  controls: [
+    { say: "Tap a piece and the squares it can reach light up. Tap one, or drag the piece there.", at: () => $("board") },
+    { say: "*Hint* draws the move the computer would make for you. *Take back* undoes your last one.", at: () => [onPage("Take back"), onPage("Hint")] },
+  ],
+});

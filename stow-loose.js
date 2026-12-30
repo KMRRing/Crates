@@ -364,6 +364,15 @@ export function createLoose(ctx) {
     get busy() { return !!(drag || flashing); },
     get level() { return L; },
     get state() { return S; },
+    /** Where the stamped cargo stands on the page (the first visit's walk points at it). */
+    marks() {
+      const svg = $("board"), m = svg.getScreenCTM(), pt = svg.createSVGPoint();
+      return !m ? [] : [...S.board.keys()].filter(i => S.board[i] === 2).map(i => {
+        [pt.x, pt.y] = scene ? scene.centre(i) : [F.cells[i].x, F.cells[i].y];
+        const q = pt.matrixTransform(m);
+        return { x: q.x, y: q.y, r: m.a * .8 };
+      });
+    },
     starsAll,
     total: LEVELS.length * 3,
     /** Back to where you were: your level as you left it, else the first you haven't won. */

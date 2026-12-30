@@ -22,7 +22,8 @@ import { presentSlots } from "./duel-core.js";
 import { leaderboard } from "./standings.js";
 import { busy, waitMark } from "./loading.js";
 import { sure } from "./sure.js";
-import { walk } from "./walk.js";
+import { greet } from "./welcome.js";
+import { walk, walked } from "./walk.js";
 import { createPatterns } from "./campaign.js";
 
 const $ = id => document.getElementById(id);
@@ -1157,3 +1158,6 @@ const code = roomInAddress();
   const done = busy("Setting up the quay");
   ready.then(() => { done(); if (code) joinTable(code); else solo(); });
 }
+
+// ---------- the first visit: its walk comes with the first level (above); then the settings ----------
+greet("manifest", { taught: () => walked("manifest", "first"), replay: () => { track = "levels"; write(TRACK, track); start("level", 0); } });

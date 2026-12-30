@@ -19,7 +19,8 @@ import { noteStars, IN_FRAME, today, arrivedForToday } from "./suite.js";
 import { ramp } from "./ramp.js";
 import { load3d, busy } from "./loading.js";
 import { wants3D } from "./mode3d.js";
-import { walk } from "./walk.js";
+import { greet } from "./welcome.js";
+import { walk, walked } from "./walk.js";
 import { createPatterns } from "./campaign.js";
 
 const $ = id => document.getElementById(id);
@@ -301,25 +302,27 @@ async function setView(kind) {
   } else view = createFlat(host);
   view.canvas.setAttribute("aria-label", "The crucibles in section, the metal in each lying by weight");
   if (L) view.layout(L.caps, L.kinds);
-  wake();
+  owed = 2; wake();
 }
 
 // ---------- drawing: every frame while something moves, a few a second for the hearth's glow ----------
 let raf = 0, lastFrame = 0, lastTick = 0;
+let owed = 0;                                                           // pictures to draw even while the game stands still: the view, or its size, has just changed
 function wake() { if (!raf) raf = requestAnimationFrame(tick); }
 function tick(now) {
   raf = 0;
-  if (document.hidden || isPaused()) { lastTick = 0; return; }
+  const still = isPaused();
+  if (document.hidden || (still && !owed)) { lastTick = 0; return; }
   const dt = lastTick ? Math.min(100, now - lastTick) : 16;
   lastTick = now;
-  advance(dt);
-  if (anim || now - lastFrame > 66) {                                   // the hearth breathes at 15 frames a second when nothing moves
+  if (!still) advance(dt);
+  if (anim || owed || now - lastFrame > 66) {                                   // the hearth breathes at 15 frames a second when nothing moves
     lastFrame = now;
-    if (view && R) view.frame(sceneOf(now), now);
+    if (view && R) { view.frame(sceneOf(now), now); if (owed) owed--; }
   }
   raf = requestAnimationFrame(tick);
 }
-onPause(() => { cancelAnimationFrame(raf); raf = 0; sound.hearth(false); }, () => { wake(); sound.hearth(true); });
+onPause(() => { if (!owed) { cancelAnimationFrame(raf); raf = 0; } sound.hearth(false); }, () => { wake(); sound.hearth(true); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); sound.hearth(!document.hidden); });
 
 // ---------- the page around it ----------
@@ -367,7 +370,7 @@ function walkFirst() {
     { say: "The moulds above are the goal: a crucible holding exactly a mould's metal is cast into it at once.", at: () => $("moulds") },
     { say: "Tap a crucible, then tap another to tip its top metal into it. Or drag one onto the other.", at: () => $("foundry"), until: () => R.moves > 0,
       done: "Poured: only the top layer comes out, as much as fits." },
-    { say: "Cast every mould, in as few pours as you can: par is the fewest there are.", at: () => $("stripB"), until: () => !!R.won, done: "Cast." },
+    { say: "Cast every mould, in as few pours as you can: par is the fewest there are.", at: () => $("stripB"), until: () => !!R.won, next: true },
   ], { on: () => mode === "levels" && R?.lv.id === LEVELS[0].id });
 }
 function render() {
@@ -502,7 +505,7 @@ $("nextBtn").addEventListener("click", () => {
   else if (mode === "infinite") openInfinite();
   else backToLevels();
 });
-new ResizeObserver(() => { view?.resize(); wake(); }).observe($("foundry"));
+new ResizeObserver(() => { view?.resize(); owed ||= 1; wake(); }).observe($("foundry"));
 
 // for tests and debugging
 window.__settle = { get run() { return R; }, get level() { return L; }, get mode() { return mode; }, get view() { return viewKind; }, get busy() { return !!anim; }, get playing() { return anim && { e: anim.e, dur: anim.dur, waiting: waiting.length }; }, get table() { return !!table; }, get stuck() { return stuck; }, get hint() { return hint; }, get line() { return msg; }, tryPour, undo, restart, showHint, openLevel: id => openLevel(levelById(id)), openRandom, playDaily, setView, set pace(v) { pace = v; } };
@@ -514,3 +517,6 @@ if (lastMode === "random" && resumeOf("random")) begin(resumeOf("random"), "rand
 else if (lastMode === "infinite" && resumeOf("infinite")) begin(resumeOf("infinite"), "infinite");
 else backToLevels();
 if (!IN_FRAME && arrivedForToday() && !read(DAILY, {})[today()]) playDaily();
+
+// ---------- the first visit: its walk comes with the first level (above); then the settings ----------
+greet("settle", { taught: () => walked("settle", "first"), replay: () => openLevel(LEVELS[0]) });

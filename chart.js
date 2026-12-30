@@ -58,6 +58,7 @@ import { today, noteComparable, arrivedForToday } from "./suite.js";          //
 import { roundOver } from "./random.js";
 import { wants3D, onDefaultChange } from "./mode3d.js";
 import { sure } from "./sure.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 const APP = 2;       // this code's version of the table (2: up to six seats, everything kept by seat)
@@ -1099,3 +1100,14 @@ if (code) {
   joining = busy(joiningWords(), { delay: 0 });
   together.join(code).then(ok => { if (!ok) { joined(); soloStart({ opening: true }); } });
 } else soloStart({ opening: true });
+
+// ---------- the first visit ----------
+greet("chart", {
+  ready: () => !!S && !S.done && S.phase === "pin",
+  steps: [
+    { say: "Find this place. Drag to move the map, pinch to come closer.", at: () => $("place"), keep: () => $("world") },
+    { say: "Tap where you think it is, to put your pin.", at: () => $("world"), until: () => !!pin || S.phase !== "pin" },
+    { say: "Move it as often as you like, then *Pin it*. A clue helps, and leaves you 70% of the points.", at: () => $("pinBtn"), keep: () => [$("clueBtn"), $("world")], until: () => S.phase !== "pin" },
+    { say: "The nearer, the more points. For a country, anywhere inside its borders counts in full.", at: () => $("verdict") },
+  ],
+});

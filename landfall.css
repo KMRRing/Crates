@@ -188,8 +188,8 @@
 #app.lf-3d .lf-chart { display: none; }
 #app.lf-3d .lf-task { height: 2.9rem; margin: .1rem .1rem .25rem; font-size: .82rem; text-shadow: 0 1px 3px #000; }
 #app.lf-3d .lf-aux { margin-top: .3rem; }
-#app.lf-3d .lf-scope { background: rgba(5, 9, 13, .86); animation: lf-open .55s ease both; }
-#app.lf-3d.lf-day .lf-scope { background: rgba(8, 20, 34, .82); }
+#app.lf-3d .lf-scope { background: rgba(5, 9, 13, .965); animation: lf-open .55s ease both; }
+#app.lf-3d.lf-day .lf-scope { background: rgba(8, 20, 34, .965); }
 @keyframes lf-open { from { opacity: 0; } to { opacity: 1; } }
 html.calm #app.lf-3d .lf-scope { animation: none; }
 @media (orientation: landscape) and (min-width: 700px) {

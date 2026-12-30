@@ -25,7 +25,7 @@ check(/const setView = v => \{ write\(VIEW, v\)/.test(page) && (page.match(/writ
 check(/!IN_FRAME && !lost3d/.test(page), "a watching frame, and a visit that lost 3D, draw the flat board");
 check(/import\("\.\/go-3d\.js"\)/.test(page) && !/^import .*go-3d\.js/m.test(page), "three.js comes only when 3D is first wanted");
 check(/catch \(e\) \{[^}]*lost3d = true/.test(page) && /onLost: \(\) => \{ lost3d = true/.test(page), "no WebGL, or a lost context, falls back to the flat board for the visit");
-check(/Play in 2D/.test(page) && /Play in 3D/.test(page), "the menu offers the other view by name");
+check(/viewRow\(in3d/.test(page), "the menu's Settings has the View row, 3D or Flat, as every game with both");
 check(/board3d\?\.hold\(true\)/.test(page) && /board3d\?\.hold\(false\)/.test(page), "the menu's pause stills the 3D board");
 check(/settings:flat/.test(page), "the main menu's battery saver setting reaches an open game");
 check(/marks: \(\) => false/.test(three), "no drag begins a stroke: a drag only turns the view");

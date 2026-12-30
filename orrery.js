@@ -13,7 +13,7 @@
 // beats, quicker as the game goes on; when there is no place for one, it is over. The rules are orrery-engine.js's;
 // this file runs the clock, takes the taps, buttons and swipes and keeps the game. The clock starts at the first hoop
 // chosen or button pressed and stops with the menu, with the tab and with the game over.
-import { RINGS, STEP, FIRST_TEMPO, FIRST_SET, TIP, SPIN, PLANE, COMBO_WINDOW, TICK, newGame, valid, copy, setRing, setPlane, setTempo, setOthers, tapBeat, nextTempo, bpm, step, between, room, multiplier, period, turnOf, planeOf, coloursOf } from "./orrery-engine.js";
+import { RINGS, PLACES, STEP, FIRST_TEMPO, FIRST_SET, TIP, SPIN, PLANE, COMBO_WINDOW, TICK, newGame, valid, copy, setRing, setPlane, setTempo, setOthers, tapBeat, nextTempo, bpm, step, between, room, multiplier, period, turnOf, planeOf, coloursOf } from "./orrery-engine.js";
 import { LEVELS } from "./orrery-levels.js";
 import { createOrrery } from "./orrery-3d.js";
 import { defaultIs3D } from "./mode3d.js";
@@ -25,7 +25,8 @@ import "./pwa.js";
 import { part, action, line, toggle, choice, ticks, onPause, volume } from "./menu.js";
 import { roundOver } from "./random.js";
 import { IN_FRAME } from "./suite.js";                      // a partner watching's frame: it draws a copy, runs no clock and writes nothing
-import { walk } from "./walk.js";
+import { greet } from "./welcome.js";
+import { walk, walked, walkNow } from "./walk.js";
 import { notice } from "./sure.js";
 import { createPatterns } from "./campaign.js";
 
@@ -164,7 +165,7 @@ function redrawOver() {
   over.setAttribute("viewBox", `0 0 ${w} ${h}`);
   if (!S || running || S.over || IN_FRAME) { plaqueG.replaceChildren(); return; }
   const first = !read(SEEN, false), head = S.t > 0 ? "Tap a hoop to go on" : "Tap a hoop to begin", L = levelOf(S);
-  const rows = L && S.t === 0 ? [`${L.n ?? LEVELS.indexOf(L) + 1}. ${L.name}`, ...L.words, head] : first && !L ? [...HINT, head] : [head];
+  const rows = L && S.t === 0 && !walkNow() && walked("orrery", "first") ? [`${L.n ?? LEVELS.indexOf(L) + 1}. ${L.name}`, ...L.words, head] : first && !L ? [...HINT, head] : [head];
   const u = scale(), lh = 15 * u, bw = (rows.length > 1 ? 338 : 216) * u, bh = rows.length * lh + 24 * u, y0 = h / 2 - bh / 2;
   plaqueG.replaceChildren(
     el("rect", { class: "or-plaque", x: (w / 2 - bw / 2).toFixed(1), y: y0.toFixed(1), width: bw.toFixed(1), height: bh.toFixed(1), rx: 5 }),
@@ -190,13 +191,19 @@ const put = (id, v) => { if (shown[id] !== v) { shown[id] = v; $(id).textContent
 // need to do step by step"): the hoops on the beat, a hoop chosen and set going, a line struck, the goal.
 function walkFirst() {
   const first = () => mode === "levels" && levelOf(S)?.id === LEVELS[0].id && !S.over;
+  /** A box on the page round some points of the hoops: [hoop, angle]. */
+  const roundThe = (points, pad) => {
+    const r = $("stage").getBoundingClientRect(), xy = points.map(([k, a]) => view.at(k, a)), xs = xy.map(p => p[0]), ys = xy.map(p => p[1]);
+    return { x: r.left + Math.min(...xs) - pad, y: r.top + Math.min(...ys) - pad, w: Math.max(...xs) - Math.min(...xs) + 2 * pad, h: Math.max(...ys) - Math.min(...ys) + 2 * pad };
+  };
+  const hoops = [...Array(RINGS).keys()], whole = () => roundThe([...Array(PLACES).keys()].map(i => [RINGS - 1, i * STEP]), 8), pads = () => [$("spinPad"), $("colourPad")];
   walk("orrery", "first", [
     { say: "Planets ride on four brass hoops round the sun, and every hoop steps round on the beat.", at: () => $("stage") },
-    { say: "Tap a hoop to choose it.", at: () => $("stage"), until: () => !!chosen, done: "Chosen: the buttons below are for it now." },
-    { say: "Tap a speed: the hoop steps a slot or two each beat, one way or the other.", at: () => $("spinPad"), until: () => S.rings.some(r => r.set !== FIRST_SET) || S.aligned > 0 },
-    { say: "Bring three planets of one colour to twelve or six o'clock, one on each hoop: the next beat strikes them as a line.", at: () => $("stage"), until: () => S.aligned > 0,
+    { say: "Tap a hoop to choose it.", at: whole, until: () => !!chosen, done: "Chosen: the buttons below are for it now." },
+    { say: "Tap a speed: the hoop steps a slot or two each beat, one way or the other.", at: () => $("spinPad"), keep: whole, until: () => S.rings.some(r => r.set !== FIRST_SET) || S.aligned > 0 },
+    { say: "Bring three planets of one colour to twelve or six o'clock, one on each hoop: the next beat strikes them as a line.", at: () => [0, Math.PI].map(a => roundThe(hoops.map(k => [k, a]), 16)), keep: () => [...pads(), whole()], until: () => S.aligned > 0, next: true,
       done: "A line: struck, and gone." },
-    { say: `Strike ${plural(LEVELS[0].goal.lines, "line")} to clear the level, before the orrery fills.`, at: () => $("best"), until: () => S.aligned >= LEVELS[0].goal.lines },
+    { say: `Strike ${plural(LEVELS[0].goal.lines, "line")} to clear the level, before the orrery fills.`, at: () => $("best"), keep: () => [...pads(), whole()], until: () => S.aligned >= LEVELS[0].goal.lines, next: true },
   ], { on: first });
 }
 function drawStrip() {
@@ -593,3 +600,6 @@ if (!valid(S) || !!S.goal !== (mode !== "orrery") || (S.goal && !levelOf(S))) ne
 else { redrawOver(); drawTempo(); }
 { const c = read(CHOSEN, null); if (c && Number.isInteger(c.ring) && c.ring >= 0 && c.ring < S.rings.length && !S.over) choose(c.ring); else choose(-1); }
 requestAnimationFrame(tick);
+
+// ---------- the first visit: its walk comes with the first level (above); then the settings ----------
+greet("orrery", { taught: () => walked("orrery", "first"), replay: () => { if (mode !== "levels") { save(); mode = "levels"; write(MODE, mode); } write(LEVEL, LEVELS[0].id); newRun(); } });

@@ -481,7 +481,7 @@ function playWords(p, cards) {
   }
 }
 const LANG = { zh: "zh-CN", yue: "zh-HK", en: "en-GB" };
-function sayIt(talk, w) { const t = ["zh", "yue", "en"].includes(talk) ? talk : "zh"; return { text: w[t], lang: LANG[t] }; }
+function sayIt(talk, w) { const t = ["zh", "yue", "en"].includes(talk) ? talk : "zh"; return { text: w[t], lang: LANG[t], ...(t !== "en" && { en: w.en }) }; }
 
 /**
  * What a seat may know: its own cards, every card played, every play and pass and bid, the others' counts, the kitty

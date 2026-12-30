@@ -20,6 +20,8 @@ import { today, noteStars, IN_FRAME } from "./suite.js";
 import { roundOver } from "./random.js";
 import { busy, waitMark, load3d } from "./loading.js";
 import { calm } from "./motion.js";
+import { greet } from "./welcome.js";
+import { walked } from "./walk.js";
 
 const $ = id => document.getElementById(id);
 const LOOK = "stow:look", MODE = "stow:mode", RUN = "stow:plan", PLANS = "stow:plans", DAILY = "stow:daily", DAYPLAN = "stow:dayplan", TURNED = "stow:view";
@@ -397,3 +399,20 @@ if (code) {
   joining = busy(joiningWords(), { delay: 0 });
   together.join(code).then(ok => { if (!ok) seated(); });
 }
+
+// ---------- the first visit ----------
+const cargoIn = () => (loose.state?.board || []).filter(v => v).length;
+let most = 0;                              // how full the hold has been: less than that, and a line has gone out
+if (ME === "loose") greet("stow", {
+  app: "loose", id: "loose",
+  ready: () => showing() === "loose" && !!loose.state && !loose.busy,
+  on: () => showing() === "loose",
+  again: () => { if (loose.state?.done) loose.again(); },
+  steps: () => [
+    { say: "The stamped cargo has to leave this hold. A line filled from end to end goes out.", at: () => loose.marks(), keep: () => $("board") },
+    { say: "You have three pieces at a time. Drag one into the hold and let go where it fits.", at: () => $("tray"), keep: () => $("hold"), begin: () => { most = cargoIn(); }, until: () => !loose.busy && cargoIn() !== most },
+    { say: "Now fill a line, so that it goes out.", at: () => $("hold"), keep: () => $("tray"), next: true, until: () => { if (loose.busy) return false; const n = cargoIn(); if (n < most || loose.state.done) return true; most = n; return false; }, done: "Out it goes. Clear the lines through every stamp and the hold is done." },
+    { say: "Once all three are in, three more come. If none of them fits anywhere, start the hold again.", at: () => $("tray") },
+  ],
+});
+else greet("stow", { taught: () => walked("stow", "first"), replay: () => { if (inRoom()) return; enter("plan"); openPlan(ORDER[0]); } });

@@ -17,6 +17,7 @@ import { IN_FRAME } from "./suite.js";
 import { defaultIs3D } from "./mode3d.js";
 import { parseHash, formatHash } from "./almanac-nav.js";
 import "./pwa.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 const ENT = new Map(ENTITIES.map(e => [e.id, e]));
@@ -357,3 +358,17 @@ $("menuClose").addEventListener("click", () => $("menuDlg").close());
   const v = parseHash(location.hash);
   if (v.list || !defaultIs3D()) goList(v.e, false); else goSky(v.e, false);
 }
+
+// ---------- the first visit ----------
+greet("lexicon", {
+  ready: () => (document.body.classList.contains("on-sky") ? !!sky && $("skyMsg").hidden : $("results").childElementCount > 0),
+  steps: () => (document.body.classList.contains("on-sky") ? [
+    { say: "Every star is something the games know: a country, a painting, a battle. Drag to turn the sky, pinch to come closer." },
+    { say: "Tap a star to read about it, and to follow its lines to what it belongs with.", next: true, until: () => !$("skyCard").hidden },
+    { say: "Looking for something? Its name finds its star.", at: () => $("skySearch") },
+    { say: "*Constellations* lights one subject alone. *Reset view* brings the whole sky back.", at: () => [$("skySubjects"), $("skyHome")] },
+  ] : [
+    { say: "Everything the games know: countries, paintings, battles, companies. Type a name, or tap one to read about it.", at: () => $("searchForm") },
+    { say: "*Star chart* shows them all as a sky, each star joined to what it belongs with.", at: () => $("modeSky") },
+  ]),
+});

@@ -7,9 +7,11 @@ import { LEVELS, DEFAULT_LEVEL, levelOf, visitsFor } from "./go-levels.js";
 import { createBoard } from "./go-view.js";
 import { defaultIs3D } from "./mode3d.js";
 import { bindSwitcher, APPS } from "./apps.js";
-import { part, choice, toggle, action, line, onPause } from "./menu.js";
+import { part, choice, toggle, action, line, onPause, viewRow } from "./menu.js";
 import { ramp } from "./ramp.js";
 import { createCourse, progressOf } from "./course.js";
+import { greet } from "./welcome.js";
+import { button } from "./walk.js";
 import { COURSE, boardStage } from "./go-course.js";
 import { roundOver } from "./random.js";
 import { IN_FRAME, noteStreak } from "./suite.js";
@@ -433,7 +435,7 @@ function openMenu() {
     if (run && run.phase === "play" && run.game.moves.length > 8 && !(await sure("Start a new game? This one isn't finished.", { yes: "New game", no: "Keep playing" }))) return;
     startGame();
   }, "primary"));
-  play.append(action(in3d ? "Play in 2D" : "Play in 3D", () => setView(in3d ? "2d" : "3d"), "link"));
+  if (!IN_FRAME) part(body, "settings").append(viewRow(in3d, on => setView(on ? "3d" : "2d")));
   const cp = progressOf("go", COURSE);
   play.append(action(cp.done ? `Learn: ${cp.done} of ${cp.of} lessons done` : "Learn Go, from the rules", () => course.open()));
   const content = part(body, "content");
@@ -465,3 +467,14 @@ if (!run || !R) startGame(); else { draw(); if (!IN_FRAME && computerToMove()) t
 applyView();
 window.__go = { get run() { return run; }, get R() { return R; }, opts, tap, startGame, get ready() { return ready; }, get dead() { return dead; }, get board3d() { return board3d; }, get in3d() { return in3d; } };
 void opp; void neighbours;
+
+// ---------- the first visit ----------
+greet("go", {
+  lessons: course, blurb: "Black and white stones, one at a time: fence off more of the board than the other side.", ready: () => !!run && !!R,
+  controls: [
+    { say: "Tap a point and your stone shows there. Tap it again to play it.", at: () => $("board") },
+    { say: "Drag to turn the board, pinch to zoom. *Slide* makes a finger move it instead, *Top* looks straight down, and two taps beside it put it back.", at: () => document.querySelector(".go3-bar"), when: () => !!document.querySelector(".go3-bar")?.offsetParent },
+    { say: "*Pass* when nothing is left worth playing. Two passes running end the game, and the land is counted.", at: () => button("Pass") },
+  ],
+  spots: { Coach: () => button("Hint") },
+});

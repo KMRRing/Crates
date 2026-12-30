@@ -566,6 +566,7 @@ export function createModel(host, opts = {}) {
     width = Math.max(1, Math.round(r.width)); height = Math.max(1, Math.round(r.height));
     rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     renderer.setSize(width, height, false);
+    blank = true;
     if (!orbited) el = homeElevation(width / height);
     fit();
     paintBack();
@@ -587,6 +588,7 @@ export function createModel(host, opts = {}) {
   }
 
   // ---------- drawing ----------
+  let blank = true;                          // no picture on the canvas yet (new, or resized): it gets one even while the game stands still
   let shown = false, held = false, frameId = 0, last = 0, busyUntil = 0, flowUntil = 0, lastAt = 0, clock = 0;
   const ease = (a, b, dt, tau) => (Math.abs(b - a) < 0.003 ? b : a + (b - a) * (1 - Math.exp(-dt / tau)));
   function draw(now) {
@@ -635,18 +637,19 @@ export function createModel(host, opts = {}) {
     }
     if (camDirty || measure) placePlates();
     renderer.render(scene, camera);
+    blank = false;
     if (moving) busyUntil = Math.max(busyUntil, now + 120);
   }
   function frame(now) {
     frameId = 0;
-    if (!shown || held || document.hidden) return;
+    if (!shown || (held && !blank) || document.hidden) return;
     const busy = now < busyUntil || spinUntil > now, flowing = !still && now < flowUntil;
     if (now - last >= (busy ? BUSY_MS : FLOW_MS) - 2) { last = now; draw(now); }
     if (busy || flowing) frameId = requestAnimationFrame(frame);
   }
   /** Something happened (a touch, a change of the marks): draw for a moment, and let the water run for `flow` ms. */
   function wake(flow = FLOW_FOR) {
-    if (!shown || held || !earth) return;
+    if (!shown || (held && !blank) || !earth) return;
     const now = performance.now();
     busyUntil = now + BUSY_FOR;
     flowUntil = Math.max(flowUntil, now + flow);
@@ -778,7 +781,7 @@ export function createModel(host, opts = {}) {
     canvas, set, update,
     show(on) { shown = !!on; if (shown) { resize(); wake(); } else if (frameId) { cancelAnimationFrame(frameId); frameId = 0; } },
     /** Holds the drawing still while the menu is open, then lets it go on. */
-    hold(on) { held = !!on; if (held && frameId) { cancelAnimationFrame(frameId); frameId = 0; } else wake(); },
+    hold(on) { held = !!on; if (held && frameId && !blank) { cancelAnimationFrame(frameId); frameId = 0; } else wake(); },
     /** After a win: the board turns slowly for a few seconds. */
     celebrate(ms = 6000) { waveAt = fillAt = performance.now(); if (!still) spinUntil = waveAt + ms; place(true); wake(FEAST_FOR); },
     orbit, reset,

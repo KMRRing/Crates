@@ -433,17 +433,19 @@ export function createBoard(host, { onTap = () => false, onLost = () => {} } = {
     width = Math.max(1, Math.round(r.width)); height = Math.max(1, Math.round(r.height));
     renderer.setPixelRatio(Math.max(1, Math.min(devicePixelRatio || 1, 2, Math.sqrt(2.6e6 / (width * height)))));
     renderer.setSize(width, height, false);
+    blank = true;
     applyView();
   }
 
   // ---------- drawing, only while something moves ----------
+  let blank = true;                          // no picture on the canvas yet (new, or resized): it gets one even while the game stands still
   let frameId = 0, dead = false, paused = false, clock = 0, lastT = 0, lastDraw = 0, frames = 0, spent = 0;
   const anims = [];                                                         // closures of the clock; one called with Infinity ends in its final state and says false
-  function invalidate() { if (!frameId && !dead && !paused) frameId = requestAnimationFrame(frame); }
+  function invalidate() { if (!frameId && !dead && (!paused || blank)) frameId = requestAnimationFrame(frame); }
   function go(fn) { anims.push(fn); invalidate(); }
   function frame(t) {
     frameId = 0;
-    if (paused) return;
+    if (paused && !blank) return;
     if (t - lastDraw < 30) { frameId = requestAnimationFrame(frame); return; }
     const dt = Math.min(100, lastT ? t - lastT : 16);
     lastT = t; lastDraw = t;
@@ -452,6 +454,7 @@ export function createBoard(host, { onTap = () => false, onLost = () => {} } = {
     for (let i = anims.length - 1; i >= 0; i--) if (!anims[i](clock)) anims.splice(i, 1);
     settleLifts(dt);
     renderer.render(scene, camera);
+    blank = false;
     spent += performance.now() - t0; frames++;
     if (anims.length || lifting) invalidate();
   }
@@ -749,7 +752,7 @@ export function createBoard(host, { onTap = () => false, onLost = () => {} } = {
     /** Stands still while the menu, the rules or the games screen is open, and goes on after. */
     hold(onHold) {
       paused = !!onHold;
-      if (paused) { cancelAnimationFrame(frameId); frameId = 0; touches.clear(); pinch = null; orbit = null; }
+      if (paused) { if (!blank) { cancelAnimationFrame(frameId); frameId = 0; } touches.clear(); pinch = null; orbit = null; }
       else { lastT = 0; invalidate(); }
     },
     /** What a tap at a pixel of the box is on: a square or -1 (for tests). */

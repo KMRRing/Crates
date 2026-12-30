@@ -476,6 +476,7 @@ export function createChart(host, opts = {}) {
     width = Math.max(1, Math.round(r.width)); height = Math.max(1, Math.round(r.height));
     rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     renderer.setSize(width, height, false);
+    blank = true;
     fit();
     wake();
   }
@@ -500,6 +501,7 @@ export function createChart(host, opts = {}) {
   }
 
   // ---------- drawing, only while something moves ----------
+  let blank = true;                          // no picture on the canvas yet (new, or resized): it gets one even while the game stands still
   let shown = false, held = false, frameId = 0, last = 0, lastAt = 0, busyUntil = 0, drawn = 0;
   const animating = () => solveAt != null || prog.some((p, e) => p !== tgt[e]);
   function draw(now) {
@@ -526,17 +528,18 @@ export function createChart(host, opts = {}) {
     if (solveAt == null) placeAll(now, lift);
     if (flame) { const k = 1 + Math.sin(now / 90) * 0.06 + Math.sin(now / 37) * 0.04; flame.scale.set(0.055 * (2 - k), 0.12 * k, 0.055 * (2 - k)); }
     renderer.render(scene, camera);
+    blank = false;
     drawn++;
   }
   function frame(now) {
     frameId = 0;
-    if (!shown || held || document.hidden) return;
+    if (!shown || (held && !blank) || document.hidden) return;
     if (now - last >= BUSY_MS - 2) { last = now; draw(now); }
     if (animating() || now < busyUntil) frameId = requestAnimationFrame(frame);
   }
   /** Something happened: draw it (and go on drawing while anything moves). */
   function wake() {
-    if (!shown || held || !bar && !C) return;
+    if (!shown || (held && !blank) || !bar && !C) return;
     busyUntil = performance.now() + 120;
     if (!frameId) { lastAt = performance.now(); frameId = requestAnimationFrame(frame); }
   }
@@ -559,7 +562,7 @@ export function createChart(host, opts = {}) {
     canvas, set, update, point, project, skip,
     show(on) { shown = !!on; if (shown) { resize(); wake(); } else if (frameId) { cancelAnimationFrame(frameId); frameId = 0; } },
     /** Holds the drawing still while the menu is open, then lets it go on. */
-    hold(on) { held = !!on; if (held && frameId) { cancelAnimationFrame(frameId); frameId = 0; } else wake(); },
+    hold(on) { held = !!on; if (held && frameId && !blank) { cancelAnimationFrame(frameId); frameId = 0; } else wake(); },
     /** For tests and the looks: the state of things. */
     get live() { return { shown, frames: drawn, calls: renderer.info.render.calls, geometries: renderer.info.memory.geometries, sea: M.sea.opacity, solving: solveAt != null, island: !!island, width, height, dist }; },
     /** For looks: jump to the end of the solve, or to a moment of it. */

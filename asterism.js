@@ -10,12 +10,13 @@ import { part, choice, action, line, onPause, isPaused, todayPart } from "./menu
 import { ramp } from "./ramp.js";
 import { rungs, startFor, split } from "./ramp-steps.js";
 import { today, noteDayTime, arrivedForToday, IN_FRAME } from "./suite.js";
-import { wants3D, onDefaultChange } from "./mode3d.js";
+import { wants3D, onDefaultChange, onTried } from "./mode3d.js";
 import { roundOver } from "./random.js";
 import { busy } from "./loading.js";
 import { sure } from "./sure.js";
 import { createSpace, SPACE_AVAILABLE } from "./asterism-space.js";
 import { SHAPES, SOLID_SIZES, sizeName, isSolid, solidPuzzle, solidRegionsOk, topoOf, generateSolid } from "./asterism-solid.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 const RUN = "asterism:run", TIMES = "asterism:times", PREFS = "asterism:prefs", SPARES = "asterism:spares";
@@ -52,6 +53,7 @@ if (!STARS.includes(prefs.k)) prefs.k = 1;
 if (!KINDS[prefs.k].includes(prefs.size)) prefs.size = 8;
 if (!LEVELS[prefs.level]) prefs.level = "easy";
 const savePrefs = () => { if (!IN_FRAME) write(PREFS, prefs); };
+onTried(PREFS, "look", () => { delete prefs.look; savePrefs(); });
 // Korbi, 4 November 2026: the menu is the minimum it needs to be. One star a row, and size and level are one hidden ramp for
 // each shape, its first rung the old saved choice; the ladder steps up after a puzzle solved without a hint.
 const OLD = { size: prefs.size, sizes: { ...prefs.sizes }, level: prefs.level };
@@ -724,3 +726,25 @@ async function solo() {
 }
 solo();
 onDefaultChange(() => { if (!prefs.look && P) drawBoard(); });   // Settings' 2D mode, live
+
+// ---------- the first visit ----------
+let starStep = null;                       // the next step the rules settle, as Hint finds it, and free
+const starBox = x => { const w = window.__asterism.cellOf(x); return w ? { x: w.x, y: w.y, r: 17 } : null; };
+const starReason = last => ({
+  say: () => {
+    if (!starStep) return "Dot the cells that can't hold a star, and star the ones that must.";
+    const star = starStep.set.some(([, m]) => m === STAR), dot = starStep.set.some(([, m]) => m === DOT);
+    return `${starStep.text} ${star && !dot ? "Tap twice for a star." : star ? "One tap is a dot, two a star." : `${starStep.set.length > 1 ? "Tap each once, or drag across them" : "Tap it once"}, for a dot.`}`;
+  },
+  begin: () => { const st = hintFor(P, S.marks)?.step; starStep = st ? { set: st.set.map(([x, m]) => [x, String(m)]), text: explain(st).replace(/^The marked /, "This ") } : null; },
+  when: () => !S.done, at: () => (starStep ? starStep.set.slice(0, 8).map(([x]) => starBox(x)) : $("board")), until: () => S.done || !starStep || starStep.set.every(([x, m]) => S.marks[x] === m), next: last,
+});
+greet("asterism", {
+  ready: () => !!S && !!P && !S.done,
+  again: () => { if (S?.done) return start("random"); },
+  steps: () => [
+    { say: () => `Put ${P.k === 1 ? "one star" : `${P.k} stars`} in every row, every column and every coloured region. No two stars may touch, not even at a corner.`, at: () => $("board") },
+    starReason(false), starReason(true), starReason(true),
+    { say: "*Hint* gives the next step with its reason, for 30 seconds on the clock.", at: () => $("hintBtn") },
+  ],
+});

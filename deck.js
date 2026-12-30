@@ -26,6 +26,7 @@ import { scopeNow, labelOf, openScope } from "./deck-row.js";
 import { inScope, sayScope, revised, asked, aboutTopic } from "./deck-scope.js";
 import { check } from "./typing.js";
 import "./pwa.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 const MAX_REVIEW = 40;
@@ -592,3 +593,14 @@ const fromAddress = () => {
 };
 addEventListener("hashchange", fromAddress);
 fromAddress();
+
+// ---------- the first visit ----------
+greet("deck", {
+  ready: () => !$("overview").hidden && $("piles").childElementCount > 0,
+  steps: [
+    { say: "Whatever you miss in the knowledge games lands here, on the first pile.", at: () => $("piles").firstElementChild },
+    { say: "It comes back to be asked again. Right, and it moves up a pile and waits longer: ten minutes, half a day, a week, up to three months. Wrong, and it starts again.", at: () => $("piles") },
+    { say: "This asks you everything that is due.", at: () => $("reviewBtn") },
+    { say: "*Ledger* keeps your record: the days you played, your bests, and how much you remember.", at: () => [...document.querySelectorAll('#app a, #app button')].find(b => b.offsetParent && b.textContent.trim() === "Ledger") },
+  ],
+});

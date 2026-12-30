@@ -14,6 +14,8 @@ import { IN_FRAME, today, arrivedForToday } from "./suite.js";
 import { sure } from "./sure.js";
 import { die } from "./yacht-die.js";
 import { createCourse, progressOf } from "./course.js";
+import { greet } from "./welcome.js";
+import { button } from "./walk.js";
 import { COURSE } from "./yacht-course.js";
 import { yachtStage } from "./yacht-course-stage.js";
 import "./pwa.js";
@@ -332,3 +334,12 @@ if (!IN_FRAME && !page.atTable && !new URLSearchParams(location.search).get("tab
   else if (!page.view.G) newGame();
 }
 draw();
+
+// ---------- the first visit ----------
+greet("yacht", {
+  lessons: course, blurb: "Five dice and three rolls a turn: fill twelve boxes for the most points.", ready: () => !!V?.G,
+  controls: [
+    { say: "*Roll*, tap the dice you want to keep, and roll the others again: three rolls a turn.", at: () => button("Roll") },
+    { say: "Then tap a box and *Score*. Each box is used once, so some rolls go where they cost least.", at: () => $("sheet") },
+  ],
+});

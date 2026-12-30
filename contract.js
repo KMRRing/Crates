@@ -22,6 +22,8 @@ import { plaqueHtml, wonHtml, columnsHtml, columnsEm, tallest, callKind } from "
 import { seatRounds } from "./random.js";
 import { IN_FRAME, noteStreak } from "./suite.js";
 import { createCourse, progressOf } from "./course.js";
+import { greet } from "./welcome.js";
+import { button } from "./walk.js";
 import { COURSE, courseStage } from "./contract-course.js";
 import { createRush } from "./contract-rush-ui.js";
 import { bestsLine } from "./rush-core.js";
@@ -616,3 +618,13 @@ addEventListener("resize", () => { if (V?.G) draw(); });
 window.__contract = { page, get view() { return V; }, opts, course, rush, ask };
 if (!page.view.G && !page.atTable && !IN_FRAME && !new URLSearchParams(location.search).get("table")) newGame();
 draw();
+
+// ---------- the first visit ----------
+greet("contract", {
+  lessons: course, blurb: "Two against two: bid how many tricks you'll take, then take them.", ready: () => !!V?.G,
+  controls: [
+    { say: "First the auction. Pick a number and a suit, then *Bid*, or *Pass*. The number is tricks over six.", at: () => $("controls") },
+    { say: "Then the play: tap a card to play it. Win the auction and you play your partner's cards too, laid open across the table.", at: () => $("hand") },
+  ],
+  spots: { Coach: () => button("Hint") },
+});

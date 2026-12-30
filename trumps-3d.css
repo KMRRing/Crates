@@ -43,10 +43,10 @@
   #app.trumps .tr3c .tk-plate:is(.at-l, .at-r) .tk-med { grid-area: med; width: 1.8rem; height: 1.8rem; font-size: .85rem; }
   #app.trumps .tr3c .tk-plate:is(.at-l, .at-r) .tk-info { grid-area: info; text-align: left; min-height: 0; }
   #app.trumps .tr3c .tk-plate:is(.at-l, .at-r) .tk-tally { grid-area: tally; flex-direction: row; align-items: center; gap: .25rem; }
-  #app.trumps .tr3c .tk-plate.at-l { left: .3rem; translate: 50% 0; }
-  #app.trumps .tr3c .tk-plate.at-r { left: calc(100% - .3rem); translate: -50% 0; }
-  #app.trumps .tr3c .tk-plate.at-t { flex-direction: row; align-items: center; gap: .35rem; padding-bottom: 1rem; margin-bottom: -1rem; top: 4.4rem; }
-  #app.trumps .tr3c .tk-plate.at-t .tk-tally { flex-direction: row; align-items: center; gap: .25rem; }
+  #app.trumps .tr3c .tk-plate.at-l { left: .8rem; translate: 50% 0; }                  /* (their names ran on to the rim: the audit, 30 Dec 2026) */
+  #app.trumps .tr3c .tk-plate.at-r { left: calc(100% - 1.1rem); translate: -50% 0; }
+  #app.trumps .tr3c .tk-plate.at-t { flex-direction: row; align-items: center; gap: .35rem; padding-bottom: 1rem; margin-bottom: -1rem; top: 4.9rem; }
+  #app.trumps .tr3c .tk-plate.at-t .tk-tally { flex-direction: row; align-items: center; gap: .25rem; margin-left: .55rem; }     /* clear of the name: the fan lay on its last letter */
   .tr3c .tk-plate.at-t .tk-med { width: 1.8rem; height: 1.8rem; font-size: .85rem; }
 }
 /* Korbi, 8 Nov 2026: Schafkopf's hand up under the table's front edge: the gap between the dealer / plays line and the hand was too

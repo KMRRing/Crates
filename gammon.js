@@ -15,6 +15,8 @@ import { tableView } from "./table3d-view.js";
 import { seatRounds } from "./random.js";
 import { IN_FRAME, noteStreak } from "./suite.js";
 import { createCourse, progressOf } from "./course.js";
+import { greet } from "./welcome.js";
+import { button } from "./walk.js";
 import { COURSE, boardStage } from "./gammon-course.js";
 import { createRush } from "./gammon-rush-ui.js";
 import { bestsLine } from "./rush-core.js";
@@ -363,3 +365,12 @@ $("rulesClose").addEventListener("click", () => $("rulesDlg").close());
 window.__gammon = { page, get view() { return V; }, opts, mayDouble, course, rush, get board3d() { return board3d; }, get ui() { return ui; } };
 if (!page.view.G && !page.atTable && !IN_FRAME && !new URLSearchParams(location.search).get("table")) newMatch();
 draw();
+
+// ---------- the first visit ----------
+greet("gammon", {
+  lessons: course, blurb: "A race on dice: bring fifteen checkers home before the other side does.", ready: () => !!V?.G,
+  controls: [
+    { say: "Tap a checker. It moves if it can go only one way; otherwise the points it can reach are ringed, and you tap one.", at: () => $("board") },
+    { say: "*Done* ends your turn, once both dice are used. *Undo* takes moves back until then.", at: () => [button("Undo"), button("Done")] },
+  ],
+});

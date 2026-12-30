@@ -25,6 +25,8 @@ import { ramp } from "./ramp.js";
 import { seatRounds } from "./random.js";
 import { IN_FRAME, noteStreak } from "./suite.js";
 import { createCourse, progressOf } from "./course.js";
+import { greet } from "./welcome.js";
+import { button } from "./walk.js";
 import { tarotStage } from "./tarot-stage.js";
 import { COURSE } from "./tarot-course.js";
 import "./pwa.js";
@@ -559,3 +561,13 @@ addEventListener("resize", () => draw());
 window.__tarot = { page, get view() { return V; }, opts, get sel() { return sel; }, course, advise };
 if (!page.view.G && !page.atTable && !IN_FRAME && !new URLSearchParams(location.search).get("table")) newGame();
 draw();
+
+// ---------- the first visit ----------
+greet("tarot", {
+  lessons: course, blurb: "One taker against the rest of the table, with 21 trumps and a Fool.", ready: () => !!V?.G,
+  controls: [
+    { say: "First the bidding: *Petite*, *Garde*, *Sans* or *Contre*, each worth more than the last, or *Pass*.", at: () => $("bar") },
+    { say: "Then tap a card to lift it and tap it again to play it.", at: () => $("hand") },
+  ],
+  spots: { Coach: () => button("Hint") },
+});

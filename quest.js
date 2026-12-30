@@ -9,7 +9,7 @@
 // each shows at their foot, the newest line under the table, and the computer players talk too (questChat, from the
 // device that runs the table). Words shown are the Hanseatic ones; the code's ids, and its comments, keep the game's
 // first words (quest = voyage, party = crew, leader = Alderman, traitor = Vitalian: see quest-rules.js).
-import { rules, EVIL_COUNT, SIZES, SHOW_MS, isEvil, knowledge, talk, stances, named } from "./quest-rules.js";
+import { rules, EVIL_COUNT, SIZES, SHOW_MS, ROLE_NAMES, isEvil, knowledge, talk, stances, named } from "./quest-rules.js";
 import { ramp } from "./ramp.js";
 import { LEVEL_NAMES, questChat } from "./quest-bot.js";
 import { seatPage } from "./seats-ui.js";
@@ -18,6 +18,7 @@ import { bindSwitcher, APPS } from "./apps.js";
 import { part, choice, ticks, toggle, action, line, isPaused, onPause } from "./menu.js";
 import { IN_FRAME, noteStreak } from "./suite.js";
 import "./pwa.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 const OPTS = "quest:opts", RECORD = "quest:record";
@@ -707,3 +708,36 @@ window.__quest = { page, get view() { return V; }, opts };
 // the first time, a game is dealt at once: the table is the menu
 if (!page.view.G && !page.atTable && !IN_FRAME && !new URLSearchParams(location.search).get("table")) newGame();
 draw();
+
+// ---------- the first visit ----------
+const table = () => (V?.G && !V.over && V.seat != null ? V.state : null);
+const chipOf = p => $("ring").querySelector(`.qs-chip[data-seat="${p}"]`);
+greet("quest", {
+  hold: true,
+  ready: () => !!table() && !!chipOf(0),
+  again: () => { if (!table()) newGame(); },
+  steps: () => {
+    const s = table(), role = s.roles[V.seat], name = ROLE_NAMES[role];
+    return [
+      { hold: true, say: isEvil(role) ? `You're *${name}*, one of the Vitalians: pirates among the crew of a trading house. The loyal don't know it.`
+        : `You're *${name}*, loyal to the Company. But ${EVIL_COUNT[s.seats]} of the ${s.seats} at this table are Vitalians, pirates, and won't say so.`, at: () => $("role") },
+      { hold: true, say: "Five voyages, each with this many aboard. Three cargoes delivered and the Company wins; three lost and the Vitalians do.", at: () => $("centre").firstElementChild },
+      { hold: true, say: `${s.leader === V.seat ? "You're" : `${esc(nameOf(s.leader))} is`} the *Alderman*: the one who names the crew. The seal passes round the table.`, at: () => chipOf(s.leader) },
+    ];
+  },
+  moments: [
+    { id: "vote", when: () => table()?.step === "vote" && table().votes[V.seat] === null, steps: [
+      { say: "Everyone votes on the crew, openly. *Approve*, and if most of you do, they sail. *Refuse*, and the next player names one; but five refusals in a row and the Vitalians win.", at: () => $("controls").querySelector(".qs-pair"), until: () => table()?.step !== "vote" || table().votes[V.seat] !== null },
+    ] },
+    { id: "lead", late: true, when: () => table()?.step === "propose" && table().leader === V.seat, steps: [
+      { say: "You're the Alderman. Tap the players you'd send, yourself too if you like, then *Send this crew*.", at: () => $("ring"), dock: true, until: () => ui.pick.length > 0 || table()?.step !== "propose" },
+    ] },
+    { id: "sail", late: true, when: () => table()?.step === "quest" && table().team.includes(V.seat) && table().cards[V.seat] === null, steps: () => [
+      { say: isEvil(table().roles[V.seat]) ? "You're aboard. *Spoil* your share and the cargo is lost: the table learns how many spoiled it, not who. *Deliver*, and they trust you longer." : "You're aboard. A loyal hand can only *Deliver*; a Vitalian may spoil a share, unseen.",
+        at: () => $("controls").querySelector(".qs-pair"), until: () => table()?.step !== "quest" || table().cards[V.seat] !== null },
+    ] },
+    { id: "talk", late: true, when: () => table()?.q > 0 && table().step === "propose", steps: [
+      { hold: true, say: "Who was aboard a lost cargo, and who voted for them? Tap a player to say you *trust* them or to *accuse* them. The others listen, and answer.", at: () => $("ring"), dock: true },
+    ] },
+  ],
+});

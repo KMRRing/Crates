@@ -92,14 +92,7 @@ export function createBoard3d(host, opts = {}) {
   const bar = document.createElement("div");
   bar.className = "go3-bar";
   bar.append(slideBtn, topBtn);
-  const tip = document.createElement("p");
-  tip.className = "go3-tip"; tip.textContent = "Tap a point to play · drag turns the board · pinch zooms · tap beside it twice to reset";
-  let tipSeen = false;
-  try { tipSeen = !!localStorage.getItem("go:tip3d"); } catch { /* storage may be blocked */ }
-  tip.hidden = tipSeen;
-  const dropTip = () => { if (tip.hidden) return; tip.hidden = true; try { localStorage.setItem("go:tip3d", "1"); } catch { /* storage may be blocked */ } };
-  const tipTimer = tipSeen ? 0 : setTimeout(dropTip, 9000);
-  host.replaceChildren(canvas, tip, bar);
+  host.replaceChildren(canvas, bar);
 
   const scene = new THREE.Scene();
   // a perspective camera made from an orthographic one's parts (the bundle has none), as Moor's and Gammon's are
@@ -413,6 +406,7 @@ export function createBoard3d(host, opts = {}) {
     width = Math.max(1, Math.round(r.width)); height = Math.max(1, Math.round(r.height));
     rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     renderer.setSize(width, height, false);
+    blank = true;
     if (!orbited) el = home();
     fit(); syncTop(); wake();
   }
@@ -474,13 +468,13 @@ export function createBoard3d(host, opts = {}) {
     },
     pinchEnd: () => { pinch = null; },
     turn: (dx, dy, shift, x, y) => {
-      dropTip(); tw = null;
+      tw = null;
       if (shift || moving) panBy(...canvasPoint(x - dx, y - dy), ...canvasPoint(x, y));
       else orbit(az - dx * 0.008, el + dy * 0.006);
     },
     tap: (cx, cy) => {
       const pt = pointAtScreen(cx, cy);
-      if (pt >= 0) { lastTap = null; dropTip(); opts.onTap?.(pt); return; }
+      if (pt >= 0) { lastTap = null; opts.onTap?.(pt); return; }
       const now = performance.now();       // two taps beside the board turn the view back to where it began
       if (lastTap && now - lastTap.t < 350 && Math.hypot(cx - lastTap.x, cy - lastTap.y) < 30) { lastTap = null; reset(); } else lastTap = { t: now, x: cx, y: cy };
     },
@@ -497,9 +491,10 @@ export function createBoard3d(host, opts = {}) {
   canvas.addEventListener("lostpointercapture", e => { if (gesture.busy && !e.target.hasPointerCapture?.(e.pointerId)) lift(e); });
   canvas.addEventListener("contextmenu", e => e.preventDefault());
   slideBtn.addEventListener("click", () => { moving = !moving; slideBtn.setAttribute("aria-pressed", String(moving)); });
-  topBtn.addEventListener("click", () => { dropTip(); top(); });
+  topBtn.addEventListener("click", () => top());
 
   // ---------- drawing: a frame only when something moved ----------
+  let blank = true;                          // no picture on the canvas yet (new, or resized): it gets one even while the game stands still
   let shown = false, held = false, frameId = 0, last = 0, lostTimer = 0, skinStale = false;
   const still = calm();
   /** Advances the glide and the stones' animations to `now`; says whether more frames are due. */
@@ -521,7 +516,7 @@ export function createBoard3d(host, opts = {}) {
   }
   function frame(now) {
     frameId = 0;
-    if (!shown || held || document.hidden) return;
+    if (!shown || (held && !blank) || document.hidden) return;
     if (now - last < FRAME_MS - 2) { frameId = requestAnimationFrame(frame); return; }
     last = now;
     if (skinStale) { skinStale = false; applySkin(false); }
@@ -529,13 +524,13 @@ export function createBoard3d(host, opts = {}) {
     if (dirty) {
       if (shadowDirty) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
       renderer.render(scene, camera);
-      dirty = false;
+      dirty = blank = false;
     }
     if (more) frameId = requestAnimationFrame(frame);
   }
   function wake() {
     dirty = true;
-    if (!shown || held || !world) return;
+    if (!shown || (held && !blank) || !world) return;
     if (!frameId) frameId = requestAnimationFrame(frame);
   }
   function show(on) {
@@ -555,7 +550,7 @@ export function createBoard3d(host, opts = {}) {
   applySkin(true);
 
   function dispose() {
-    clearTimeout(tipTimer); clearTimeout(lostTimer);
+    clearTimeout(lostTimer);
     show(false); ro.disconnect(); mo.disconnect(); mq.removeEventListener?.("change", onScheme);
     clearWorld();
     for (const g of [stoneGeo, boxGeo, ringGeo, koGeo, roomGeo, tableGeo, columnGeo, bowlGeo]) g.dispose();

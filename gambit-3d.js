@@ -237,6 +237,7 @@ export function createScene(host, hooks = {}) {
     width = Math.max(1, Math.round(r.width)); height = Math.max(1, Math.round(r.height));
     rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     renderer.setSize(width, height, false);
+    blank = true;
     homeEl = geo.homeElevation(width / height);
     labelEls.forEach((el, i) => { labelSize[i][0] = el.offsetWidth; labelSize[i][1] = el.offsetHeight; });     // read them all, then write
     fit();
@@ -262,6 +263,7 @@ export function createScene(host, hooks = {}) {
   }
 
   // ---------- one frame: move what is moving, write the matrices, draw ----------
+  let blank = true;                          // no picture on the canvas yet (new, or resized): it gets one even while the game stands still
   let shown = true, paused = false, frameId = 0, lastDraw = 0, lastNow = 0, moving = false, dirty = false, drawn = 0, drawMs = 0, stepMs = 0, calls = 0;
   const colorOf = p => (p.white ? palette.white : palette.black);
   // each side's men face the other's; a knight is turned three-quarters, since from behind or in front it's a thin plate (its head is cut in profile)
@@ -335,13 +337,14 @@ export function createScene(host, hooks = {}) {
   }
   function frame(now) {
     frameId = 0;
-    if (!shown || paused || document.hidden || !(dirty || moving)) return;
+    if (!shown || (paused && !blank) || document.hidden || !(dirty || moving)) return;
     if (now - lastDraw < 14) { frameId = requestAnimationFrame(frame); return; }      // at most about 60 a second on a screen that runs faster
     lastDraw = now; dirty = false;
     const began = performance.now();
     moving = step(now);
     const stepped = performance.now();
     renderer.render(scene, camera);
+    blank = false;
     calls = renderer.info.render.calls;
     drawn++;
     const ended = performance.now();
@@ -351,7 +354,7 @@ export function createScene(host, hooks = {}) {
   }
   /** Something changed: draw a frame, and go on drawing while anything moves. */
   function wake() {
-    if (!shown || paused || !model) return;
+    if (!shown || (paused && !blank) || !model) return;
     dirty = true;
     if (!frameId) frameId = requestAnimationFrame(frame);
   }
@@ -493,7 +496,7 @@ export function createScene(host, hooks = {}) {
   return {
     canvas, draw, local, reset,
     /** Holds the drawing still while the menu is open, then lets it go on. */
-    hold(on) { paused = !!on; if (paused && frameId) { cancelAnimationFrame(frameId); frameId = 0; } else { lastNow = performance.now(); wake(); } },
+    hold(on) { paused = !!on; if (paused && frameId && !blank) { cancelAnimationFrame(frameId); frameId = 0; } else { lastNow = performance.now(); wake(); } },
     get white() { return white; },
     /** For tests and the look: where the camera is, a square's place on the page, the square at a page point, the camera set. */
     get pose() { return { az: baseYaw + cam.az, el: homeEl + cam.el, dist, turn: cam.az, tilt: cam.el }; },

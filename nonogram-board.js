@@ -359,5 +359,18 @@ export function createBoard(canvas, { onStroke = () => {}, onLine = () => {}, on
     get small() { layout(); return !!lay?.small; },
     redraw: () => { readColours(); draw(); },
     get layout() { layout(); return lay; },
+    /** Where some cells of one line lie on the page, as one box, and where a line's clue does (for the first visit's walk, nonogram.js). */
+    boxOf(cells) {
+      layout();
+      if (!lay || !cells.length) return null;
+      const b = canvas.getBoundingClientRect(), { s, gx, gy } = lay, cs = cells.map(i => i % P.w), rs = cells.map(i => Math.floor(i / P.w)), c = Math.min(...cs), r = Math.min(...rs);
+      return { x: b.left + gx + c * s, y: b.top + gy + r * s, w: (Math.max(...cs) - c + 1) * s, h: (Math.max(...rs) - r + 1) * s };
+    },
+    clueBox(line) {
+      layout();
+      if (!lay) return null;
+      const b = canvas.getBoundingClientRect(), { s, left, top, RW, CH, gx, gy } = lay;
+      return line < P.h ? { x: b.left + left, y: b.top + gy + line * s, w: RW, h: s } : { x: b.left + gx + (line - P.h) * s, y: b.top + top, w: s, h: CH };
+    },
   };
 }

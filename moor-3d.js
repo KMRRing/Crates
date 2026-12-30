@@ -82,15 +82,7 @@ export function createModel(host, opts = {}) {
   const moveBtn = document.createElement("button");
   moveBtn.type = "button"; moveBtn.className = "mr3-move"; moveBtn.textContent = "Move"; moveBtn.setAttribute("aria-pressed", "false");
   moveBtn.addEventListener("click", () => { moving = !moving; moveBtn.setAttribute("aria-pressed", String(moving)); });
-  const tip = document.createElement("p");
-  tip.className = "mr3-tip"; tip.textContent = "Tap marks · drag along a row marks water · drag the sea or use Move to turn · pinch zooms";
-  let tipSeen = false;
-  try { tipSeen = !!localStorage.getItem("moor:tip3d"); } catch { /* storage may be blocked */ }
-  tip.hidden = tipSeen;
-  const dropTip = () => { if (tip.hidden) return; tip.hidden = true; try { localStorage.setItem("moor:tip3d", "1"); } catch { /* storage may be blocked */ } };
-  let tipTimer = 0;
-  host.replaceChildren(canvas, labels, tip, moveBtn);
-  if (!tipSeen) tipTimer = setTimeout(dropTip, 9000);
+  host.replaceChildren(canvas, labels, moveBtn);
 
   const scene = new THREE.Scene();
   // a perspective camera made from an orthographic one's parts (the bundle has none), as Bridges' is
@@ -662,6 +654,7 @@ export function createModel(host, opts = {}) {
     width = Math.max(1, Math.round(r.width)); height = Math.max(1, Math.round(r.height));
     rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     renderer.setSize(width, height, false);
+    blank = true;
     if (!orbited) el = height > width ? HOME_UP : HOME_SIDE;
     fit(); wake();
   }
@@ -716,7 +709,6 @@ export function createModel(host, opts = {}) {
     // a drag that begins on a cell of a game in play paints water, as on the flat board; anywhere else (or on Move, or with shift) it turns
     marks: (cx, cy, shift) => !moving && !shift && !!opts.playable?.() && cellAtPoint(cx, cy) >= 0,
     paint: (cx, cy, begin) => {
-      dropTip();
       if (begin) reach = opts.stroke?.(cellAtPoint(cx, cy)) || null; else reach?.(cellAtPoint(cx, cy));
       wake();
     },
@@ -734,7 +726,6 @@ export function createModel(host, opts = {}) {
     },
     pinchEnd: () => { pinch = null; },
     turn: (dx, dy, shift, x, y) => {
-      dropTip();
       if (shift) panBy(...canvasPoint(x - dx, y - dy), ...canvasPoint(x, y));      // shift and drag moves the board
       else orbit(az - dx * 0.008, el + dy * 0.006);
     },
@@ -760,6 +751,7 @@ export function createModel(host, opts = {}) {
   canvas.addEventListener("contextmenu", e => e.preventDefault());
 
   // ---------- drawing ----------
+  let blank = true;                          // no picture on the canvas yet (new, or resized): it gets one even while the game stands still
   let shown = false, held = false, frameId = 0, last = 0, busyUntil = 0;
   const still = calm();
   function project(c) {
@@ -795,16 +787,17 @@ export function createModel(host, opts = {}) {
       dirty = false;
     }
     renderer.render(scene, camera);
+    blank = false;
   }
   function frame(now) {
     frameId = 0;
-    if (!shown || held || document.hidden) return;
+    if (!shown || (held && !blank) || document.hidden) return;
     if (now - last >= FRAME_MS - 2) { last = now; draw(now); }
     if (!still || now < busyUntil) frameId = requestAnimationFrame(frame);
   }
   /** Something happened (a touch, a change of the marks): draw at once, and keep drawing for a moment if the player asked for less motion. */
   function wake() {
-    if (!shown || held || !world) return;
+    if (!shown || (held && !blank) || !world) return;
     busyUntil = performance.now() + 1200;
     if (still) draw(performance.now());
     if (!frameId) frameId = requestAnimationFrame(frame);
@@ -815,7 +808,6 @@ export function createModel(host, opts = {}) {
   }
   function hold(on) { held = on; if (on) gesture.cancel(); else wake(); }
   function destroy() {
-    clearTimeout(tipTimer);
     show(false); ro.disconnect(); dispose();
     domeGeo.dispose(); orbGeo.dispose();
     renderer.dispose();

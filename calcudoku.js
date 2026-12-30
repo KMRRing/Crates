@@ -18,13 +18,15 @@ import "./pwa.js";
 import { part, choice, toggle, action, line, onPause, isPaused, todayPart } from "./menu.js";
 import { ramp } from "./ramp.js";
 import { rungs, startFor, split } from "./ramp-steps.js";
-import { today, noteDayTime, arrivedForToday, IN_FRAME, reportDuo } from "./suite.js";
+import { today, noteDayTime, arrivedForToday, IN_FRAME, reportDuo, PLAYED_BEFORE } from "./suite.js";
 import { roundOver } from "./random.js";
 import { busy } from "./loading.js";
 import { sure } from "./sure.js";
 import { tallyEdit, onceEdit } from "./board-share.js";
 import { recordEdits, cursorsOf as partnerCursors } from "./digits-coop.js";
 import calcudokuCoop from "./calcudoku-coop.js";
+import { greet } from "./welcome.js";
+import { button } from "./walk.js";
 
 
 const $ = id => document.getElementById(id);
@@ -284,12 +286,6 @@ function stepCoop(dir) {
   if (!rec) return;
   (dir < 0 ? e.future : e.past).push(rec);
   coop.edit(recordEdits(rec, P.n, { back: dir < 0, weak: dir < 0 }));
-}
-/** After an undo or redo: who placed each digit follows the cells (an undone digit of yours is nobody's). */
-function afterHistory() {
-  if (S.mode !== "pair") return;
-  S.by = [...S.by].map((ch, i) => (S.entries.v[i] ? (ch === "." ? "0" : ch) : ".")).join("");
-  botAfterYou();
 }
 /** A row or column that's just been filled sweeps with light (whether it's right or not: the sweep tells nothing). */
 function linesDone(i, values) {
@@ -854,7 +850,7 @@ async function loadSolo() {
   const todays = forToday && !IN_FRAME && !(S?.mode === "daily" && S.grid.seed === today());
   if (S) begin(S);                                   // yours is on the board while it asks about today's
   if (todays && (!startedSolo() || await sure("Today's grid is waiting. Leave the one you've started?", { yes: "Today's grid", no: "Keep mine" }))) { await start("daily"); return; }
-  if (!S && !IN_FRAME) await start("daily");         // a first visit opens today's grid; a partner's frame shows only theirs
+  if (!S && !IN_FRAME) await start(PLAYED_BEFORE ? "daily" : "random");         // today's grid, but a newcomer's first is an easy one (suite.js); a partner's frame shows only theirs
 }
 
 /** The grid of a party of two: the room's, drawn each time it moves (coop-page.js). */
@@ -896,3 +892,21 @@ const forToday = arrivedForToday();
 if (COOP) joinPartner().catch(e => { console.error(e); loadSolo(); });
 else if (duel.inAddress) duel.join().then(ok => { if (!ok) loadSolo(); });
 else loadSolo();
+
+// ---------- the first visit ----------
+// the first square is worked out with the player, as Hint would find it, and free
+let firstCell = null, digitsThen = 0;
+const digitsNow = () => S.entries.v.reduce((n, v) => n + (v ? 1 : 0), 0);
+function findFirst() {
+  const h = hintFor({ view: FULL, values: S.entries.v, notes: S.entries.n }), at = h?.step?.place?.[0];
+  firstCell = at == null ? null : { at, text: h.text };
+}
+greet("calcudoku", {
+  ready: () => !M && !!S && !!P && !S.done && !!$("board").childElementCount,
+  steps: () => [
+    { say: () => `Every row and column holds 1 to ${P.n}, once each. The numbers in a heavy cage make the figure in its corner, by the sign beside it.`, at: () => $("board") },
+    { say: () => (firstCell ? `${firstCell.text} Tap it.` : "Tap an empty square."), begin: findFirst, at: () => (firstCell ? board.cellEl(firstCell.at) : $("board")), until: () => (firstCell ? S.sel === firstCell.at || !!S.entries.v[firstCell.at] : S.sel >= 0) },
+    { say: "Now the number.", at: () => $("pad"), begin: () => { digitsThen = digitsNow(); }, until: () => digitsNow() > digitsThen || (firstCell && !!S.entries.v[firstCell.at]) },
+    { say: "*Notes* writes small numbers for what a square might still be. *Hint* shows the next square like this one, for 30 seconds on the clock.", at: () => [button("Notes"), button("Hint")] },
+  ],
+});

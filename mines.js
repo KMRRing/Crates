@@ -5,7 +5,7 @@
 // fingers and the company: at a table (duel.js) a race on one field
 // or one field for a team whose numbers are shared out among its players (mines-team.js).
 import { SHAPES, SIZES, LEVELS, HINT, settingsOf, describe, deal, daily, weekdayOf, WEEK, WEEKDAYS, newRun, dig, flag,
-  chord, score, minesLeft, safeLeft, started, hint, readerOf, isFlag, isSolid, OPEN, STRUCK } from "./mines-engine.js";
+  chord, score, minesLeft, safeLeft, started, hint, readerOf, isFlag, isSolid, HIDDEN, OPEN, STRUCK } from "./mines-engine.js";
 import { createView } from "./mines-draw.js";
 import { createSolidView } from "./mines-3d.js";
 import { teamMove, teamField, teamScore, readers } from "./mines-team.js";
@@ -21,6 +21,7 @@ import { roundOver } from "./random.js";
 import { createDuel } from "./duel.js";
 import { branchPath } from "./rooms.js";
 import { busy } from "./loading.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 const DAYLOST = "mines:daylost";    // today's field, lost to a mine: its run is kept so the day can't be played again
@@ -749,3 +750,38 @@ window.__mines = {
 // a match in the address: its field, with no solo one dealt under it
 if (duel.inAddress) duel.join().then(ok => { if (!ok) soloStart(); });
 else soloStart();
+
+// ---------- the first visit ----------
+let proof = null;                          // what the numbers prove next, as Hint finds it, and free
+const cellBox = i => { const w = view?.where(i); return w ? { x: w.x, y: w.y, r: 20 } : null; };
+const settledCell = i => G.run.cells[i] !== HIDDEN;
+const prove = first => ({
+  say: () => {
+    if (!proof) return "Dig what the numbers show to be safe, and flag what they show to be a mine.";
+    const many = proof.cells.length > 1, n = proof.from?.length === 1 ? G.f.nums[proof.from[0]] : 0, flagged = n && proof.mine ? n - proof.cells.length : 0;
+    const why = n && proof.mine ? `This *${n}* touches just ${n} closed ${n === 1 ? "cell" : "cells"}, so ${n === 1 ? "that one is a mine" : n === 2 ? "both are mines" : "they are all mines"}.`
+      : n ? `This *${n}* already has ${n === 1 ? "its mine" : "all its mines"}, so whatever else it touches is safe.`
+      : `The ringed ${proof.from?.length > 1 ? "numbers prove these" : "numbers prove this"}: ${proof.mine ? (many ? "mines" : "a mine") : "safe"}.`;
+    return `${why} ${!proof.mine ? `Dig ${many ? "one" : "it"}.` : flagged ? `${flagged === 1 ? "One has its flag" : `${flagged} have their flags`}: hold ${many ? "another" : "the other"}.` : `Hold ${many ? "one" : "it"} to put a flag on it.`}`;
+  },
+  begin: () => { proof = started(G.f, G.run.cells) ? hint(G.f, G.run, { sees: () => true }) : null; if (proof) view.reveal(proof.cells[0]); },
+  when: () => !G.run.done, at: () => (proof ? [...proof.cells, ...(proof.from || [])].map(cellBox) : $("stage")), until: () => G.run.done || !proof || proof.cells.some(settledCell),
+  done: () => (G.run.lost ? "That was a mine, and the field is lost. *Another field* deals a new one, with a safe cell to start from." : first ? "" : "So it goes on: every field can be cleared without a guess."),
+});
+greet("mines", {
+  fresh: () => !!G && !started(G.f, G.run.cells),
+  trial: () => {
+    if (clockFrom != null) { G.run.ms += performance.now() - clockFrom; clockFrom = null; }
+    const kept = structuredClone({ mode: G.mode, seed: G.seed, shape: G.shape, size: G.size, level: G.level, run: G.run }), was = prefs.shape;
+    G.run = newRun(G.f);                                       // nothing begun, so another shape needn't ask
+    return () => { prefs.shape = was; savePrefs(); return begin(kept, kept); };
+  },
+  ready: () => !!G && !!view && !G.run.done,
+  again: () => { if (G?.run.done) start("random"); },
+  steps: () => [
+    { say: "Mines lie under some of these cells. Dig up all the others. The ringed one is always safe: tap it.", at: () => cellBox(G.f.start), when: () => !started(G.f, G.run.cells), until: () => started(G.f, G.run.cells) || G.run.done },
+    { say: "Each number counts the mines in the cells it touches, corners too.", at: () => $("stage") },
+    prove(true), prove(false),
+    { say: "*Dig* and *Flag* are what a tap does; holding a cell does the other. *Hint* rings the next cell that can be proved.", when: () => !G.run.done, at: () => $("tools") },
+  ],
+});

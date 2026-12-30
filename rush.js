@@ -17,6 +17,7 @@ import { createDuel } from "./duel.js";
 import { busy } from "./loading.js";
 import { MODES, STRIKES, modeOf, rng, clockText, spentOf, nextPuzzleAt, rated, targetOf, nearest, noteRun, endTitle } from "./rush-core.js";
 import { rushMenu, ratingText } from "./rush-menu.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 const BEST = "rush:best", DAILY = "rush:daily", RATING = "rush:rating", RUN = "rush:run";
@@ -438,3 +439,14 @@ drawHud(); drawBar();
 const solo = () => { if (!resumeRun() && !IN_FRAME) start(); };
 if (duel.inAddress) duel.join().then(ok => { if (!ok) solo(); });     // a battle in the address: no solo run under it
 else solo();
+
+// ---------- the first visit ----------
+greet("rush", {
+  ready: () => !!S && !S.over && !S.duel && !!S.current && !!$("board").firstElementChild,
+  idle: () => !S || S.over || S.started == null,
+  again: () => { if (!S || S.over || S.started != null) start(); },
+  steps: () => [
+    { say: "Chess puzzles, as many as you can. Find the best move: tap a piece, then where it goes. Solving this one starts the clock.", at: () => $("board"), keep: () => $("line"), when: () => S.started == null, until: () => !S || S.over || S.started != null },
+    { hold: true, say: `${MODES[S.mode].ms ? `You have ${Math.round(MODES[S.mode].ms / 60000)} minutes, and each puzzle is a little harder.` : "No clock, and each puzzle is a little harder."} Three misses end the run.`, at: () => [$("clock"), $("strikes")] },
+  ],
+});

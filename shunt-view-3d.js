@@ -466,10 +466,11 @@ export function createView({ board, tray, onGesture, onLost, cam: kept = null, o
   }
 
   // ---------- the frame loop ----------
+  let blank = true;                          // no picture on the canvas yet (new, or resized): it gets one even while the game stands still
   let raf = 0, last = 0, dirty = true;
   function frame(ts) {
     raf = 0;
-    if (!shown || held || document.hidden) return;
+    if (!shown || (held && !blank) || document.hidden) return;
     const busy = animState || tilting() || camBusy || camAnim, dt = Math.min(0.06, last ? (ts - last) / 1000 : 0.016);
     if (!busy && ts - last < FRAME_MS - 2) { raf = requestAnimationFrame(frame); return; }
     last = ts;
@@ -479,12 +480,12 @@ export function createView({ board, tray, onGesture, onLost, cam: kept = null, o
     if (animState) stepShove(ts);
     place();
     renderer.render(scene, camera);
-    dirty = false;
+    dirty = blank = false;
     if (moving()) raf = requestAnimationFrame(frame);
   }
   function wake() {
     dirty = true;
-    if (!raf && shown && !held && !document.hidden) raf = requestAnimationFrame(frame);
+    if (!raf && shown && (!held || blank) && !document.hidden) raf = requestAnimationFrame(frame);
   }
 
   // ---------- a shove: the lever presses, the line slides with a click a gear, the gears settle with a little bounce ----------
@@ -557,6 +558,7 @@ export function createView({ board, tray, onGesture, onLost, cam: kept = null, o
     const r = host.getBoundingClientRect();
     w = Math.max(1, Math.round(r.width)); h = Math.max(1, Math.round(r.height));
     renderer.setSize(w, h, false);
+    blank = true;
     aspect = w / h;
     if (cam && isHome(cam, aspect)) { cam = null; custom = false; }
     setCamera(); wake();
@@ -741,7 +743,15 @@ export function createView({ board, tray, onGesture, onLost, cam: kept = null, o
       _p.set(l.x, 0.04, l.z).applyMatrix4(tilter.matrixWorld).project(camera);
       return [r.left + (_p.x + 1) / 2 * r.width, r.top + (1 - _p.y) / 2 * r.height];
     },
-    setMotion(on) { motion = !!on && !reduced(); held = !on; if (!on) { if (raf) cancelAnimationFrame(raf); raf = 0; } else wake(); if (model && !motion) { place(); renderer.render(scene, camera); } },
+    trayBox() {
+      const r = canvas.getBoundingClientRect(), pts = [HOLD.x - HOLD.r, rackX + rackLen / 2].flatMap(x => [RAIL.z - RAIL.w / 2, RAIL.z + RAIL.w / 2].map(z => {
+        _p.set(x, RACK_Y, z).applyMatrix4(tilter.matrixWorld).project(camera);
+        return [r.left + (_p.x + 1) / 2 * r.width, r.top + (1 - _p.y) / 2 * r.height];
+      }));
+      const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x = Math.min(...xs), y = Math.min(...ys);
+      return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+    },
+    setMotion(on) { motion = !!on && !reduced(); held = !on; if (on) wake(); else if (raf && !blank) { cancelAnimationFrame(raf); raf = 0; } if (model && !motion) { place(); renderer.render(scene, camera); } },
     deviceTilt,
     materials: M, env: ENV,
     get canDeviceTilt() { return typeof DeviceOrientationEvent !== "undefined"; },

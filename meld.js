@@ -6,6 +6,8 @@ import { rules, TO, BONUS, SHOW_MS, RANKS, rankOf, suitOf, cardName, short, dead
 import { LEVEL_NAMES } from "./meld-bot.js";
 import { seatPage } from "./seats-ui.js";
 import { createCourse, progressOf } from "./course.js";
+import { greet } from "./welcome.js";
+import { button } from "./walk.js";
 import { cardStage } from "./course-cards.js";
 import { COURSE, judge, toGin, hold } from "./meld-course.js";
 import { cardHtml, backHtml } from "./cards.js";
@@ -344,3 +346,12 @@ onPause(() => three?.pause(true), () => three?.pause(false));
 window.__meld = { page, get view() { return V; }, opts, course };
 if (!page.view.G && !page.atTable && !IN_FRAME && !new URLSearchParams(location.search).get("table")) newGame();
 draw();
+
+// ---------- the first visit ----------
+greet("meld", {
+  lessons: course, blurb: "Draw and throw until your cards make sets and runs, then end the hand before the other side does.", ready: () => !!V?.G,
+  controls: [
+    { say: "Each turn, draw from the stock or take the top of the pile with the buttons here.", at: () => $("bar") },
+    { say: "Then tap the card you want rid of and *Throw* it. *Knock* ends the hand once your loose cards count ten or less.", at: () => $("hand") },
+  ],
+});
