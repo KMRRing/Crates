@@ -10,6 +10,7 @@ import { part, ticks, choice, toggle, action, line, onPause, isPaused } from "./
 import { typed, notice } from "./sure.js";
 import { bindSwitcher, APPS } from "./apps.js";
 import "./pwa.js";
+import { greet } from "./welcome.js";
 
 const $ = id => document.getElementById(id);
 const DECK = "cue:deck", OPTS = "cue:opts";
@@ -169,3 +170,13 @@ let resizing = null;
 addEventListener("resize", () => { clearTimeout(resizing); resizing = setTimeout(fit, 60); });
 window.__cue = { get deck() { return deck; }, tap, back: () => step(back) };
 draw();
+
+// ---------- the first visit ----------
+greet("cue", {
+  ready: () => $("word").isConnected,
+  steps: () => [
+    { say: "One phone in the middle of the room. Tap for a word: act it, draw it or describe it, and the others guess.", at: () => $("stage"), when: () => !current(deck), until: () => !!current(deck) },
+    { say: "They have until the ring runs out. Tap again for the next word.", at: () => $("dial"), when: () => !$("dial").hidden },
+    { say: "Everyone has a phone? *Play on several phones*, in the menu, shows the cards on all of them at once.", at: () => $("menuBtn") },
+  ],
+});

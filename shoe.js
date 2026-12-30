@@ -11,6 +11,8 @@ import { scale } from "./wide.js";
 import { busy } from "./loading.js";
 import { sure } from "./sure.js";
 import "./pwa.js";
+import { greet } from "./welcome.js";
+import { walk } from "./walk.js";
 
 const $ = id => document.getElementById(id);
 const OPTS = "shoe:opts";
@@ -74,6 +76,20 @@ function draw() {
   drawLog();
   drawHand();
   drawBar();
+  if (G) teach(tv);
+}
+/** The first table, on the phone that is it, and the first hand, on a phone that holds one (walk.js). */
+function teach(tv) {
+  const btn = text => () => [...$("bar").querySelectorAll("button")].find(b => b.textContent.startsWith(text));
+  if (tv) walk("shoe", "table", [
+    { say: "This phone is the table: it lies in the middle. Everyone else's holds their cards, and there are no rules but yours.", at: () => $("board"), dock: true },
+    { say: "*Deal…* gives everyone as many cards as your game needs.", at: btn("Deal") },
+    { say: "*Turn a card* puts the top one face up. Tap a pile to move it, spread it or turn it over.", at: () => [btn("Turn")(), $("board").querySelector(".sh-pile")] },
+  ], { on: () => !!G && isTable() });
+  else if (myHand().length) walk("shoe", "hand", [
+    { say: "Your cards, for your eyes only. Tap the ones you want.", at: () => $("hand"), until: () => sel.size > 0 },
+    { say: "Then *Play* them to a pile, or *Pass* them to a player. *Draw* takes more.", at: () => $("bar") },
+  ], { on: () => !!G && !isTable() });
 }
 
 function drawStrip() {
@@ -356,3 +372,12 @@ if (tableInAddress() && !IN_FRAME) {
 }
 window.__shoe = { remote, get G() { return G; }, get sel() { return sel; } };
 draw();
+
+// ---------- the first visit ----------
+greet("shoe", {
+  ready: () => !G && !!$("board").querySelector(".sh-empty .btn"),
+  on: () => !G,
+  steps: () => [
+    { say: "A real deck, with no rules: play any card game you know, in one room. One phone becomes the table; the others scan its code and hold their cards.", at: () => $("board").querySelector(".sh-empty .btn") },
+  ],
+});

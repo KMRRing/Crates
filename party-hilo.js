@@ -5,6 +5,7 @@
 // (`view`, the deck in the game's state).
 import { h, button } from "./party-kit.js";
 import { cardHtml } from "./cards.js";
+import { walk } from "./walk.js";
 
 export const RANKS = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"];
 const RANK_NAMES = ["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "jack", "queen", "king", "ace"];
@@ -131,6 +132,11 @@ function solo(stage, { back }) {
       button("Shuffle", () => move({ ...newDeck(), deal: (deck.deal || 1) + 1 }), { primary: false })),
   });
   show(deck, leftOf(deck));
+  const first = deck.at;
+  walk("party", "hilo", [
+    { say: "The phone goes in the middle of the table. Say aloud whether the next card will be higher or lower than this one, then tap it.", at: () => stage.querySelector(".hl-pile"), until: () => deck.at !== first },
+    { say: "Right, and it's the go of whoever is on your left. Wrong, and you lose. The same rank again is a loss too, and aces are high.", at: () => stage.querySelector(".hl-say") },
+  ], { on: () => stage.isConnected && !!stage.querySelector(".hl-pile") });
 }
 
 // at a party: the stage kept while the game is on (keepsView), so a card turned on any phone moves on every phone

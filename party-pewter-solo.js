@@ -8,6 +8,8 @@ import { h, button, pickPlayer } from "./party-kit.js";
 import pewter, { alive } from "./party-pewter.js";
 import { PERSONAS } from "./party-pewter-bot.js";
 import { ramp } from "./ramp.js";
+import { howItGoes } from "./party-how.js";
+import { walk } from "./walk.js";
 
 export const YOU = "you";
 export const MOST = PERSONAS.length;                                   // their seats are bot1…bot5, named and tempered by seat
@@ -122,6 +124,17 @@ export function play(stage, { back: leave }) {
     };
     try { pewter.view(area, ctx); } catch (e) { console.error(e); area.replaceChildren(h("p", { class: "pa-wait" }, "Something went wrong drawing this step; it's still saved.")); }
     root.replaceChildren(area, foot());
+    if (ready && !watching && g.state.phase === "lay") teach();
+  }
+
+  /** Your first round, walked through on the table (walk.js), once. */
+  function teach() {
+    const $ = sel => [...root.querySelectorAll(sel)], phase = () => g?.state.phase, seq = g.seq;
+    walk("party", "pewter", [
+      { say: "Lay a coin face down. Silver is safe to turn over later; the lead is a trap for whoever turns it.", at: () => $(".pw-lay"), until: () => !g || g.seq !== seq },
+      { say: "In turn, each adds a coin to their stack or opens the bidding. A bid is how many coins you'll turn over without finding lead.", at: () => $(".pw-players") },
+      { say: "The highest bidder has to do it, their own stack first. All silver wins the round, and two rounds win the game. Lead costs a coin.", at: () => $(".pw-row2, .pw-bidbox"), next: true, until: () => !g || phase() === "over" || g.state.turn !== YOU },
+    ], { on: () => !gone() && !!g });
   }
 
   function foot() {
@@ -139,10 +152,9 @@ export function play(stage, { back: leave }) {
       { picked: String(foes), label: "Opponents", onPick: u => { foes = clampFoes(u); save(); show(); } });
     foesPick.classList.add("five");
     root.replaceChildren(h("div", { class: "pa-home fit-col fit-grow" },
-      h("p", { class: "pa-intro" }, "Counterfeit against the computer: Quant, Gambler, Hedger, Sceptic and Wildcat each bid in their own way. Choose how many sit down with you."),
-      h("p", { class: "pw-solo-label" }, foes === 1 ? "1 opponent" : `${foes} opponents`),
+      h("p", { class: "pa-intro" }, "Bluff the computer players over three silver coins and a lead one. How many of them?"),
       foesPick,
-      h("div", { class: "fit-grow" }),
+      h("div", { class: "pa-show fit-grow fit-scroll" }, howItGoes("pewter")),
       button("Deal", () => begin()),
       button("Invite friends instead", () => { location.href = "party.html?game=pewter&invite=1"; }, { primary: false }),
       button("Back", back, { primary: false })));

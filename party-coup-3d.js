@@ -294,6 +294,7 @@ export function createTable(host, { onLost = () => {}, onRestored = () => {}, on
   // ---------- what changes with the table ----------
   const dyn = new THREE.Group();
   scene.add(dyn);
+  let blank = true;                          // no picture on the canvas yet (new, or resized): it gets one even while the game stands still
   let skin = skinNow(), data = null, spots = [], coinSlots = [], width = 1, height = 1, aspect = 1.6, rx = 3, rz = 2, shown = false, held = false, frameId = 0, lastDraw = 0, dirty = true;
   let still = calm();
   const born = new Map();                                                 // uid → coins last drawn, and when each new one fell
@@ -530,12 +531,13 @@ export function createTable(host, { onLost = () => {}, onRestored = () => {}, on
     M.pool.opacity = still ? 0.3 : 0.24 + 0.1 * (0.5 + 0.5 * Math.sin(t * 2.4));
     falling = placeCoins(now);
     renderer.render(scene, camera);
+    blank = false;
     dirty = false;
   }
   const alive = () => host.isConnected;
   function frame(now) {
     frameId = 0;
-    if (!shown || held || document.hidden) return;
+    if (!shown || (held && !blank) || document.hidden) return;
     if (!alive()) { onGone(); return; }
     if (needPlace) { needPlace = false; resize(); }                       // the page has put the picture in its place: measure it now
     if (now - lastDraw >= FRAME_MS || dirty) { lastDraw = now; draw(now); }
@@ -543,7 +545,7 @@ export function createTable(host, { onLost = () => {}, onRestored = () => {}, on
   }
   let onGone = () => {};
   function wake() {
-    if (!shown || held || !data) return;
+    if (!shown || (held && !blank) || !data) return;
     if (!frameId) frameId = requestAnimationFrame(frame);
   }
   function resize() {
@@ -552,6 +554,7 @@ export function createTable(host, { onLost = () => {}, onRestored = () => {}, on
     const was = aspect;
     width = w; height = h; aspect = w / h;
     renderer.setSize(width, height, false);
+    blank = true;
     for (const t of tags.values()) t.w = 0;                                  // measured again at the new size
     if (!data) return;
     if (Math.abs(was - aspect) > 0.01) build();
@@ -583,7 +586,7 @@ export function createTable(host, { onLost = () => {}, onRestored = () => {}, on
       wake();
     },
     show(on) { shown = !!on; if (shown) { needPlace = true; wake(); } else if (frameId) { cancelAnimationFrame(frameId); frameId = 0; } },
-    hold(on) { held = !!on; if (held && frameId) { cancelAnimationFrame(frameId); frameId = 0; } else wake(); },
+    hold(on) { held = !!on; if (held && frameId && !blank) { cancelAnimationFrame(frameId); frameId = 0; } else wake(); },
     gone(fn) { onGone = fn; },
     get live() { return { seats: spots.length, coins: coins.count, tags: tags.size, shown, calm: still }; },
     dispose() {

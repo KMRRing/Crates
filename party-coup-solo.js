@@ -8,6 +8,8 @@ import { h, button, pickPlayer } from "./party-kit.js";
 import coup, { alive } from "./party-coup.js";
 import { coupBot, waiting } from "./party-coup-bot.js";
 import { ramp } from "./ramp.js";
+import { howItGoes } from "./party-how.js";
+import { walk } from "./walk.js";
 
 export const YOU = "you";
 export const FOES = ["Quill", "Sable", "Pip", "Wren"];                  // their seats are bot1…bot4, their tempers by seat
@@ -133,6 +135,27 @@ export function play(stage, { back: leave }) {
     };
     try { coup.view(area, ctx); } catch (e) { console.error(e); area.replaceChildren(h("p", { class: "pa-wait" }, "Something went wrong drawing this step; it's still saved.")); }
     root.replaceChildren(area, foot());
+    if (ready && !watching) { if (mine()) teach(); else if (area.querySelector(".cp-challenge:not(:disabled)")) teachClaim(); }
+  }
+
+  /** Whether it's your turn to act. */
+  const mine = () => !!g && g.state.phase === "turn" && g.state.turn === YOU;
+  /** Your first turn, walked through on the table (walk.js), once. */
+  function teach() {
+    const seq = g.seq, $ = sel => [...root.querySelectorAll(sel)];
+    walk("party", "coup", [
+      { say: "These two cards are yours alone. Lose both and you're out; the last player with one wins.", at: () => $(".cp-hand") },
+      { say: "Each turn you take one action. These two need no card.", at: () => $(".cp-bid.income, .cp-bid.aid"), when: mine },
+      { say: "Each of these belongs to a card, the one pictured. You can take it without having the card: that's the bluff. But anyone may challenge you.", at: () => $(".cp-bid.tax, .cp-bid.steal, .cp-bid.exchange, .cp-bid.assassinate"), when: mine },
+      { say: "Caught bluffing, you lose a card. If you really had it, whoever challenged does. *Your move.*", at: () => $(".cp-acts"), when: mine, until: () => !g || g.seq !== seq },
+    ], { on: () => !gone() && !!g });
+  }
+  /** The first claim made by another that you may challenge. */
+  function teachClaim() {
+    const seq = g.seq, who = g.state.names?.[g.state.claim?.by] || "A player";
+    walk("party", "coup-claim", [
+      { say: `${who} claims a card, and may be bluffing. *Challenge*: if they don't have it, they lose a card; if they do, you lose one. *Allow* lets it pass.`, at: () => root.querySelector(".cp-row"), until: () => !g || g.seq !== seq },
+    ], { on: () => !gone() && !!g });
   }
 
   function foot() {
@@ -147,12 +170,13 @@ export function play(stage, { back: leave }) {
   }
 
   function setup() {
-    const pick = pickPlayer([1, 2, 3, 4].map(n => ({ uid: String(n), name: n === 1 ? "1 opponent" : `${n} opponents` })),
+    const pick = pickPlayer([1, 2, 3, 4].map(n => ({ uid: String(n), name: String(n) })),
       { picked: String(foes), label: "Opponents", onPick: u => { foes = clampFoes(u); save(); show(); } });
+    pick.classList.add("four");
     root.replaceChildren(h("div", { class: "pa-home fit-col fit-grow" },
-      h("p", { class: "pa-intro" }, "Cabal against the computer: Quill, Sable, Pip and Wren each play in their own way, one bluffing freely, another seldom. Choose how many sit down with you."),
+      h("p", { class: "pa-intro" }, "Bluff the computer players, and catch them bluffing. How many of them?"),
       pick,
-      h("div", { class: "fit-grow" }),
+      h("div", { class: "pa-show fit-grow fit-scroll" }, howItGoes("coup")),
       button("Deal", () => begin()),
       button("Invite friends instead", () => { location.href = "party.html?game=coup&invite=1"; }, { primary: false }),
       button("Back", back, { primary: false })));

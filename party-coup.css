@@ -54,7 +54,7 @@
   box-shadow: inset 0 0 0 2px #f1e7d1, inset 0 0 0 3px var(--cp-gilt), 0 .15rem .35rem rgba(0, 0, 0, .22); }
 .cp-medal { display: grid; place-items: center; width: 76%; aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--cc); background: color-mix(in srgb, var(--cc) 22%, #f6eedc); }
 .cp-big-glyph { width: 74%; height: 74%; }
-.cp-big b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .52rem; font-weight: 800; letter-spacing: calc(.05em * var(--track)); text-transform: var(--caps); }
+.cp-big b { max-width: 100%; white-space: nowrap; font-size: .46rem; font-weight: 800; letter-spacing: calc(.05em * var(--track)); text-transform: var(--caps); }
 .cp-big.back { background-color: var(--cp-back); border-color: var(--cp-gilt); background-image: repeating-linear-gradient(45deg, transparent 0 5px, color-mix(in srgb, var(--cp-gilt) 40%, transparent) 5px 6px),
   repeating-linear-gradient(-45deg, transparent 0 5px, color-mix(in srgb, var(--cp-gilt) 40%, transparent) 5px 6px); box-shadow: inset 0 0 0 3px var(--cp-back), inset 0 0 0 4px var(--cp-gilt), 0 .15rem .35rem rgba(0, 0, 0, .22); }
 .cp-big.lost { opacity: .5; transform: rotate(4deg); }
@@ -68,7 +68,7 @@
 .cp-pick { padding: 0; border: 0; border-radius: 6px; background: none; font: inherit; color: inherit; cursor: pointer; transition: transform .1s; }
 .cp-pick[aria-pressed="true"] { transform: translateY(-.45rem); }
 .cp-pick[aria-pressed="true"] .cp-big { outline: 3px solid var(--pa-in); outline-offset: 2px; }
-@media (max-height: 700px) and (orientation: portrait) { .cp-big { width: 3.5rem; } .cp-big b { font-size: .4rem; letter-spacing: 0; } .cp-col .cp-sub { display: none; } }
+@media (max-height: 700px) and (orientation: portrait) { .cp-big { width: 3.5rem; } .cp-big b { font-size: .37rem; letter-spacing: 0; } .cp-col .cp-sub { display: none; } }
 /* a tablet on its side: the table on the left, the plate across the top, and your cards and moves beside the table under your
    thumb, as the card games sit (cardroom.css); the table keeps one height whatever the moves beside it are */
 @media (orientation: landscape) and (min-width: 700px) {
@@ -126,3 +126,5 @@ html[data-mode="night"] .cp-col { --cp-back: #15213d; }
 @media (prefers-color-scheme: dark) { html:not([data-mode="day"]) .cp-3d { background: #0b0705; } }
 html[data-mode="night"] .cp-3d { background: #0b0705; }
 @media (orientation: landscape) and (min-width: 700px) { .cp-3d { height: clamp(14rem, 52svh, 26rem); } }
+.cp-solo .pk-pick.four { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .35rem; }
+.cp-solo .pk-pick.four button { min-height: 2.6rem; }

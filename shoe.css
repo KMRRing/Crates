@@ -35,6 +35,7 @@ html[data-theme="office"][data-mode="night"] { --sh-in: #479EF5; }
 .sh-pile .sh-lab { font-size: .7rem; line-height: 1; color: var(--ink-soft); text-transform: var(--caps); letter-spacing: calc(.06em * var(--track)); white-space: nowrap; }
 .sh-pile.sel .sh-lab { color: var(--sh-in); }
 .sh-pile .sh-top { position: relative; display: inline-flex; }
+.sh-pile.deep .sh-top { margin-bottom: .22em; }      /* the deck's thickness, clear of its name */
 .sh-pile.deep .sh-top > .cd { box-shadow: .1em .1em 0 -.02em var(--cd-edge), .2em .2em 0 -.04em var(--cd-edge), 0 1px 2px rgba(28, 42, 52, .2); }
 .sh-slot { width: 2.5em; height: 3.5em; box-sizing: border-box; border: 1px dashed var(--rule); border-radius: .2em; }
 .sh-spread { display: inline-flex; font-size: inherit; }

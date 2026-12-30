@@ -25,9 +25,9 @@ html.typing .pa-toast { top: calc(var(--seen-top, 0px) + .6rem); bottom: auto; }
 .pa-intro { margin: 0 0 .7rem; color: var(--ink-soft); }
 /* a long game's name in the header, smaller, so its two lines are no taller than its logo */
 .party .mark-btn.long { font-size: .78em; }
-/* a game opened from its own tile: its rules, before a party's open */
-.pa-rules-box { padding: .2rem .1rem .4rem; line-height: 1.45; }
-.pa-rules-box p { margin: 0 0 .7rem; }
+/* a game opened from its own tile: a round of it, shown, before a party's open */
+.pa-show { display: flex; flex-direction: column; gap: .4rem; margin-top: .5rem; padding: .1rem; }
+.pa-show > * { flex: none; }
 .pa-pick { display: flex; flex-direction: column; gap: .2rem; padding: .1rem .1rem .4rem; }
 .pa-pick > * { flex: none; }
 .pa-picked { display: grid; grid-template-columns: 2.8rem minmax(0, 1fr); gap: .1rem .75rem; align-items: center; padding: .6rem .75rem;
@@ -151,3 +151,98 @@ html[data-mode="night"] .pk-clock.low .pk-clock-bar { background: #E8806F; }
   .pa-game-view .pa-play { max-width: 40rem; width: 100%; margin: 0 auto; }
 }
 html[data-theme="office"] :is(.pa-picked, .pk-secret, .pk-pick button, .pa-chips li, .pk-order li, .pa-qr) { border-radius: 4px; }
+
+/* how a round goes (party-how.js): four small phones that play one through, what is said aloud over them, a line of words under
+   them. Every part keeps its room from scene to scene, so nothing jumps as it goes on by itself. */
+.how { display: flex; flex-direction: column; min-width: 0; }
+.how-h { margin-top: .1rem; }
+.how-frame { cursor: pointer; padding: .55rem .5rem .6rem; border: 1px solid var(--tile-edge); border-radius: 6px; background: var(--tile); }
+.how-top { display: flex; justify-content: center; margin-bottom: .3rem; }
+.how-top[hidden] { display: none; }
+.how-question { margin: 0; padding: .3rem .6rem; font-size: .9rem; font-weight: 700; text-align: center; border-bottom: 2px solid var(--pa-in); }
+.how-stage { display: flex; justify-content: center; gap: .4rem; }
+.how-seat { flex: 1 1 0; min-width: 0; max-width: 6.4rem; display: flex; flex-direction: column; align-items: stretch; }
+.how-aloud { height: 3rem; display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: .4rem; }
+.how-aloud > span { position: relative; padding: .22rem .3rem; border-radius: 5px; background: var(--pa-soft); border: 1px solid var(--pa-in); font-size: .7rem; font-weight: 700; line-height: 1.15; text-align: center; overflow-wrap: anywhere;
+  animation: how-in .35s calc(.35s + var(--i) * .55s) both; }
+.how-aloud > span::after { content: ""; position: absolute; left: 50%; bottom: -.27rem; width: .45rem; height: .45rem; margin-left: -.22rem; box-sizing: border-box; background: inherit; border: solid var(--pa-in); border-width: 0 1px 1px 0; transform: rotate(45deg); }
+.how-phone { height: 6.3rem; box-sizing: border-box; padding: .4rem .22rem; display: flex; border: 2px solid var(--ink); border-top-width: .4rem; border-bottom-width: .4rem; border-radius: 8px; background: var(--sheet); overflow: hidden; }
+.how-seat.on .how-phone { border-color: var(--pa-in); }
+.how-seat.odd .how-phone { border-color: var(--c3); }
+.how-seat.gone .how-phone { opacity: .45; }
+.how-seat.bare .how-phone { display: none; }
+.how-face { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem; text-align: center; animation: how-in .35s calc(var(--i) * .16s) both; }
+.how-word { font-size: 1rem; font-weight: 800; line-height: 1.1; overflow-wrap: anywhere; }
+.how-word.md { font-size: .84rem; }
+.how-word.sm { font-size: .72rem; }
+.how-word.xs { font-size: .62rem; }
+.how-word.wrong { text-decoration: line-through; opacity: .6; }
+.how-small { font-size: .64rem; font-weight: 600; line-height: 1.15; color: var(--ink-soft); }
+.how-face s { font-size: .78rem; font-weight: 700; color: var(--c3); }
+.how-typed { font-size: .74rem; font-weight: 700; line-height: 1.15; padding: 0 .1rem .1rem; border-bottom: 1.5px solid var(--pa-in); }
+.how-typed::after { content: ""; display: inline-block; width: 1px; height: .75em; margin-left: 1px; background: var(--ink); vertical-align: -.05em; animation: how-caret 1s steps(1) infinite; }
+.how-list { margin: 0; padding: 0; list-style: none; width: 100%; display: grid; gap: .18rem; }
+.how-list li { padding: .16rem .1rem; border: 1px solid var(--tile-edge); border-radius: 3px; background: var(--tile); font-size: .56rem; font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
+.how-list li.xs { font-size: .49rem; padding-block: .2rem; }
+.how-list li.on { background: var(--pa-in); border-color: var(--pa-in); color: #fff; animation: how-pick .3s calc(.7s + var(--i) * .3s) both; }
+.how-crib { margin: 0; display: grid; gap: .02rem; }
+.how-crib dt { font-size: .56rem; font-weight: 700; color: var(--ink-soft); }
+.how-crib dd { margin: 0 0 .18rem; font-size: .7rem; font-weight: 800; line-height: 1.1; }
+.how-crib .unknown { color: var(--c3); }
+.how-draw { flex: 1 1 0; min-height: 0; width: 100%; }
+.how-draw path { fill: none; stroke: var(--ink); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: how-stroke .55s calc(.3s + var(--k) * .5s) forwards; }
+.how-draw path.still { stroke-dashoffset: 0; animation: none; }
+.how-dial { width: 100%; }
+.how-dial-face { fill: var(--tile); stroke: var(--ink); stroke-width: 1.5; }
+.how-dial-cover { fill: var(--c2); }
+.how-dial .b2 { fill: var(--c0); } .how-dial .b3 { fill: var(--p1); } .how-dial .b4 { fill: var(--c3); }
+.how-needle { stroke-width: 3; stroke-linecap: round; }
+.how-hub { fill: var(--ink); }
+.how-ends { display: flex; justify-content: space-between; width: 100%; font-size: .58rem; font-weight: 700; color: var(--ink-soft); }
+.how-ends i { font-style: normal; }
+.how-coins { display: flex; flex-wrap: wrap; justify-content: center; gap: .14rem; max-width: 3.4rem; }
+.how-coins i { width: .8rem; height: .8rem; box-sizing: border-box; border-radius: 50%; border: 1px solid #6E6A5E; background: radial-gradient(circle at 38% 34%, #FFF, #C9CBCB 70%); }
+.how-coins.wide i, .how-coins.stack i { width: 1.35rem; height: 1.35rem; }
+.how-coins i.lead { border-color: #2C3036; background: radial-gradient(circle, var(--sheet) 0 22%, #3A3F46 24% 100%); }
+.how-coins i.back { border-color: var(--brass-lo); background: var(--brass-hi); }
+.how-coins.stack { flex-direction: column-reverse; align-items: center; gap: 0; }
+.how-coins.stack i + i { margin-bottom: -.9rem; transform: translateY(-.05rem); }
+.how-court { display: flex; gap: .16rem; justify-content: center; }
+.how-court > i { width: 2.05rem; height: 3rem; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; font-style: normal; border: 1px solid var(--tile-edge); border-radius: 3px; background: var(--tile); color: var(--ink); }
+.how-court > i.back { background: var(--plate); border-color: var(--brass); box-shadow: inset 0 0 0 .16rem var(--plate), inset 0 0 0 .2rem var(--brass); }
+.how-court > i.duke { color: var(--p3); } .how-court > i.contessa { color: var(--c3); }
+.how-court > i.gone { opacity: .5; text-decoration: line-through; }
+.how-emblem { width: 1.35rem; height: 1.35rem; }
+.how-court small { font-size: .42rem; font-weight: 800; letter-spacing: -.01em; }
+.how-cards { display: flex; gap: .6rem; padding: .3rem 0; }
+.how-card { width: 3.6rem; height: 5rem; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid #C9C2B2; border-radius: 5px; background: #FFFDF6; color: #1C2A34; font-size: 1.5rem; font-weight: 800; line-height: 1; animation: how-in .35s both; }
+.how-card i { font-style: normal; }
+.how-card.red { color: #B3261E; }
+.how-card.back { background: var(--plate); border-color: var(--brass); box-shadow: inset 0 0 0 .22rem var(--plate), inset 0 0 0 .28rem var(--brass); }
+.how[data-game="beacon"] .how-phone { height: 4.9rem; }
+.how[data-game="beacon"] .how-aloud { height: 1.9rem; }
+.how-key { display: grid; grid-template-columns: repeat(5, .72rem); gap: .12rem; }
+.how-key i { height: .72rem; border-radius: 2px; background: color-mix(in srgb, var(--ink) 16%, var(--sheet)); }
+.how-key i.a, .how-board i.a { background: var(--c0); } .how-key i.b, .how-board i.b { background: var(--c2); } .how-key i.x { background: var(--ink); }
+.how-key i.q { background: none; box-shadow: inset 0 0 0 1px var(--tile-edge); }
+.how-board { display: grid; grid-template-columns: repeat(5, 3.5rem); gap: .18rem; }
+.how-board > i { height: 1.05rem; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: .62rem; font-weight: 800; border: 1px solid var(--tile-edge); border-radius: 3px; background: var(--sheet); }
+.how-board i.a { color: var(--on-c0); } .how-board i.b { color: #fff; }
+.how-board u { width: 1.7rem; height: .18rem; background: var(--tile-edge); text-decoration: none; }
+.how-foot { display: grid; justify-items: center; padding-top: .2rem; height: 2.65rem; align-content: start; }
+.how-name { font-size: .74rem; font-weight: 700; }
+.how-mark { height: 1.15rem; font-size: .8rem; line-height: 1.15rem; white-space: nowrap; }
+.how-mark b { display: inline-block; color: var(--learn); animation: how-in .3s calc(1.1s + var(--i) * .15s) both; }
+.how-mark b.bad { color: var(--c3); }
+.how-say { margin: 0; min-height: 3.9rem; font-size: .95rem; line-height: 1.3; text-align: center; text-wrap: balance; }
+.how-dots { display: flex; justify-content: center; }
+.how-dots button { width: 2rem; height: 1.7rem; padding: 0; border: 0; background: none; cursor: pointer; }
+.how-dots button::before { content: ""; display: block; width: .55rem; height: .55rem; margin: auto; border-radius: 50%; border: 1.5px solid var(--brass); box-sizing: border-box; }
+.how-dots button[aria-current="true"]::before { background: var(--brass); }
+.how-more { align-self: center; }
+@keyframes how-in { from { opacity: 0; transform: translateY(.35rem); } to { opacity: 1; transform: none; } }
+@keyframes how-pick { from { background: var(--tile); border-color: var(--tile-edge); color: var(--ink); } }
+@keyframes how-stroke { to { stroke-dashoffset: 0; } }
+@keyframes how-caret { 50% { opacity: 0; } }
+html.calm .how * { animation: none !important; }
+html.calm .how-draw path { stroke-dashoffset: 0; }

@@ -15,6 +15,8 @@ import { h, button, names } from "./party-kit.js";
 import { part, choice, action, line } from "./menu.js";
 import { bindSwitcher, APPS, SECTIONS, nameClass } from "./apps.js";
 import { IN_FRAME, playerId } from "./suite.js";
+import { howItGoes, hasRound } from "./party-how.js";
+import { walk } from "./walk.js";
 import { busy, progress } from "./loading.js";
 import "./pwa.js";
 
@@ -168,16 +170,16 @@ const PICTURE_GAMES = new Set(["sketch"]);
 /** The header: the game being played (or, before a party's open, the one this page was opened for), else Party. */
 let branded = "";
 function brand() {
-  const id = current()?.def?.id || (!branch && (here || asked)?.id) || "party";
-  if (id === branded) return;
-  branded = id;
+  const id = current()?.def?.id || (!branch && (here || asked)?.id) || "party", look = `${id} ${!!branch?.game}`;
+  if (look === branded) return;
+  branded = look;
   const app = appOf(id) || appOf("party");
   document.querySelector(".pa-mark").innerHTML = app?.logo || "";
   const name = [...$("appsBtn").childNodes].find(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
   if (name && app) name.textContent = app.name;
   $("appsBtn").classList.toggle("long", (app?.name || "").length >= 13);   // Higher or Lower: two lines, no taller than its logo
   if (app) document.title = app.name;
-  $("app").classList.toggle("titled", !PICTURE_GAMES.has(id));   // Sketch is a picture: full screen, no name in the band (docs/full-screen.md)
+  $("app").classList.toggle("titled", !(PICTURE_GAMES.has(id) && branch?.game));   // Sketch is a picture: full screen, no name in the band (docs/full-screen.md)
 }
 
 function draw() {
@@ -237,18 +239,26 @@ function drawHome(stage) {
   // the players
   if (asked) {
     const how = asked.kind === "party"
-      ? `For ${asked.min}–${asked.max} players, each on their own phone: open a party, show its QR code, and this phone runs the game and speaks for it.`
+      ? `For ${asked.min}–${asked.max} players, each on their own phone.`
       : `${seatsText(asked)}, each on their own phone: open a party, show its QR code, and start it when everyone's in.`;
+    // (Korbi, 30 Dec 2026: "Each game should have the user be eased into it with on screen tutorials". A round shown, with the
+    // rules in full behind a button, where the whole page was their text)
     stage.replaceChildren(h("div", { class: "pa-home fit-col" },
       h("p", { class: "pa-intro" }, `${asked.blurb} ${how}`),
-      h("div", { class: "pa-rules-box fit-grow fit-scroll" }, ...(asked.def?.rules || []).map(r => h("p", {}, r))),
+      h("div", { class: "pa-show fit-grow fit-scroll" }, howItGoes(asked.id), asked.def?.rules ? h("button", { type: "button", class: "btn how-more", onclick: () => showRules(asked, { shown: true }) }, "All the rules") : null),
       back, open, offline));
     return;
   }
   stage.replaceChildren(h("div", { class: "pa-home fit-col" },
-    h("p", { class: "pa-intro" }, "A party is a room for the evening, each of you on your own phone. Open one and show its QR code; whoever opens it chooses what you play, and every phone follows."),
+    h("p", { class: "pa-intro" }, "For everyone in the room, each on their own phone."),
     h("div", { class: "pa-pick fit-grow fit-scroll" }, ...tiles(catalog(), { onPick: e => (e.def?.solo ? playHere(e) : showRules(e)) })),
     back, open, offline));
+  // the way in, shown once (Korbi, 30 Dec 2026: "eased into it with on screen tutorials"; it was four lines of text at the top)
+  if (open) walk("party", "home", [
+    { say: "*Invite players* opens a party and shows its code. The others scan it with their camera: no app, just a name.", at: () => open },
+    { say: "Whoever opens the party chooses the games, and every phone follows. Tap a game to see how a round of it goes.", at: () => stage.querySelector(".pa-pick"), dock: true },
+    { say: "On a plane, or anywhere without a signal? *Offline party* plays over the Wi-Fi alone.", at: () => offline },
+  ], { on: () => open.isConnected, last: "Got it" });
 }
 
 /**
@@ -356,7 +366,9 @@ function drawLobby(stage) {
     if (!host) c.querySelectorAll("button").forEach(b => { b.disabled = true; });
     return c;
   }));
-  const list = h("div", { class: "pa-pick fit-grow fit-scroll" }, pickedCard(pick), options,
+  // whoever waits for the host sees meanwhile how a round of the picked game goes; the host, who has the list to choose from, a tap away
+  const round = !hasRound(pick.id) ? null : host ? h("button", { type: "button", class: "btn how-more", onclick: () => showRules(pick) }, "How a round goes") : howItGoes(pick.id, "lobby");
+  const list = h("div", { class: "pa-pick fit-grow fit-scroll" }, pickedCard(pick), round, options,
     ...tiles(catalog(n), { picked: pick.id, onPick: host ? choose : e => showRules(e) }));
   // the party playing a game elsewhere that this phone isn't in (it came after a duo match began, or the table's full)
   const away = branch.playing ? playable(branch.playing.id) : null;
@@ -385,6 +397,11 @@ function drawLobby(stage) {
     h("div", { class: "fit-half pa-half pa-what" }, h("h3", { class: "pa-h" }, "The game"), list, foot)));
   list.scrollTop = lastPick === pick.id ? was : 0;
   lastPick = pick.id;
+  if (host && !away) walk("party", "lobby", [
+    { say: lan ? "Each phone that joins is listed here. *Add a player* shows the next one its code." : "The others scan this, and their names appear below it.", at: () => $("stage").querySelector(".pa-join") },
+    { say: "Choose the game. The list has what this many of you can play, so it grows as people join.", at: () => $("stage").querySelector(".pa-pick"), dock: true },
+    { say: "*Start* sends every phone there. Between games you're all back here.", at: () => $("stage").querySelector(".pa-start") },
+  ], { on: () => !branch?.game && !!$("stage").querySelector(".pa-lobby"), last: "Got it" });
 }
 
 function drawGame(stage) {
@@ -426,7 +443,8 @@ function drawGame(stage) {
 }
 
 // ---------- rules, menu ----------
-function showRules(entry = null) {
+/** A game's rules on their sheet, headed by a round of it (unless the page behind it is showing that: `shown`); Party's own with none. */
+function showRules(entry = null, { shown = false } = {}) {
   const d = entry || (!branch && here) || (current()?.def ? playable(current().def.id) : null) || playable(branch?.pick) || (!branch ? asked : null);
   $("rulesHead").textContent = d ? d.name : "Party";
   const body = $("rulesBody");
@@ -436,7 +454,7 @@ function showRules(entry = null) {
       h("p", {}, "The host chooses what the party plays and starts it, and every phone follows: to one of Party's own games, played here, where the host's phone runs the game and speaks for it (keep it in the middle of the table, screen up); to a card, dice or board game, where the computer takes the seats nobody has; or, for two, to any game you can play as a pair. From a game, the host's menu brings everyone back."),
       h("p", {}, "No internet, as on a plane? An offline party plays over the Wi-Fi alone, every phone on the same one: Offline party, here or in the menu. The others join with two scans each, theirs of the host's code and the host's of theirs."),
       h("p", {}, `Party's own games: ${names(GAMES.map(g => g.name))}.`));
-  } else if (d.def) body.replaceChildren(h("p", { class: "pa-rules-n" }, seatsText(d)), ...d.def.rules.map(r => h("p", {}, r)));
+  } else if (d.def) body.replaceChildren(h("p", { class: "pa-rules-n" }, seatsText(d)), ...[shown ? null : howItGoes(d.id, "rules")].filter(Boolean), ...d.def.rules.map(r => h("p", {}, r)));
   else body.replaceChildren(h("p", { class: "pa-rules-n" }, seatsText(d)), h("p", {}, d.blurb), h("p", {}, `Its own page has its rules in full: Rules, at the top of ${d.name}.`));
   $("rulesDlg").showModal();
 }
